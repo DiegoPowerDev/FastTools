@@ -34,6 +34,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { IconPuzzle } from "@tabler/icons-react";
+import { TOOL_NAMES } from "@/lib/tools";
 import {
   IconLayoutNavbar,
   IconCalculator,
@@ -44,8 +45,6 @@ import {
   IconDoor,
   IconSettings,
   IconTools,
-  IconCheck,
-  IconCarambola,
 } from "@tabler/icons-react";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
@@ -99,7 +98,7 @@ function HudClock() {
 }
 
 // === Sortable Button ===
-function SortableButton({ id, label, theme, textTheme }) {
+function SortableButton({ id, label, theme, textTheme, area, onToggle }) {
   const {
     attributes,
     listeners,
@@ -131,9 +130,17 @@ function SortableButton({ id, label, theme, textTheme }) {
             <div
               ref={setNodeRef}
               style={style}
-              aria-label={label}
               {...listeners}
               {...attributes}
+              aria-label={`${area === "headerArea" ? "Agregar" : "Ocultar"} ${TOOL_NAMES[label] ?? label}`}
+              title=""
+              onClick={onToggle}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onToggle?.();
+                }
+              }}
               className={`ft-tool relative h-14 w-14 p-2 flex justify-center items-center cursor-grab active:cursor-grabbing touch-none ${
                 label === "recorder" || label === "colorpicker"
                   ? "sm:block hidden"
@@ -146,7 +153,10 @@ function SortableButton({ id, label, theme, textTheme }) {
         </TooltipTrigger>
 
         <TooltipContent onPointerEnter={() => setOpen(false)}>
-          <p className="select-none uppercase">{label}</p>
+          <p className="select-none uppercase">{TOOL_NAMES[label] ?? label}</p>
+          <p className="select-none font-mono text-[10px] normal-case opacity-60">
+            {area === "headerArea" ? "Clic para agregar" : "Clic para ocultar"} · arrastra para reordenar
+          </p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -170,7 +180,7 @@ function ButtonOverlay({ label, theme, textTheme }) {
 }
 
 // === Droppable Area ===
-function DroppableArea({ id, items, theme, textTheme }) {
+function DroppableArea({ id, items, theme, textTheme, onToggle }) {
   const { setNodeRef, isOver } = useDroppable({
     id,
     data: {
@@ -203,6 +213,8 @@ function DroppableArea({ id, items, theme, textTheme }) {
           <SortableButton
             key={t.id}
             {...t}
+            area={id}
+            onToggle={() => onToggle?.(t.id, id)}
             theme={theme}
             textTheme={textTheme}
           />
@@ -233,17 +245,12 @@ export default function FireToolBar() {
     setImages,
     setMode,
     mode,
-    completed,
-    setCompleted,
-    period,
-    setPeriod,
-    task,
   } = useFireStore();
   const router = useRouter();
   const getOut = () => {
     // fireStore.getState().resetStore(); NO SE PORQUE LO PUSE INICIALMENTE, VERIFICAR!
     logout();
-    toast.success("Session closed");
+    toast.success("Sesión cerrada");
     router.push("/");
   };
   const sensors = useSensors(
@@ -362,6 +369,11 @@ export default function FireToolBar() {
     }
   };
 
+  // Un clic activa (header → barra) o desactiva (barra → header) la herramienta
+  const toggleTool = (id, from) => {
+    moveButton(id, from, from === "headerArea" ? "toolbarArea" : "headerArea");
+  };
+
   const handleDragCancel = () => {
     setActiveId(null);
   };
@@ -388,7 +400,7 @@ export default function FireToolBar() {
           >
             <div className="w-24 flex h-full items-center justify-center p-2">
               <Dialog>
-                <DialogTrigger aria-label="Settings">
+                <DialogTrigger aria-label="Configuración">
                   <motion.div
                     whileHover={{
                       rotate: [0, 360],
@@ -413,7 +425,7 @@ export default function FireToolBar() {
                 >
                   <DialogHeader>
                     <DialogTitle className="flex justify-center items-center font-bold">
-                      SETTINGS
+                      CONFIGURACIÓN
                     </DialogTitle>
                     <DialogDescription></DialogDescription>
                   </DialogHeader>
@@ -449,6 +461,7 @@ export default function FireToolBar() {
                   items={headerArea}
                   theme={theme}
                   textTheme={textTheme}
+                  onToggle={toggleTool}
                 />
               )}
             </div>
@@ -468,8 +481,8 @@ export default function FireToolBar() {
       {/* TOOLBAR AREA */}
       <div
         className={cn(
-          mode === "tools" ? "flex-row" : "flex-col",
-          `w-screen flex  md:flex-row justify-between items-center gap-2 min-h-20 px-8`,
+          "",
+          `w-screen flex flex-row justify-between items-center gap-2 min-h-20 px-4 md:px-8`,
         )}
       >
         <div className={cn("flex  justify-end  gap-4")}>
@@ -486,21 +499,6 @@ export default function FireToolBar() {
           >
             <IconRocket size={40} />
           </div>
-          {mode != "tools" && (
-            <div>
-              <Button
-                style={{
-                  backgroundColor: theme,
-                  color: !completed ? textTheme : "white",
-                  boxShadow: !completed && `0 0 15px 5px ${textTheme}`,
-                }}
-                onClick={() => setCompleted(!completed)}
-                className={`h-14 cursor-pointer w-14 font-bold rounded flex-shrink-0`}
-              >
-                <IconCheck stroke={4} size={40} />
-              </Button>
-            </div>
-          )}
         </div>
 
         {mode === "tools" ? (
@@ -509,95 +507,22 @@ export default function FireToolBar() {
             items={toolbarArea}
             theme={theme}
             textTheme={textTheme}
+            onToggle={toggleTool}
           />
         ) : (
-          <div className=" w-full h-full flex flex-col md:grid md:grid-cols-3  items-center">
-            <div className="md:ml-4 grid grid-cols-5 text-xs md:text-md items-center justify-center md:gap-2">
-              <button
-                style={{
-                  backgroundColor: period != "all" ? theme : "black",
-                  color: period != "all" ? "white" : textTheme,
-                  boxShadow: period === "all" && `0 0 15px 5px ${textTheme}`,
-                }}
-                onClick={() => setPeriod("all")}
-                className={cn(
-                  "font-bold  h-14 p-2 rounded flex items-center justify-center",
-                )}
-              >
-                ALL
-              </button>
-              <button
-                style={{
-                  backgroundColor: period != "daily" ? theme : "black",
-                  color: period != "daily" ? "white" : textTheme,
-                  boxShadow: period === "daily" && `0 0 15px 5px ${textTheme}`,
-                }}
-                onClick={() => setPeriod("daily")}
-                className={cn(
-                  "font-bold  h-14 p-2 rounded flex items-center justify-center",
-                )}
-              >
-                DAY
-              </button>
-              <button
-                onClick={() => setPeriod("weekly")}
-                style={{
-                  backgroundColor: period != "weekly" ? theme : "black",
-                  color: period != "weekly" ? "white" : textTheme,
-                  boxShadow: period === "weekly" && `0 0 15px 5px ${textTheme}`,
-                }}
-                className={cn(
-                  "font-bold  h-14 p-2 rounded flex items-center justify-center",
-                )}
-              >
-                WEEK
-              </button>
-              <button
-                onClick={() => setPeriod("monthly")}
-                style={{
-                  backgroundColor: period != "monthly" ? theme : "black",
-                  color: period != "monthly" ? "white" : textTheme,
-                  boxShadow:
-                    period === "monthly" && `0 0 15px 5px ${textTheme}`,
-                }}
-                className={cn(
-                  "font-bold  h-14 p-2 rounded flex items-center justify-center",
-                )}
-              >
-                MONTH
-              </button>
-              <button
-                onClick={() => setPeriod("special")}
-                style={{
-                  backgroundColor: period != "special" ? theme : "black",
-                  color: period != "special" ? "white" : textTheme,
-                  boxShadow:
-                    period === "special" && `0 0 15px 5px ${textTheme}`,
-                }}
-                className={cn(
-                  "font-bold  h-14 p-2 rounded flex items-center justify-center",
-                )}
-              >
-                <IconCarambola
-                  fill={period != "special" ? "white" : textTheme}
-                  stroke={4}
-                  size={18}
-                />
-              </button>
-            </div>
-            <div className="hidden md:flex items-center justify-center">
+          <div className="w-full h-full flex items-center justify-center">
+            <div className="flex items-center justify-center">
               <span
                 style={{
                   color: textTheme,
                   backgroundColor: theme,
                   boxShadow: `0 0 15px 5px ${textTheme}`,
                 }}
-                className="p-2 w-60 rounded inline-flex items-center justify-center text-5xl font-bold"
+                className="p-2 w-40 md:w-60 rounded inline-flex items-center justify-center text-3xl md:text-5xl font-bold"
               >
                 <HudClock />
               </span>
             </div>
-            <div className="w-full"></div>
           </div>
         )}
 
@@ -609,6 +534,7 @@ export default function FireToolBar() {
         >
           <div
             onClick={() => setMode("tools")}
+            title="Herramientas"
             style={{
               boxShadow: mode === "tools" && `0 0 15px 5px ${textTheme}`,
               backgroundColor: theme,
@@ -620,6 +546,7 @@ export default function FireToolBar() {
           </div>
           <div
             onClick={() => setMode("schedule")}
+            title="Agenda de tareas"
             style={{
               boxShadow: mode === "schedule" && `0 0 15px 5px ${textTheme}`,
               backgroundColor: theme,

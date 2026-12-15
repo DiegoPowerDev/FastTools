@@ -3,6 +3,12 @@ import { persist } from "zustand/middleware";
 
 import { useStore } from "zustand";
 
+const arrayMove = (arr, from, to) => {
+  const next = [...arr];
+  next.splice(to, 0, next.splice(from, 1)[0]);
+  return next;
+};
+
 export const pageStore = createStore(
   persist(
     (set, get) => ({
@@ -17,8 +23,8 @@ export const pageStore = createStore(
       displayColors: true,
       displayLinks: true,
       colors: [
-        { id: 1, nombre: "theme", color: "b91c1c" },
-        { id: 2, nombre: "text", color: "fafafa" },
+        { id: 1, nombre: "tema", color: "b91c1c" },
+        { id: 2, nombre: "texto", color: "fafafa" },
         { id: 3, nombre: "", color: "" },
         { id: 4, nombre: "", color: "" },
         { id: 5, nombre: "", color: "" },
@@ -108,8 +114,8 @@ export const pageStore = createStore(
       notes: [
         {
           id: 1,
-          title: "Example",
-          content: "Write a note here",
+          title: "Ejemplo",
+          content: "Escribe una nota aquí",
           color1: "#b91c1c",
           color2: "#FAFAFA",
         },
@@ -355,7 +361,7 @@ export const pageStore = createStore(
         set({
           [from]: source.filter((b) => b.id !== id),
           [to]: [...target, item], // Simplemente se agrega al final del nuevo contenedor
-          // Arrastrar la primera herramienta cuenta como "ya entendí"
+          // Activar la primera herramienta cuenta como "ya entendí"
           ...(to === "toolbarArea" ? { onboarded: true } : {}),
         });
       },
@@ -412,13 +418,20 @@ export const pageStore = createStore(
         );
         set({ links: updatedLinks });
       },
-      setNotes: (id, title, content, color) => {
-        const notes = get().notes;
-        const updateNotes = notes.map((c, i) =>
-          i === id ? { ...c, title: title, content: content, color: color } : c
-        );
-        set({ notes: updateNotes });
+      // Misma firma que fireStore: color1 = fondo, color2 = texto
+      setNotes: (id, title, content, color1, color2) => {
+        set({
+          notes: get().notes.map((c, i) =>
+            i === id
+              ? { ...c, title, content, ...(color1 !== undefined && { color1 }), ...(color2 !== undefined && { color2 }) }
+              : c
+          ),
+        });
       },
+      // Reordenar (antes solo existía en modo cuenta)
+      moveNotes: (from, to) => set({ notes: arrayMove(get().notes, from, to) }),
+      moveLink: (from, to) => set({ links: arrayMove(get().links, from, to) }),
+      moveColor: (from, to) => set({ colors: arrayMove(get().colors, from, to) }),
     }),
     {
       name: "pagestorage",

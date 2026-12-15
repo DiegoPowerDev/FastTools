@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import dynamic from "next/dynamic";
 import ThemeVars from "@/components/ThemeVars";
 import ToolErrorBoundary from "@/components/ToolErrorBoundary";
-import EmptyBoard from "@/components/onboarding/EmptyBoard";
 import { TOOL_NAMES } from "@/lib/tools";
 
 import { usePageStore } from "@/store/PageStore";
@@ -91,6 +90,9 @@ export default function LocalTable() {
     onboarded,
     setOnboarded,
     setAuthenticate,
+    moveColor,
+    moveLink,
+    moveNotes,
   } = usePageStore();
   // La bienvenida depende de localStorage: se muestra solo tras montar
   // para no causar diferencias entre el HTML del servidor y el cliente.
@@ -116,7 +118,6 @@ export default function LocalTable() {
             onSignIn={() => setAuthenticate(true)}
           />
         )}
-        {componentsArray.length === 0 && <EmptyBoard key="empty-board" />}
         {componentsArray.map((component, i) => (
           <motion.div
             key={component.label}
@@ -159,6 +160,9 @@ export default function LocalTable() {
               setApi={setApi}
               socketApi={socketApi}
               setSocketApi={setSocketApi}
+              moveColor={moveColor}
+              moveLink={moveLink}
+              moveNotes={moveNotes}
               displayColors={displayColors}
               setDisplayColors={setDisplayColors}
               displayLinks={displayLinks}

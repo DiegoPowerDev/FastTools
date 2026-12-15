@@ -85,7 +85,7 @@ export default function MenuSettings() {
             setTheme={setTheme}
             setTextTheme={setTextTheme}
           />
-          <div className="ft-section-label w-full !mb-0">Custom</div>
+          <div className="ft-section-label w-full !mb-0">Personalizado</div>
           <div className="flex w-full h-full gap-2 items-center">
             <Button
               style={{
@@ -101,7 +101,7 @@ export default function MenuSettings() {
                 setMode("Text");
               }}
             >
-              TEXT
+              TEXTO
             </Button>
             <Button
               style={{
@@ -120,7 +120,7 @@ export default function MenuSettings() {
                 setMode("Theme");
               }}
             >
-              THEME
+              TEMA
             </Button>
           </div>
           {mode === "Theme" && (
@@ -189,7 +189,7 @@ export default function MenuSettings() {
             style={{ backgroundColor: theme, color: textTheme }}
           >
             <div></div>
-            <div className="font-bold">SET BACKGROUND</div>
+            <div className="font-bold">FONDO DE PANTALLA</div>
             <button className="bg-white text-black rounded h-10 w-10 items-center justify-center flex">
               <IconPencil
                 onClick={() => setEditable(!editable)}
@@ -215,7 +215,7 @@ export default function MenuSettings() {
                 setVideo(false);
               }}
             >
-              IMAGE
+              IMAGEN
             </Button>
             <Button
               style={{
@@ -398,7 +398,7 @@ function SimpleVideo({
         body: JSON.stringify({ uid, id, contentType: file.type }),
       });
 
-      if (!sigResponse.ok) throw new Error("Failed to get upload URL");
+      if (!sigResponse.ok) throw new Error("No se pudo obtener la URL de subida");
       const { uploadUrl, publicUrl } = await sigResponse.json();
 
       // 2. Subir directamente a Cloudflare R2
@@ -412,7 +412,7 @@ function SimpleVideo({
       });
 
       if (!uploadResponse.ok) {
-        throw new Error("Upload to R2 failed");
+        throw new Error("Falló la subida a R2");
       }
 
       // 3. Actualizar el estado con la URL pública + cache busting
@@ -424,10 +424,10 @@ function SimpleVideo({
         return next;
       });
 
-      toast.success("Video uploaded successfully to R2!");
+      toast.success("¡Video subido correctamente!");
     } catch (error) {
       console.error("Error uploading video:", error);
-      toast.error(error.message || "Error uploading video.");
+      toast.error(error.message || "Error al subir el video.");
     } finally {
       setLoading(false);
     }
@@ -439,7 +439,7 @@ function SimpleVideo({
 
     // 🔥 Validar tipo de archivo
     if (!file.type.startsWith("video/")) {
-      toast.error("Please select a valid video file.");
+      toast.error("Selecciona un archivo de video válido.");
       e.target.value = null;
       return;
     }
@@ -447,7 +447,7 @@ function SimpleVideo({
     // 🔥 Validar tamaño de archivo
     if (file.size > MAX_FILE_SIZE) {
       const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
-      toast.error(`Video too large (${sizeMB}MB). Maximum size is 50MB.`);
+      toast.error(`Video demasiado grande (${sizeMB} MB). El máximo es 50 MB.`);
       e.target.value = null;
       return;
     }
@@ -482,7 +482,7 @@ function SimpleVideo({
           if (!editable && videoUrl[id - 1]) {
             setBackgroundType("video");
             setBackground(videoUrl[id - 1]);
-            toast.success("Background video set!");
+            toast.success("¡Video de fondo aplicado!");
           }
         }}
         className={` w-full h-full flex items-center justify-center ${
@@ -572,11 +572,11 @@ function BackgroundImage({
         });
       }
 
-      toast.success("Image uploaded successfully!");
+      toast.success("¡Imagen subida correctamente!");
       return data;
     } catch (error) {
       console.error("❌ Error replacing image:", error);
-      toast.error("Failed to upload image");
+      toast.error("No se pudo subir la imagen");
       throw error;
     } finally {
       setUploading(false);
@@ -590,13 +590,13 @@ function BackgroundImage({
 
     // Validar tipo de archivo
     if (!file.type.startsWith("image/")) {
-      toast.error("Please select a valid image file");
+      toast.error("Selecciona un archivo de imagen válido");
       return;
     }
 
     // Validar tamaño (opcional, ej: máximo 10MB)
     if (file.size > 10 * 1024 * 1024) {
-      toast.error("Image size must be less than 10MB");
+      toast.error("La imagen debe pesar menos de 10 MB");
       return;
     }
 
@@ -618,7 +618,7 @@ function BackgroundImage({
                 setBackground(image[slot - 1]);
                 toast((t) => (
                   <span className="flex items-center justify-center gap-4">
-                    Updated background
+                    Fondo actualizado
                     <img
                       className="h-8"
                       src={image[slot - 1]}
@@ -656,7 +656,7 @@ function BackgroundImage({
                 opacity: uploading ? 0.5 : 1,
               }}
               src={image[slot - 1]}
-              alt={`Image ${slot}`}
+              alt={`Imagen ${slot}`}
               className="object-contain h-full w-full cursor-pointer"
             />
           ) : (
@@ -688,7 +688,7 @@ function BackgroundImage({
                 setMobileBackground(image[slot - 1]);
                 toast((t) => (
                   <span className="flex items-center justify-center gap-4">
-                    Updated background
+                    Fondo actualizado
                     <img
                       className="h-8"
                       src={image[slot - 1]}
@@ -725,7 +725,7 @@ function BackgroundImage({
                 opacity: uploading ? 0.5 : 1,
               }}
               src={image[slot - 1]}
-              alt={`Image ${slot}`}
+              alt={`Imagen ${slot}`}
               className="object-contain h-full w-full"
             />
           ) : (

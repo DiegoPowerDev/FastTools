@@ -28,7 +28,7 @@ export default function Register({ theme, textTheme }) {
     e.preventDefault();
     setLoading(true);
     if (password !== confirmPassword) {
-      toast.error("The passwords do not match");
+      toast.error("Las contraseñas no coinciden");
       return setLoading(false);
     }
 
@@ -36,13 +36,13 @@ export default function Register({ theme, textTheme }) {
     if (!result.success) {
       if (result.error.code === "auth/email-already-in-use") {
         setLoading(false);
-        return toast.error("The email is already in use");
+        return toast.error("Ese correo ya está en uso");
       }
     }
 
     setAuthenticate(false);
     reset();
-    toast.success("We send an email to verify your account.");
+    toast.success("Te enviamos un correo para verificar tu cuenta.");
   };
 
   return (
@@ -55,7 +55,7 @@ export default function Register({ theme, textTheme }) {
         className="w-full flex flex-col items-center justify-center gap-6"
       >
         <div className="w-full">
-          <label className="font-bold">EMAIL</label>
+          <label className="font-bold">CORREO</label>
           <Input
             style={{ border: `1px solid ${textTheme}` }}
             required
@@ -65,7 +65,7 @@ export default function Register({ theme, textTheme }) {
           />
         </div>
         <div className="w-full">
-          <label className="font-bold">PASSWORD</label>
+          <label className="font-bold">CONTRASEÑA</label>
           <Input
             style={{ border: `1px solid ${textTheme}` }}
             required
@@ -75,7 +75,7 @@ export default function Register({ theme, textTheme }) {
           />
         </div>
         <div className="w-full">
-          <label className="font-bold">CONFIRM PASSWORD</label>
+          <label className="font-bold">CONFIRMAR CONTRASEÑA</label>
           <Input
             style={{ border: `1px solid ${textTheme}` }}
             required
@@ -97,7 +97,7 @@ export default function Register({ theme, textTheme }) {
               <div className="w-4 h-4 border-t-2 border-white rounded-full animate-spin"></div>
             ) : (
               <span className="flex items-center justify-center gap-2">
-                REGISTER <NotebookPen />
+                REGISTRARME <NotebookPen />
               </span>
             )}
           </Button>

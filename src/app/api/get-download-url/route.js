@@ -61,7 +61,7 @@ export async function POST(req) {
 
     if (!uid || cutStart === undefined || cutEnd === undefined || !format) {
       return NextResponse.json(
-        { error: "Missing required parameters: uid, cutStart, cutEnd, format" },
+        { error: "Faltan parámetros obligatorios: uid, cutStart, cutEnd, format" },
         { status: 400 }
       );
     }
@@ -81,7 +81,7 @@ export async function POST(req) {
       console.error("❌ Video not found in Cloudinary:", publicId);
       return NextResponse.json(
         {
-          error: "Video not found. Please upload a video first.",
+          error: "No se encontró el video. Sube un video primero.",
           publicId,
         },
         { status: 404 }
@@ -96,9 +96,9 @@ export async function POST(req) {
     if (start >= videoDuration || end > videoDuration || start >= end) {
       return NextResponse.json(
         {
-          error: `Invalid time range. Video duration is ${videoDuration.toFixed(
+          error: `Rango de tiempo inválido. El video dura ${videoDuration.toFixed(
             2
-          )}s`,
+          )} s`,
         },
         { status: 400 }
       );
@@ -149,7 +149,7 @@ export async function POST(req) {
       if (error.message === "VIDEO_NOT_FOUND") {
         return NextResponse.json(
           {
-            error: "Video not found. The video might have been deleted.",
+            error: "No se encontró el video. Puede que se haya eliminado.",
             publicId,
           },
           { status: 404 }
@@ -160,8 +160,8 @@ export async function POST(req) {
         return NextResponse.json(
           {
             error:
-              "Invalid video transformation. The video format might not support this operation.",
-            suggestion: "Try with MP4 format or different time range.",
+              "Transformación de video inválida. Puede que el formato no admita esta operación.",
+            suggestion: "Prueba con formato MP4 u otro rango de tiempo.",
           },
           { status: 400 }
         );
@@ -171,7 +171,7 @@ export async function POST(req) {
       return NextResponse.json(
         {
           error:
-            "Video is still processing. Please try again in a few seconds.",
+            "El video aún se está procesando. Vuelve a intentarlo en unos segundos.",
           code: "PROCESSING_TIMEOUT",
         },
         { status: 423 }
@@ -188,7 +188,7 @@ export async function POST(req) {
     console.error("❌ Error generating download URL:", error);
     return NextResponse.json(
       {
-        error: error.message || "Failed to generate download URL",
+        error: error.message || "No se pudo generar la URL de descarga",
         details:
           process.env.NODE_ENV === "development" ? String(error) : undefined,
       },

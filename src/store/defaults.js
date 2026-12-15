@@ -64,8 +64,8 @@ export function createDefaultUserData(uid) {
     mode: "tools",
     lastTaskId: 0,
     colors: Array.from({ length: 48 }, (_, i) => {
-      if (i === 0) return { id: 1, nombre: "theme", color: "b91c1c" };
-      if (i === 1) return { id: 2, nombre: "text", color: "fafafa" };
+      if (i === 0) return { id: 1, nombre: "tema", color: "b91c1c" };
+      if (i === 1) return { id: 2, nombre: "texto", color: "fafafa" };
       return { id: i + 1, nombre: "", color: "" };
     }),
     links: Array.from({ length: 48 }, (_, i) =>
@@ -98,8 +98,8 @@ export function createDefaultUserData(uid) {
       i === 0
         ? {
             id: 1,
-            title: "Example",
-            content: "Write a note here",
+            title: "Ejemplo",
+            content: "Escribe una nota aquí",
             color1: "#b91c1c",
             color2: "#FAFAFA",
           }

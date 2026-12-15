@@ -25,7 +25,7 @@ export async function POST(req, { params }) {
     const file = formData.get("file");
 
     if (!file) {
-      return Response.json({ error: "No file received" }, { status: 400 });
+      return Response.json({ error: "No se recibió ningún archivo" }, { status: 400 });
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -52,7 +52,7 @@ export async function POST(req, { params }) {
   } catch (error) {
     console.error("R2 Note Upload Error:", error);
     return Response.json(
-      { error: "Error uploading note image" },
+      { error: "Error al subir la imagen de la nota" },
       { status: 500 }
     );
   }
@@ -83,7 +83,7 @@ export async function DELETE(req, { params }) {
   } catch (error) {
     console.error("R2 Delete Error:", error);
     return Response.json(
-      { error: "Error deleting note image from R2" },
+      { error: "Error al eliminar la imagen de la nota" },
       { status: 500 }
     );
   }

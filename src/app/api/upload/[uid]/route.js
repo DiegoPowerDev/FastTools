@@ -24,11 +24,11 @@ export async function POST(req, { params }) {
     const file = formData.get("file");
     const slot = formData.get("slot");
     if (!/^\d{1,2}$/.test(String(slot))) {
-      return Response.json({ error: "Invalid slot" }, { status: 400 });
+      return Response.json({ error: "Espacio inválido" }, { status: 400 });
     }
 
     if (!file) {
-      return Response.json({ error: "File missing" }, { status: 400 });
+      return Response.json({ error: "Falta el archivo" }, { status: 400 });
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -53,7 +53,7 @@ export async function POST(req, { params }) {
     return Response.json({ secure_url }, { status: 200 });
   } catch (error) {
     console.error("R2 Upload Error:", error);
-    return Response.json({ error: "Error uploading to R2" }, { status: 500 });
+    return Response.json({ error: "Error al subir el archivo" }, { status: 500 });
   }
 }
 export async function GET(req, { params }) {
@@ -96,7 +96,7 @@ export async function GET(req, { params }) {
   } catch (error) {
     console.error("Error en GET R2:", error);
     return Response.json(
-      { error: "Error fetching images from R2" },
+      { error: "Error al obtener las imágenes" },
       { status: 500 }
     );
   }

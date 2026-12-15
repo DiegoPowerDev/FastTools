@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ChevronDownIcon } from "lucide-react";
+import { es } from "react-day-picker/locale";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -13,11 +14,17 @@ import {
 } from "@/components/ui/popover";
 import { useFireStore } from "@/store/fireStore";
 
-export function TimePicker({ setNewDate }) {
+export function TimePicker({ setNewDate, initial }) {
   const { theme, textTheme } = useFireStore();
   const [open, setOpen] = useState(false);
-  const [date, setDate] = useState(new Date());
-  const [time, newTime] = useState("");
+  const [date, setDate] = useState(() => (initial ? new Date(initial) : new Date()));
+  // Por defecto, el final del día (o la hora de la fecha inicial)
+  const [time, newTime] = useState(() => {
+    if (!initial) return "23:59:00";
+    const d = new Date(initial);
+    const p = (n) => String(n).padStart(2, "0");
+    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  });
 
   useEffect(() => {
     if (date) {
@@ -27,7 +34,7 @@ export function TimePicker({ setNewDate }) {
         date.getDate(),
         time.slice(0, 2),
         time.slice(3, 5),
-        time.slice(6, 8),
+        time.slice(6, 8) || 0,
       );
       setNewDate(newDate);
     }
@@ -37,7 +44,7 @@ export function TimePicker({ setNewDate }) {
     <div className="flex gap-4">
       <div className="flex flex-col gap-3">
         <label htmlFor="date-picker" className="px-1">
-          DATE
+          FECHA
         </label>
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
@@ -51,7 +58,7 @@ export function TimePicker({ setNewDate }) {
               id="date-picker"
               className="w-32 justify-between font-normal"
             >
-              {date ? date.toLocaleDateString() : "Select date"}
+              {date ? date.toLocaleDateString("es") : "Elegir fecha"}
               <ChevronDownIcon />
             </Button>
           </PopoverTrigger>
@@ -61,6 +68,8 @@ export function TimePicker({ setNewDate }) {
               mode="single"
               selected={date}
               captionLayout="dropdown"
+              locale={es}
+              disabled={{ before: new Date(new Date().setHours(0, 0, 0, 0)) }}
               onSelect={(date) => {
                 setDate(date);
                 setOpen(false);
@@ -71,7 +80,7 @@ export function TimePicker({ setNewDate }) {
       </div>
       <div className="flex flex-col gap-3">
         <label htmlFor="time-picker" className="px-1">
-          TIME
+          HORA
         </label>
         <Input
           type="time"
@@ -82,6 +91,7 @@ export function TimePicker({ setNewDate }) {
             color: textTheme,
             border: `1px solid ${textTheme}`,
           }}
+          value={time}
           onChange={(e) => newTime(e.currentTarget.value)}
           className="appearance-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
         />

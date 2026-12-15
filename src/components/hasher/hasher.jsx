@@ -33,7 +33,7 @@ export default function Hasher({ theme, textTheme }) {
             className={`flex p-2 rounded   font-bold items-center justify-center gap-2 hover:opacity-70`}
             onClick={() => setAction("hash")}
           >
-            <div>ENCODE</div> <IconHash />
+            <div>CODIFICAR</div> <IconHash />
           </button>
           <button
             style={{
@@ -46,7 +46,7 @@ export default function Hasher({ theme, textTheme }) {
             className={`flex p-2 rounded font-bold   items-center justify-center gap-2 hover:opacity-70`}
             onClick={() => setAction("verify")}
           >
-            <div>DECODE </div>
+            <div>DECODIFICAR </div>
             <IconZoomCode />
           </button>
         </div>

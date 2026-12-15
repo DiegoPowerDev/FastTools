@@ -14,7 +14,7 @@ export async function POST(req) {
     const uid = form.get("uid");
 
     if (!file || !uid) {
-      return Response.json({ error: "Missing parameters" }, { status: 400 });
+      return Response.json({ error: "Faltan parámetros" }, { status: 400 });
     }
     const { error: authError } = await requireUser(req, uid);
     if (authError) return authError;

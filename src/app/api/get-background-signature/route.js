@@ -17,12 +17,12 @@ export async function POST(req) {
     const { uid, id, contentType } = await req.json();
 
     if (!uid || !id) {
-      return Response.json({ error: "Missing uid or id" }, { status: 400 });
+      return Response.json({ error: "Falta uid o id" }, { status: 400 });
     }
     const { error: authError } = await requireUser(req, uid);
     if (authError) return authError;
     if (!/^\d{1,2}$/.test(String(id))) {
-      return Response.json({ error: "Invalid id" }, { status: 400 });
+      return Response.json({ error: "id inválido" }, { status: 400 });
     }
 
     const fileName = `fasttools/${uid}/video${id}`;
@@ -41,7 +41,7 @@ export async function POST(req) {
   } catch (error) {
     console.error("R2 Signature error:", error);
     return Response.json(
-      { error: "Could not generate upload URL" },
+      { error: "No se pudo generar la URL de subida" },
       { status: 500 }
     );
   }

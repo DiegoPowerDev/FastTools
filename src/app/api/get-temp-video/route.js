@@ -13,7 +13,7 @@ export async function POST(req) {
     const { uid } = await req.json();
 
     if (!uid) {
-      return NextResponse.json({ error: "Missing uid" }, { status: 400 });
+      return NextResponse.json({ error: "Falta el uid" }, { status: 400 });
     }
     const { error: authError } = await requireUser(req, uid);
     if (authError) return authError;

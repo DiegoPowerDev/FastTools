@@ -1,41 +1,6 @@
-import { useEffect, useState } from "react";
-import NotesMobile from "./notesMobile";
-import NotesDesktop from "./notesDesktop";
+import NotesBoard from "./NotesBoard";
 
-export default function Notes({
-  notes,
-  setNotes,
-  theme,
-  textTheme,
-  moveNotes,
-}) {
-  const [isDesktop, setIsDesktop] = useState(false);
-
-  useEffect(() => {
-    const check = () => setIsDesktop(window.innerWidth >= 768);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
-
-  return (
-    <>
-      {isDesktop ? (
-        <NotesDesktop
-          notes={notes}
-          setNotes={setNotes}
-          theme={theme}
-          textTheme={textTheme}
-          moveNotes={moveNotes}
-        />
-      ) : (
-        <NotesMobile
-          notes={notes}
-          setNotes={setNotes}
-          theme={theme}
-          textTheme={textTheme}
-        />
-      )}
-    </>
-  );
+// Un solo componente para escritorio y móvil (antes eran dos casi duplicados)
+export default function Notes({ notes, setNotes, theme, textTheme, moveNotes }) {
+  return <NotesBoard notes={notes} setNotes={setNotes} moveNotes={moveNotes} theme={theme} textTheme={textTheme} />;
 }

@@ -9,8 +9,8 @@ Estas reglas no se rompen al hacer cambios.
 - Si cambia la forma de los datos (nuevos campos, renombres), hacer una migración que conserve lo existente.
 - Al probar con la cuenta real: se pueden **activar/desactivar herramientas** (moverlas entre áreas), pero no editar ni borrar datos.
 
-## 2. Diseño: estilo gamer / programador / diseñador
-- Estética HUD oscura con acentos neón: esquinas tipo mira, títulos `// TÍTULO`, botones con esquinas recortadas.
+## 2. Diseño: gamer moderno (estilo esports)
+- Estética oscura con acentos neón: títulos en mayúsculas fuertes con una barra inclinada delante (sin `//` ni otros adornos de terminal), tarjetas con barra de acento arriba/abajo y franjas diagonales en la esquina.
 - Tipografías: Geist (`font-display`, interfaz) y Geist Mono (`font-mono`, inputs y datos). Modernas, no retro.
 - Sistema de diseño en `src/app/globals.css` (clases `ft-card`, `ft-panel`, `ft-title`, `ft-tool`, `ft-drop`, `ft-logo`).
 - Todo componente nuevo debe respetar el tema activo: usar `var(--ft-theme)` / `var(--ft-text)` (los publica `ThemeVars`), no colores fijos.
@@ -21,8 +21,9 @@ Estas reglas no se rompen al hacer cambios.
 - Nada de relojes/intervalos que re-rendericen componentes grandes: aislar en componentes pequeños (`useClock(intervalMs)`).
 - Previews de video: `preload="metadata"`, sin autoplay.
 
-## 3. Arrastre entre áreas
-- Las herramientas se activan arrastrando su botón del **header** (`headerArea`) a la **barra** (`toolbarArea`) y viceversa, con dnd-kit. También se reordenan dentro de cada área.
+## 3. Activar con clic, reordenar arrastrando
+- Un **clic** en el botón de una herramienta la mueve del **header** (`headerArea`) a la **barra** (`toolbarArea`) y viceversa (activar / desactivar). En táctil: toque = activar, mantener pulsado = arrastrar.
+- El **arrastre** (dnd-kit) sirve para reordenar dentro de cada área (y sigue permitiendo moverlas entre áreas).
 - Cada herramienta en `toolbarArea` se muestra como tarjeta. Esta mecánica se mantiene.
 
 ## 4. Layout
@@ -33,6 +34,10 @@ Estas reglas no se rompen al hacer cambios.
 
 ## 6. Temas de color
 - El usuario puede cambiar el color de tema (`theme`) y de texto (`textTheme`); toda la interfaz responde a ellos.
+
+## 7. Idioma
+- Toda la interfaz va **100% en español**: textos, botones, toasts, placeholders, tooltips, `aria-label`, diálogos y mensajes de error que ve el usuario (también los de `src/app/api`).
+- Los nombres de herramientas salen de `TOOL_NAMES` en `src/lib/tools.js`.
 
 ## Notas técnicas
 - Dos modos con la misma interfaz: visitante (`/`, `src/store/PageStore.js`, localStorage) y con cuenta (`/welcome`, `src/store/fireStore.js`, Firestore). Un cambio de funcionalidad debe aplicarse a ambos cuando corresponda.

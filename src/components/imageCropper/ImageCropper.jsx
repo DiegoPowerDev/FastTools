@@ -1,61 +1,64 @@
 "use client";
 import { useState, useRef, useCallback, useEffect } from "react";
-import ReactCrop from "react-image-crop";
+import ReactCrop, { centerCrop, makeAspectCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import { useDropzone } from "react-dropzone";
 import { Button } from "@/components/ui/button";
 import { BrushCleaningIcon, Crop, ImageUpscale } from "lucide-react";
 import EmptyState from "@/components/ui/emptyState";
-import { IconDeviceFloppy } from "@tabler/icons-react";
+import {
+  IconDeviceFloppy,
+  IconRotateClockwise2,
+  IconFlipVertical,
+  IconCopy,
+  IconCode,
+} from "@tabler/icons-react";
 import toast from "react-hot-toast";
+
+const RATIOS = [
+  { label: "Libre", value: null },
+  { label: "1:1", value: 1 },
+  { label: "16:9", value: 16 / 9 },
+  { label: "9:16", value: 9 / 16 },
+  { label: "4:3", value: 4 / 3 },
+  { label: "3:2", value: 3 / 2 },
+];
+const FORMATS = ["png", "jpeg", "webp"];
+const DEFAULT_CROP = { unit: "%", x: 10, y: 10, width: 80, height: 80 };
+
+// Formato que el canvas sabe exportar (SVG, GIF, BMP… se guardan como PNG)
+const exportable = (type) => {
+  const f = (type || "").split("/")[1]?.toLowerCase();
+  return FORMATS.includes(f) ? f : f === "jpg" ? "jpeg" : "png";
+};
 
 export default function ImageCropper({ theme, textTheme }) {
   const [imageUrl, setImageUrl] = useState(null);
   const [imageName, setImageName] = useState("image");
   const [format, setFormat] = useState("png");
   const [imageReady, setImageReady] = useState(false);
-  const [crop, setCrop] = useState({
-    unit: "%",
-    x: 25,
-    y: 25,
-    width: 50,
-    height: 50,
-  });
+  const [aspect, setAspect] = useState(null);
+  const [crop, setCrop] = useState(DEFAULT_CROP);
+  const [natural, setNatural] = useState({ w: 0, h: 0 });
 
   const imgRef = useRef(null);
-  const prevObjectUrl = useRef(null);
+  const urlRef = useRef(null);
 
-  // cleanup previous object URL when new file loaded or component unmounts
-  useEffect(() => {
-    return () => {
-      if (prevObjectUrl.current) URL.revokeObjectURL(prevObjectUrl.current);
-    };
-  }, []);
+  const setSource = (url) => {
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    urlRef.current = url;
+    setImageReady(false);
+    setImageUrl(url);
+  };
+
+  useEffect(() => () => urlRef.current && URL.revokeObjectURL(urlRef.current), []);
 
   const onDrop = useCallback((acceptedFiles) => {
     const file = acceptedFiles?.[0];
     if (!file) return;
-    const nameWithoutExt = file.name.replace(/\.[^/.]+$/, "");
-    setImageName(nameWithoutExt);
-    const ext = file.type.split("/")[1] || "png";
-    setFormat(ext.toLowerCase());
-    // revoke previous
-    if (prevObjectUrl.current) URL.revokeObjectURL(prevObjectUrl.current);
-
-    const url = URL.createObjectURL(file);
-    prevObjectUrl.current = url;
-    setImageUrl(url);
-
-    // reset states
-    setImageReady(false);
-    // keep default crop, but ensure x/y exist
-    setCrop((c) => ({
-      unit: c.unit || "%",
-      x: c.x ?? 25,
-      y: c.y ?? 25,
-      width: c.width ?? 50,
-      height: c.height ?? 50,
-    }));
+    setImageName(file.name.replace(/\.[^/.]+$/, "") || "image");
+    setFormat(exportable(file.type));
+    setSource(URL.createObjectURL(file));
   }, []);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -64,236 +67,254 @@ export default function ImageCropper({ theme, textTheme }) {
     maxFiles: 1,
   });
 
-  // Called when <img> finishes loading in the DOM
+  const fitCrop = (ratio, w, h) =>
+    ratio ? centerCrop(makeAspectCrop({ unit: "%", width: 80 }, ratio, w, h), w, h) : DEFAULT_CROP;
+
   const onImgLoad = (e) => {
     const img = e.currentTarget;
     imgRef.current = img;
+    setNatural({ w: img.naturalWidth, h: img.naturalHeight });
+    setCrop(fitCrop(aspect, img.width, img.height));
     setImageReady(true);
-
-    // If crop lacks x/y (shouldn't), set sane defaults centered
-    setCrop((prev) => ({
-      unit: prev.unit || "%",
-      x: prev.x ?? 25,
-      y: prev.y ?? 25,
-      width: prev.width ?? 50,
-      height: prev.height ?? 50,
-    }));
   };
 
-  // convert the current crop to pixel coordinates relative to natural image size
-  const getPixelCrop = (cropObj, image) => {
-    if (!image || !cropObj) return null;
-
-    const naturalWidth = image.naturalWidth;
-    const naturalHeight = image.naturalHeight;
-
-    let x, y, widthPx, heightPx;
-
-    if (cropObj.unit === "%") {
-      x = (cropObj.x / 100) * naturalWidth;
-      y = (cropObj.y / 100) * naturalHeight;
-      widthPx = (cropObj.width / 100) * naturalWidth;
-      heightPx = (cropObj.height / 100) * naturalHeight;
-    } else {
-      // assume px units
-      // If crop coordinates are relative to rendered image, scale them to natural
-      const displayedWidth = image.width || image.naturalWidth;
-      const displayedHeight = image.height || image.naturalHeight;
-      const scaleX = naturalWidth / displayedWidth;
-      const scaleY = naturalHeight / displayedHeight;
-      x = (cropObj.x || 0) * scaleX;
-      y = (cropObj.y || 0) * scaleY;
-      widthPx = (cropObj.width || 0) * scaleX;
-      heightPx = (cropObj.height || 0) * scaleY;
-    }
-
-    // clamp to image bounds
-    x = Math.max(0, Math.min(x, naturalWidth));
-    y = Math.max(0, Math.min(y, naturalHeight));
-    widthPx = Math.max(1, Math.min(widthPx, naturalWidth - x));
-    heightPx = Math.max(1, Math.min(heightPx, naturalHeight - y));
-
-    return {
-      x: Math.round(x),
-      y: Math.round(y),
-      width: Math.round(widthPx),
-      height: Math.round(heightPx),
-    };
+  const chooseRatio = (ratio) => {
+    setAspect(ratio);
+    const img = imgRef.current;
+    if (img) setCrop(fitCrop(ratio, img.width, img.height));
   };
 
-  const canvasToBlob = (canvas, mime, quality) =>
-    new Promise((resolve) => {
-      if (canvas.toBlob) {
-        canvas.toBlob((b) => resolve(b), mime, quality);
-      } else {
-        // fallback
-        const dataUrl = canvas.toDataURL(mime, quality);
-        const byteString = atob(dataUrl.split(",")[1]);
-        const ab = new ArrayBuffer(byteString.length);
-        const ia = new Uint8Array(ab);
-        for (let i = 0; i < byteString.length; i++)
-          ia[i] = byteString.charCodeAt(i);
-        resolve(new Blob([ab], { type: mime }));
+  // Recorte en píxeles reales de la imagen (react-image-crop trabaja en % o px mostrados)
+  const getPixelCrop = (c, image) => {
+    if (!image || !c?.width || !c?.height) return null;
+    const nw = image.naturalWidth;
+    const nh = image.naturalHeight;
+    const sx = c.unit === "%" ? nw / 100 : nw / image.width;
+    const sy = c.unit === "%" ? nh / 100 : nh / image.height;
+    const x = Math.round(Math.max(0, Math.min(c.x * sx, nw)));
+    const y = Math.round(Math.max(0, Math.min(c.y * sy, nh)));
+    let width = Math.round(Math.max(1, Math.min(c.width * sx, nw - x)));
+    let height = Math.round(Math.max(1, Math.min(c.height * sy, nh - y)));
+    // Con proporción fija, la altura sale exacta del ancho (evita 1280×1279 en 1:1)
+    if (aspect) {
+      height = Math.round(width / aspect);
+      if (y + height > nh) {
+        height = nh - y;
+        width = Math.round(height * aspect);
       }
-    });
-
-  const downloadCroppedImage = async (alsoReturnBase64 = false) => {
-    if (!imgRef.current || !crop.width || !crop.height || !imageReady) return;
-
-    const pixelCrop = getPixelCrop(crop, imgRef.current);
-    if (!pixelCrop) return;
-
-    const canvas = document.createElement("canvas");
-    canvas.width = pixelCrop.width;
-    canvas.height = pixelCrop.height;
-
-    const ctx = canvas.getContext("2d");
-    // draw the portion from the natural image
-    ctx.drawImage(
-      imgRef.current,
-      pixelCrop.x,
-      pixelCrop.y,
-      pixelCrop.width,
-      pixelCrop.height,
-      0,
-      0,
-      pixelCrop.width,
-      pixelCrop.height
-    );
-
-    const mime = `image/${format}`;
-    const blob = await canvasToBlob(canvas, mime, 1);
-    if (alsoReturnBase64) {
-      return canvas.toDataURL(mime);
     }
-    // download
-    const link = document.createElement("a");
-    link.download = `${imageName}.${format}`;
-    link.href = URL.createObjectURL(blob);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    return { x, y, width, height };
+  };
 
-    // optionally return base64
+  const pixel = imageReady ? getPixelCrop(crop, imgRef.current) : null;
+
+  const renderCrop = () => {
+    if (!pixel) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = pixel.width;
+    canvas.height = pixel.height;
+    const ctx = canvas.getContext("2d");
+    if (format === "jpeg") {
+      ctx.fillStyle = "#fff"; // JPEG no tiene transparencia
+      ctx.fillRect(0, 0, pixel.width, pixel.height);
+    }
+    ctx.drawImage(imgRef.current, pixel.x, pixel.y, pixel.width, pixel.height, 0, 0, pixel.width, pixel.height);
+    return canvas;
+  };
+
+  const toBlob = (canvas, mime) => new Promise((r) => canvas.toBlob(r, mime, 0.95));
+
+  const download = async () => {
+    const canvas = renderCrop();
+    if (!canvas) return;
+    const blob = await toBlob(canvas, `image/${format}`);
+    const ext = (blob?.type.split("/")[1] || "png").replace("jpeg", "jpg");
+    const link = document.createElement("a");
+    link.download = `${imageName}-${pixel.width}x${pixel.height}.${ext}`;
+    link.href = URL.createObjectURL(blob);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+
+  const copyImage = async () => {
+    const canvas = renderCrop();
+    if (!canvas) return;
+    try {
+      // El portapapeles solo acepta PNG
+      const blob = await toBlob(canvas, "image/png");
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      toast.success("Imagen recortada copiada");
+    } catch {
+      toast.error("Tu navegador no puede copiar imágenes");
+    }
+  };
+
+  const copyBase64 = async () => {
+    const canvas = renderCrop();
+    if (!canvas) return;
+    try {
+      await navigator.clipboard.writeText(canvas.toDataURL(`image/${format}`, 0.95));
+      toast.success("Base64 copiado");
+    } catch {
+      toast.error("No se pudo copiar al portapapeles");
+    }
+  };
+
+  // Rota 90° o voltea creando una nueva imagen de origen
+  const transform = (kind) => {
+    const img = imgRef.current;
+    if (!img) return;
+    const canvas = document.createElement("canvas");
+    const rotate = kind === "rotate";
+    canvas.width = rotate ? img.naturalHeight : img.naturalWidth;
+    canvas.height = rotate ? img.naturalWidth : img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    if (rotate) {
+      ctx.translate(canvas.width, 0);
+      ctx.rotate(Math.PI / 2);
+    } else {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(img, 0, 0);
+    canvas.toBlob((blob) => blob && setSource(URL.createObjectURL(blob)), "image/png");
   };
 
   const reset = () => {
-    if (prevObjectUrl.current) {
-      URL.revokeObjectURL(prevObjectUrl.current);
-      prevObjectUrl.current = null;
-    }
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    urlRef.current = null;
     setImageUrl(null);
     setImageName("image");
     setImageReady(false);
-    setCrop({ unit: "%", x: 25, y: 25, width: 50, height: 50 });
+    setAspect(null);
+    setCrop(DEFAULT_CROP);
     imgRef.current = null;
   };
 
+  const chip = (active) =>
+    active ? { backgroundColor: textTheme, color: theme } : { color: textTheme, outline: `1px solid ${textTheme}40` };
+  const iconBtn = "rounded-[3px] p-1.5 hover:bg-white/10 disabled:opacity-30";
+
   return (
-    <div
-      style={{ border: `2px solid ${theme}` }}
-      className="flex flex-col h-full rounded-xl overflow-hidden"
-    >
-      <div
-        style={{
-          backgroundColor: theme,
-        }}
-        className={`relative  h-14 items-center justify-center flex px-2  w-full`}
-      >
+    <div style={{ border: `2px solid ${theme}` }} className="flex flex-col h-full rounded-xl overflow-hidden">
+      <div style={{ backgroundColor: theme }} className="relative h-14 shrink-0 items-center justify-center flex px-2 w-full">
         <div className="w-12 p-2"></div>
-        <div className="ft-title text-xl  w-full font-bold uppercase flex justify-center items-center">
-          IMAGE CROPPER
-        </div>
+        <div className="ft-title text-xl w-full font-bold uppercase flex justify-center items-center">RECORTAR IMAGEN</div>
         <button
-          aria-label="clean"
-          onClick={() => reset()}
-          className="active:scale-110 duration-200  font-bold  flex justify-center items-center gap-4 p-2 rounded hover:opacity-80"
+          aria-label="limpiar"
+          onClick={reset}
+          className="active:scale-110 duration-200 flex justify-center items-center p-2 rounded hover:opacity-80"
         >
           <BrushCleaningIcon color={textTheme} size={30} />
         </button>
       </div>
-      <label htmlFor="ImageToCrop">
-        <input {...getInputProps()} id="ImageToCrop" className="hidden" />
-      </label>
+      <input {...getInputProps()} id="ImageToCrop" className="hidden" />
       {!imageUrl ? (
         <div
-          style={{
-            backgroundColor: `${theme}90`,
-            border: `2px solid ${theme}`,
-          }}
+          style={{ backgroundColor: `${theme}90` }}
           {...getRootProps()}
-          className="h-full  cursor-pointer w-full flex gap-4 items-center justify-center"
+          className="flex-1 cursor-pointer w-full flex items-center justify-center p-4"
         >
-          <div className="h-full w-full p-4">
-            <EmptyState
-              icon={isDragActive ? ImageUpscale : Crop}
-              active={isDragActive}
-              title={isDragActive ? "Drop it!" : "Drop an image or click to browse"}
-              hint="Crop to any ratio and export"
-            />
-          </div>
+          <EmptyState
+            icon={isDragActive ? ImageUpscale : Crop}
+            active={isDragActive}
+            title={isDragActive ? "¡Suéltala!" : "Suelta una imagen o haz clic para buscar"}
+            hint="Proporción libre o fija · rotar · voltear · exporta PNG, JPEG, WEBP"
+          />
         </div>
       ) : (
         <div
-          style={{
-            backgroundColor: `${theme}90`,
-            border: `2px solid ${theme}`,
-          }}
-          className=" h-full grid md:grid-cols-4 grid-cols-1 grid-rows-[auto_auto] md:grid-rows-1 justify-center items-center gap-4 p-4"
+          style={{ backgroundColor: `${theme}90` }}
+          className="flex-1 min-h-0 grid md:grid-cols-[3fr_1fr] grid-cols-1 gap-3 p-3"
         >
-          <div className="md:col-span-3 w-full flex justify-center items-start h-full">
-            <div className="w-full max-w-full flex items-center justify-center h-full">
-              <ReactCrop
-                crop={crop}
-                onChange={(c) => setCrop(c)}
-                onComplete={(c) => setCrop(c)}
-                keepSelection={true}
-                className="max-h-64 object-contain border rounded"
-              >
-                <img
-                  src={imageUrl}
-                  alt="to crop"
-                  ref={imgRef}
-                  onLoad={onImgLoad}
-                  className="h-full w-full "
-                />
-              </ReactCrop>
+          <div className="flex flex-col gap-2 min-h-0 items-center justify-center">
+            <ReactCrop
+              crop={crop}
+              aspect={aspect ?? undefined}
+              onChange={(_, percent) => setCrop(percent)}
+              keepSelection
+              ruleOfThirds
+              className="max-h-60"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={imageUrl} alt="imagen a recortar" onLoad={onImgLoad} className="max-h-60 w-auto" />
+            </ReactCrop>
+            <div className="font-mono text-[11px] text-white/60">
+              {pixel ? `${pixel.width} × ${pixel.height} px` : "—"}
+              <span className="opacity-60"> de {natural.w} × {natural.h}</span>
             </div>
           </div>
 
-          <div
-            style={{ color: textTheme }}
-            className="md:col-span-1 flex md:flex-col gap-4 items-center"
-          >
-            <div className="w-full flex flex-col gap-2">
-              <Button
-                style={{ color: theme, backgroundColor: textTheme }}
-                className="hover:opacity-80 w-full font-bold"
-                disabled={!imageReady}
-                onClick={async () => {
-                  const base64 = await downloadCroppedImage(true);
-                  if (!base64) return;
+          <div style={{ color: textTheme }} className="flex flex-col gap-3 min-h-0 overflow-y-auto">
+            <div>
+              <div className="mb-1 font-mono text-[10px] uppercase tracking-widest opacity-60">Proporción</div>
+              <div className="grid grid-cols-3 gap-1">
+                {RATIOS.map((r) => (
+                  <button
+                    key={r.label}
+                    type="button"
+                    onClick={() => chooseRatio(r.value)}
+                    aria-pressed={aspect === r.value}
+                    style={chip(aspect === r.value)}
+                    className="rounded-[3px] py-1 font-mono text-[11px] font-bold"
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-                  try {
-                    await navigator.clipboard.writeText(base64);
-                    toast("Base64 copied!");
-                  } catch {
-                    toast.error("Could not copy to clipboard");
-                  }
-                }}
-              >
-                COPY BASE64
-              </Button>
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <div className="flex gap-1">
+                <button type="button" title="Rotar 90°" aria-label="Rotar 90°" onClick={() => transform("rotate")} disabled={!imageReady} className={iconBtn}>
+                  <IconRotateClockwise2 size={20} />
+                </button>
+                <button type="button" title="Voltear horizontalmente" aria-label="Voltear horizontalmente" onClick={() => transform("flip")} disabled={!imageReady} className={iconBtn}>
+                  <IconFlipVertical size={20} />
+                </button>
+              </div>
+              <div className="flex gap-1">
+                {FORMATS.map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setFormat(f)}
+                    aria-pressed={format === f}
+                    style={chip(format === f)}
+                    className="rounded-[3px] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase"
+                  >
+                    {f === "jpeg" ? "jpg" : f}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-auto flex flex-col gap-2">
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  disabled={!imageReady}
+                  onClick={copyImage}
+                  style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }}
+                  className="hover:opacity-80 font-bold text-xs"
+                >
+                  <IconCopy size={16} /> IMAGEN
+                </Button>
+                <Button
+                  disabled={!imageReady}
+                  onClick={copyBase64}
+                  style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }}
+                  className="hover:opacity-80 font-bold text-xs"
+                >
+                  <IconCode size={16} /> BASE64
+                </Button>
+              </div>
               <Button
                 disabled={!imageReady}
-                onClick={() => downloadCroppedImage(false)}
+                onClick={download}
                 style={{ color: theme, backgroundColor: textTheme }}
                 className="hover:opacity-80 w-full font-bold"
               >
-                <div className="flex gap-2 items-center justify-center">
-                  <span className="">DOWNLOAD</span>
-                  <IconDeviceFloppy size={18} />
-                </div>
+                DESCARGAR <IconDeviceFloppy size={18} />
               </Button>
             </div>
           </div>

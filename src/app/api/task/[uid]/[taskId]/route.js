@@ -26,7 +26,7 @@ export async function POST(req, { params }) {
     const file = formData.get("file");
 
     if (!file) {
-      return Response.json({ error: "Missing file" }, { status: 400 });
+      return Response.json({ error: "Falta el archivo" }, { status: 400 });
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -53,7 +53,7 @@ export async function POST(req, { params }) {
     );
   } catch (error) {
     console.error("Error uploading task image:", error);
-    return Response.json({ error: "Upload failed" }, { status: 500 });
+    return Response.json({ error: "Falló la subida" }, { status: 500 });
   }
 }
 
@@ -101,7 +101,7 @@ export async function DELETE(req, { params }) {
   } catch (error) {
     console.error("Error deleting task folder:", error);
     return Response.json(
-      { error: "Failed to delete task folder" },
+      { error: "No se pudo eliminar la carpeta de la tarea" },
       { status: 500 }
     );
   }

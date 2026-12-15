@@ -24,7 +24,7 @@ export default function AuthenticateForm() {
   const handleGoogleLogin = () => {
     loginWithGoogle((res) => {
       if (res.success) {
-        toast.success("Signed in with Google");
+        toast.success("Sesión iniciada con Google");
         setAuthenticate(false);
       } else {
         console.error(res.error?.message ?? res.error);
@@ -34,7 +34,7 @@ export default function AuthenticateForm() {
   const handleGithubLogin = () => {
     loginWithGithub((res) => {
       if (res.success) {
-        toast.success("Signed in with GitHub");
+        toast.success("Sesión iniciada con GitHub");
         setAuthenticate(false);
         return;
       }
@@ -64,7 +64,7 @@ export default function AuthenticateForm() {
           }}
           onClick={() => setModo("login")}
         >
-          LOGIN
+          INICIAR SESIÓN
         </button>
         <button
           className="font-bold p-2 rounded"
@@ -78,7 +78,7 @@ export default function AuthenticateForm() {
           }}
           onClick={() => setModo("register")}
         >
-          REGISTER
+          REGISTRARSE
         </button>
         <button
           className="font-bold p-2 rounded"
@@ -92,7 +92,7 @@ export default function AuthenticateForm() {
           }}
           onClick={() => setModo("google")}
         >
-          OTHER
+          OTROS
         </button>
       </div>
       <div className="flex-1 flex flex-col items-center justify-center ">
@@ -107,20 +107,20 @@ export default function AuthenticateForm() {
               className="flex w-full items-center font-bold gap-2 border text-white p-2 rounded hover:bg-white hover:text-black"
             >
               <img src="/google.svg" className="w-5" />
-              Login with Google
+              Entrar con Google
             </button>
 
             {needLink ? (
               <form className="w-full p-4">
                 <p className="text-sm mb-2">
-                  You already have an account with this email:
-                  <b>{emailToLink}</b>. Enter your password to link with your
+                  Ya tienes una cuenta con este correo:
+                  <b>{emailToLink}</b>. Escribe tu contraseña para vincularla con tu cuenta de
                   Github account.
                 </p>
 
                 <Input
                   type="password"
-                  placeholder="Your password"
+                  placeholder="Tu contraseña"
                   value={passwordToLink}
                   onChange={(e) => setPasswordToLink(e.target.value)}
                 />
@@ -143,7 +143,7 @@ export default function AuthenticateForm() {
                     );
                   }}
                 >
-                  Link account
+                  Vincular cuenta
                 </Button>
               </form>
             ) : (
@@ -152,7 +152,7 @@ export default function AuthenticateForm() {
                 className="flex w-full items-center gap-2 font-bold text-white border p-2 shadow-white rounded hover:outline-2 hover:outline hover:outline-white hover:bg-white hover:text-black"
               >
                 <IconBrandGithubFilled />
-                Login with Github
+                Entrar con GitHub
               </button>
             )}
           </div>

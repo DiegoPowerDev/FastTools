@@ -1,45 +1,18 @@
-import ColorsDesktop from "./colorsDesktop";
-import ColorsMobile from "./colorsMobile";
+import ColorsBoard from "./ColorsBoard";
 
-export default function Colors({
-  colors,
-  setColors,
-  theme,
-  textTheme,
-  setTheme,
-  setTextTheme,
-  moveColor,
-  displayColors,
-  setDisplayColors,
-}) {
+// Un solo componente para escritorio y móvil (antes eran dos casi duplicados)
+export default function Colors({ colors, setColors, theme, textTheme, setTheme, setTextTheme, moveColor, displayColors, setDisplayColors }) {
   return (
-    <>
-      <div className="w-full h-full md:block hidden">
-        <ColorsDesktop
-          moveColor={moveColor}
-          displayColors={displayColors}
-          setDisplayColors={setDisplayColors}
-          colors={colors}
-          setColors={setColors}
-          theme={theme}
-          textTheme={textTheme}
-          setTextTheme={setTextTheme}
-          setTheme={setTheme}
-        />
-      </div>
-      <div className="w-full h-full block md:hidden">
-        <ColorsMobile
-          moveColor={moveColor}
-          displayColors={displayColors}
-          setDisplayColors={setDisplayColors}
-          colors={colors}
-          setColors={setColors}
-          theme={theme}
-          textTheme={textTheme}
-          setTextTheme={setTextTheme}
-          setTheme={setTheme}
-        />
-      </div>
-    </>
+    <ColorsBoard
+      colors={colors}
+      setColors={setColors}
+      moveColor={moveColor}
+      theme={theme}
+      textTheme={textTheme}
+      setTheme={setTheme}
+      setTextTheme={setTextTheme}
+      displayColors={displayColors}
+      setDisplayColors={setDisplayColors}
+    />
   );
 }

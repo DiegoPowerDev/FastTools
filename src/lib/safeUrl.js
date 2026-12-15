@@ -34,10 +34,10 @@ export async function assertPublicUrl(rawUrl) {
   try {
     url = new URL(rawUrl);
   } catch {
-    throw new Error("Invalid URL");
+    throw new Error("URL inválida");
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error("Only http and https URLs are allowed");
+    throw new Error("Solo se permiten URLs http y https");
   }
   if (process.env.NODE_ENV === "development") return url;
 
@@ -46,7 +46,7 @@ export async function assertPublicUrl(rawUrl) {
     ? [{ address: host }]
     : await lookup(host, { all: true });
   if (addresses.some(({ address }) => isPrivateIp(address))) {
-    throw new Error("Private or local addresses are not allowed");
+    throw new Error("No se permiten direcciones privadas o locales");
   }
   return url;
 }
@@ -66,5 +66,5 @@ export async function safeFetch(rawUrl, options = {}) {
       opts = { ...rest, method: "GET" };
     }
   }
-  throw new Error("Too many redirects");
+  throw new Error("Demasiadas redirecciones");
 }

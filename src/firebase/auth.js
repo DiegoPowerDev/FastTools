@@ -30,7 +30,7 @@ export const login = async (email, password, callback) => {
     if (!userCredential.user.emailVerified) {
       return callback({
         success: false,
-        error: { code: "email-not-verified", message: "Email not verified" },
+        error: { code: "email-not-verified", message: "Correo no verificado" },
       });
     }
 
@@ -114,7 +114,7 @@ export const onAuthChange = (callback) => {
 export const resendEmailVerification = async (callback) => {
   try {
     if (!auth.currentUser) {
-      return callback({ success: false, error: "No user logged in" });
+      return callback({ success: false, error: "No hay sesión iniciada" });
     }
 
     await sendEmailVerification(auth.currentUser);

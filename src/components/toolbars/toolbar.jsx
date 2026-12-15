@@ -34,6 +34,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { IconPuzzle } from "@tabler/icons-react";
+import { TOOL_NAMES } from "@/lib/tools";
 import {
   IconLayoutNavbar,
   IconCalculator,
@@ -76,7 +77,7 @@ const iconMap = {
 };
 
 // === Sortable Button ===
-function SortableButton({ id, label, theme, textTheme }) {
+function SortableButton({ id, label, theme, textTheme, area, onToggle }) {
   const {
     attributes,
     listeners,
@@ -110,7 +111,14 @@ function SortableButton({ id, label, theme, textTheme }) {
               style={style}
               {...listeners}
               {...attributes}
-              aria-label={label}
+              aria-label={`${area === "headerArea" ? "Agregar" : "Ocultar"} ${TOOL_NAMES[label] ?? label}`}
+              onClick={onToggle}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onToggle?.();
+                }
+              }}
               className={`ft-tool relative h-14 w-14 p-2 flex justify-center items-center cursor-grab active:cursor-grabbing touch-none ${
                 label === "recorder" || label === "colorpicker"
                   ? "sm:block hidden"
@@ -123,7 +131,10 @@ function SortableButton({ id, label, theme, textTheme }) {
         </TooltipTrigger>
 
         <TooltipContent onPointerEnter={() => setOpen(false)}>
-          <p className="select-none uppercase">{label}</p>
+          <p className="select-none uppercase">{TOOL_NAMES[label] ?? label}</p>
+          <p className="select-none font-mono text-[10px] normal-case opacity-60">
+            {area === "headerArea" ? "Clic para agregar" : "Clic para ocultar"} · arrastra para reordenar
+          </p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -147,7 +158,7 @@ function ButtonOverlay({ label, theme, textTheme }) {
 }
 
 // === Droppable Area ===
-function DroppableArea({ id, items, theme, textTheme, hint = false }) {
+function DroppableArea({ id, items, theme, textTheme, hint = false, onToggle }) {
   const { setNodeRef, isOver } = useDroppable({
     id,
     data: {
@@ -180,6 +191,8 @@ function DroppableArea({ id, items, theme, textTheme, hint = false }) {
           <SortableButton
             key={t.id}
             {...t}
+            area={id}
+            onToggle={() => onToggle?.(t.id, id)}
             theme={theme}
             textTheme={textTheme}
           />
@@ -217,7 +230,13 @@ export default function Toolbar() {
         distance: 8,
       },
     }),
-    useSensor(TouchSensor)
+    // En táctil: toque = activar/desactivar, mantener pulsado = arrastrar para reordenar
+    useSensor(TouchSensor, {
+      activationConstraint: {
+        delay: 200,
+        tolerance: 8,
+      },
+    })
   );
   const [mounted, setMounted] = useState(false);
   const [activeId, setActiveId] = useState(null);
@@ -323,6 +342,11 @@ export default function Toolbar() {
     }
   };
 
+  // Un clic activa (header → barra) o desactiva (barra → header) la herramienta
+  const toggleTool = (id, from) => {
+    moveButton(id, from, from === "headerArea" ? "toolbarArea" : "headerArea");
+  };
+
   const handleDragCancel = () => {
     setActiveId(null);
   };
@@ -351,7 +375,7 @@ export default function Toolbar() {
             >
               <div className="w-24 flex h-full items-center justify-center p-2">
                 <Dialog>
-                  <DialogTrigger aria-label="Settings">
+                  <DialogTrigger aria-label="Configuración">
                     <motion.div
                       layout
                       whileHover={{
@@ -373,7 +397,7 @@ export default function Toolbar() {
                   >
                     <DialogHeader>
                       <DialogTitle className="flex justify-center items-center font-bold">
-                        SETTINGS
+                        CONFIGURACIÓN
                       </DialogTitle>
                       <DialogDescription></DialogDescription>
                     </DialogHeader>
@@ -416,6 +440,7 @@ export default function Toolbar() {
                   items={headerArea}
                   theme={theme}
                   textTheme={textTheme}
+                  onToggle={toggleTool}
                   hint={!onboarded}
                 />
               </motion.div>{" "}
@@ -448,6 +473,7 @@ export default function Toolbar() {
             items={toolbarArea}
             theme={theme}
             textTheme={textTheme}
+            onToggle={toggleTool}
           />
         </div>
         <div
@@ -456,8 +482,8 @@ export default function Toolbar() {
           }}
           role="button"
           tabIndex={0}
-          aria-label="Sign in to sync"
-          title="Sign in to sync across devices"
+          aria-label="Iniciar sesión para sincronizar"
+          title="Inicia sesión para sincronizar entre dispositivos"
           onKeyDown={(e) => e.key === "Enter" && setAuthenticate(true)}
           className="group flex items-center gap-2 pr-4 cursor-pointer"
         >
@@ -465,7 +491,7 @@ export default function Toolbar() {
             style={{ color: textTheme }}
             className="hidden lg:inline font-mono text-xs uppercase tracking-widest opacity-0 -translate-x-1 group-hover:opacity-80 group-hover:translate-x-0 transition-all duration-300"
           >
-            Sign in
+            Iniciar sesión
           </span>
           <IconCloud
             color={textTheme}

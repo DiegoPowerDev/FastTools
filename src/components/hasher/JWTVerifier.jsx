@@ -14,60 +14,105 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import * as jose from "jose";
 import styles from "../style.module.css";
 import { DialogClose } from "@radix-ui/react-dialog";
-import { Verified } from "lucide-react";
+
+// "hace 5 min" / "en 2 h" sin dependencias
+function relative(seconds) {
+  const diff = seconds * 1000 - Date.now();
+  const abs = Math.abs(diff);
+  const units = [
+    ["year", 31536000000],
+    ["month", 2592000000],
+    ["day", 86400000],
+    ["hour", 3600000],
+    ["minute", 60000],
+    ["second", 1000],
+  ];
+  const [unit, ms] = units.find(([, ms]) => abs >= ms) ?? units[3];
+  return new Intl.RelativeTimeFormat("es", { numeric: "auto" }).format(Math.round(diff / ms), unit);
+}
+
+const TIME_CLAIMS = [
+  ["iat", "Emitido"],
+  ["nbf", "Válido desde"],
+  ["exp", "Expira"],
+];
+
+function decode(token) {
+  const t = token.trim();
+  if (!t) return { header: null, payload: null, error: null };
+  try {
+    if (t.split(".").length !== 3) throw new Error("Un JWT tiene 3 partes separadas por puntos");
+    return { header: jose.decodeProtectedHeader(t), payload: jose.decodeJwt(t), error: null };
+  } catch (err) {
+    return { header: null, payload: null, error: err.message || "Token inválido" };
+  }
+}
 
 export default function JWTVerifier({ theme, textTheme }) {
   const [verifyToken, setVerifyToken] = useState("");
   const [verifySecret, setVerifySecret] = useState("");
   const [verifyPublicKey, setVerifyPublicKey] = useState("");
   const [verifyAlgorithm, setVerifyAlgorithm] = useState("HS256");
+  // null = sin comprobar, true = firma válida, false = firma inválida
+  const [signature, setSignature] = useState(null);
 
-  // Estados para los datos decodificados
-  const [headerResult, setHeaderResult] = useState(null);
-  const [payloadResult, setPayloadResult] = useState(null);
-  const [isVerified, setIsVerified] = useState(false);
+  // Decodificación en vivo: no hace falta pulsar nada para ver el contenido
+  const { header: headerResult, payload: payloadResult, error: decodeError } = useMemo(
+    () => decode(verifyToken),
+    [verifyToken]
+  );
+
+  // El algoritmo del selector sigue al del token
+  useEffect(() => {
+    if (headerResult?.alg && ["HS256", "HS384", "HS512", "RS256"].includes(headerResult.alg)) {
+      setVerifyAlgorithm(headerResult.alg);
+    }
+  }, [headerResult?.alg]);
+
+  useEffect(() => setSignature(null), [verifyToken, verifySecret, verifyPublicKey]);
+
+  const now = Math.floor(Date.now() / 1000);
+  const exp = payloadResult?.exp;
+  const nbf = payloadResult?.nbf;
+  const timeStatus = !payloadResult
+    ? null
+    : typeof exp === "number" && exp < now
+      ? { label: `Expiró ${relative(exp)}`, color: "#f87171" }
+      : typeof nbf === "number" && nbf > now
+        ? { label: `No es válido hasta ${relative(nbf)}`, color: "#facc15" }
+        : typeof exp === "number"
+          ? { label: `Válido · expira ${relative(exp)}`, color: "#4ade80" }
+          : { label: "Sin expiración", color: "#94a3b8" };
 
   const handleVerify = async () => {
-    setIsVerified(false); // Reset al iniciar
+    if (!verifyToken.trim()) return toast.error("Pega un token para verificarlo");
+    if (decodeError) return toast.error(decodeError);
+    const alg = headerResult?.alg;
     try {
-      if (!verifyToken) return toast.error("Paste a token to verify");
-
-      // 1. DECODIFICACIÓN (Sin llave)
-      const parts = verifyToken.split(".");
-      if (parts.length !== 3) throw new Error("Invalid format");
-
-      // Decodificar Header (Parte 0)
-      const header = JSON.parse(
-        atob(parts[0].replace(/-/g, "+").replace(/_/g, "/")),
-      );
-      setHeaderResult(header);
-
-      // Decodificar Payload (Parte 1)
-      const payload = jose.decodeJwt(verifyToken);
-      setPayloadResult(payload);
-
-      // 2. VERIFICACIÓN (Solo si hay llaves presentes)
-      const algFromToken = header.alg;
-
-      if (verifySecret && algFromToken?.startsWith("HS")) {
-        const key = new TextEncoder().encode(verifySecret);
-        await jose.jwtVerify(verifyToken, key);
-        setIsVerified(true);
-        toast.success("Signature Verified!");
-      } else if (verifyPublicKey && algFromToken === "RS256") {
-        const pubKey = await jose.importSPKI(verifyPublicKey.trim(), "RS256");
-        await jose.jwtVerify(verifyToken, pubKey);
-        setIsVerified(true);
-        toast.success("Signature Verified!");
+      if (alg?.startsWith("HS")) {
+        if (!verifySecret) return toast.error("Escribe la clave secreta");
+        await jose.jwtVerify(verifyToken.trim(), new TextEncoder().encode(verifySecret), {
+          algorithms: [alg],
+          clockTolerance: Infinity, // aquí se comprueba la firma; la expiración se muestra aparte
+        });
+      } else if (alg && /^(RS|PS|ES)\d+$/.test(alg)) {
+        if (!verifyPublicKey.trim()) return toast.error("Agrega la clave pública");
+        const pubKey = await jose.importSPKI(verifyPublicKey.trim(), alg);
+        await jose.jwtVerify(verifyToken.trim(), pubKey, { algorithms: [alg], clockTolerance: Infinity });
+      } else {
+        return toast.error(`Algoritmo no soportado: ${alg ?? "ninguno"}`);
       }
+      setSignature(true);
+      toast.success("Firma verificada");
     } catch (err) {
       console.error(err);
-      toast.error("Invalid signature or format");
+      setSignature(false);
+      toast.error("Firma inválida");
     }
   };
   return (
@@ -85,7 +130,7 @@ export default function JWTVerifier({ theme, textTheme }) {
             value={verifyToken}
             onChange={(e) => setVerifyToken(e.target.value)}
             className="p-2 rounded bg-transparent font-mono text-sm w-full"
-            placeholder="Paste a JWT token here..."
+            placeholder="Pega aquí un token JWT..."
           />
         </div>
         <button
@@ -93,11 +138,11 @@ export default function JWTVerifier({ theme, textTheme }) {
           style={{ color: theme, backgroundColor: textTheme }}
           className="rounded p-2 font-bold w-full h-10 mt-2 hover:opacity-90"
         >
-          VERIFY
+          VERIFICAR FIRMA
         </button>
         <div className="w-full h-full flex gap-2 items-center">
           <div className="w-1/4">
-            <label className="text-sm font-bold ">Algorithm</label>
+            <label className="text-sm font-bold ">Algoritmo</label>
             <Select
               style={{ color: textTheme }}
               value={verifyAlgorithm}
@@ -112,7 +157,7 @@ export default function JWTVerifier({ theme, textTheme }) {
                 }}
                 className=" w-[100px] md:w-[150px]"
               >
-                <SelectValue placeholder="Format" />
+                <SelectValue placeholder="Formato" />
               </SelectTrigger>
               <SelectContent
                 style={{
@@ -129,9 +174,9 @@ export default function JWTVerifier({ theme, textTheme }) {
             </Select>
           </div>
           <div className="w-full">
-            {verifyAlgorithm != "RS256" ? (
+            {!(headerResult?.alg ? !headerResult.alg.startsWith("HS") : verifyAlgorithm === "RS256") ? (
               <>
-                <label className="text-sm font-bold ">Secret key</label>
+                <label className="text-sm font-bold ">Clave secreta</label>
                 <input
                   type="text"
                   style={{
@@ -142,7 +187,7 @@ export default function JWTVerifier({ theme, textTheme }) {
                   value={verifySecret}
                   onChange={(e) => setVerifySecret(e.target.value)}
                   className="p-2 rounded bg-transparent w-full"
-                  placeholder="Secret key"
+                  placeholder="Clave secreta"
                 />
               </>
             ) : (
@@ -155,7 +200,7 @@ export default function JWTVerifier({ theme, textTheme }) {
                     }}
                     className="p-2 rounded w-3/4 md:w-1/4 font-semibold hover:opacity-80"
                   >
-                    PUBLIC KEY
+                    CLAVE PÚBLICA
                   </DialogTrigger>
                   <DialogContent
                     style={{
@@ -170,7 +215,7 @@ export default function JWTVerifier({ theme, textTheme }) {
                       className="text-center"
                       style={{ color: textTheme }}
                     >
-                      PUBLIC KEY
+                      CLAVE PÚBLICA
                     </DialogTitle>
                     <div
                       style={{ color: textTheme }}
@@ -190,7 +235,7 @@ export default function JWTVerifier({ theme, textTheme }) {
                         style={{ color: theme, backgroundColor: textTheme }}
                         className="flex h-10 w-full font-bold items-center justify-center hover:opacity-80 duration-300 p-2 rounded"
                       >
-                        CLOSE
+                        CERRAR
                       </DialogClose>
                     </div>
                   </DialogContent>
@@ -201,23 +246,56 @@ export default function JWTVerifier({ theme, textTheme }) {
         </div>
       </div>
 
-      <div className="mt-2 grid grid-cols-2 gap-2 w-full">
-        <div className="">
-          <label className="text-sm font-bold ">Decoded Header</label>
-          <pre
-            style={{
-              "--theme": textTheme,
-              border: `1px solid ${textTheme}`,
-              color: textTheme,
-              background: theme,
-            }}
-            className={`p-2 rounded overflow-auto text-sm break-all h-40 ${styles.scrollContainer}`}
-          >
-            {headerResult && JSON.stringify(headerResult, null, 2)}
-          </pre>
+      {/* Estado: formato, tiempo y firma */}
+      <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[11px]">
+        {decodeError ? (
+          <span className="rounded-[3px] border border-red-500/60 bg-red-950/50 px-2 py-1 text-red-300">
+            ⚠ {decodeError}
+          </span>
+        ) : headerResult ? (
+          <>
+            <span className="rounded-[3px] border border-white/15 bg-black/40 px-2 py-1">
+              alg <b>{headerResult.alg}</b>
+            </span>
+            {timeStatus && (
+              <span
+                className="rounded-[3px] px-2 py-1 font-bold text-black"
+                style={{ backgroundColor: timeStatus.color }}
+              >
+                {timeStatus.label}
+              </span>
+            )}
+            {signature !== null && (
+              <span
+                className="rounded-[3px] px-2 py-1 font-bold text-black"
+                style={{ backgroundColor: signature ? "#4ade80" : "#f87171" }}
+              >
+                {signature ? "✓ Firma verificada" : "✗ Firma inválida"}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="text-white/40">Pega un token: se decodifica en tu navegador, no se envía nada.</span>
+        )}
+      </div>
+
+      {payloadResult && TIME_CLAIMS.some(([k]) => typeof payloadResult[k] === "number") && (
+        <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-1 font-mono text-[11px]">
+          {TIME_CLAIMS.filter(([k]) => typeof payloadResult[k] === "number").map(([k, label]) => (
+            <div key={k} className="rounded-[3px] bg-black/40 px-2 py-1">
+              <div className="text-white/40">
+                {label} <span className="opacity-60">({k})</span>
+              </div>
+              <div>{new Date(payloadResult[k] * 1000).toLocaleString("es")}</div>
+              <div className="text-white/50">{relative(payloadResult[k])}</div>
+            </div>
+          ))}
         </div>
-        <div className="">
-          <label className="text-sm font-bold ">Decoded Payload</label>
+      )}
+
+      <div className="mt-2 grid grid-cols-1 sm:grid-cols-[2fr_3fr] gap-2 w-full">
+        <div>
+          <label className="text-sm font-bold">Cabecera</label>
           <pre
             style={{
               "--theme": textTheme,
@@ -225,14 +303,25 @@ export default function JWTVerifier({ theme, textTheme }) {
               color: textTheme,
               background: theme,
             }}
-            className={`p-2 rounded overflow-auto text-sm break-all h-40 ${styles.scrollContainer}`}
+            className={`p-2 rounded overflow-auto text-xs md:text-sm whitespace-pre-wrap break-all h-40 ${styles.scrollContainer}`}
+          >
+            {headerResult && JSON.stringify(headerResult, null, 2)}
+          </pre>
+        </div>
+        <div>
+          <label className="text-sm font-bold">Payload</label>
+          <pre
+            style={{
+              "--theme": textTheme,
+              border: `1px solid ${textTheme}50`,
+              color: textTheme,
+              background: theme,
+            }}
+            className={`p-2 rounded overflow-auto text-xs md:text-sm whitespace-pre-wrap break-all h-40 ${styles.scrollContainer}`}
           >
             {payloadResult && JSON.stringify(payloadResult, null, 2)}
           </pre>
         </div>
-      </div>
-      <div className="w-full text-center font-bold">
-        {isVerified && "Secret Verified!"}
       </div>
     </>
   );

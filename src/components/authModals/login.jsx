@@ -21,19 +21,19 @@ export default function Login({ theme, textTheme }) {
     setLoading(true);
     login(email, password, async (res, msg) => {
       if (res.error?.code === "auth/invalid-credential") {
-        toast.error("Email or password invalid");
+        toast.error("Correo o contraseña incorrectos");
         setLoading(false);
         return;
       }
       if (res.error?.code === "email-not-verified") {
-        toast.error("Please verify your email before logging in.");
+        toast.error("Verifica tu correo antes de iniciar sesión.");
         setVerify(true);
         setLoading(false);
         return;
       }
       if (res.success) {
         setAuthenticate(false);
-        toast.success("Login successful");
+        toast.success("Sesión iniciada");
         router.replace("/welcome");
       }
     });
@@ -49,7 +49,7 @@ export default function Login({ theme, textTheme }) {
         className="w-full flex flex-col items-center justify-center gap-6"
       >
         <div className="w-full">
-          <label className="font-bold">EMAIL</label>
+          <label className="font-bold">CORREO</label>
           <Input
             style={{ border: `1px solid ${textTheme}` }}
             required
@@ -59,7 +59,7 @@ export default function Login({ theme, textTheme }) {
           />
         </div>
         <div className="w-full">
-          <label className="font-bold">PASSWORD</label>
+          <label className="font-bold">CONTRASEÑA</label>
           <Input
             style={{ border: `1px solid ${textTheme}` }}
             required
@@ -82,7 +82,7 @@ export default function Login({ theme, textTheme }) {
                 <div className="w-4 h-4 border-t-2 border-white rounded-full animate-spin"></div>
               ) : (
                 <span className="flex items-center justify-center gap-2">
-                  LOGIN <DoorOpen />
+                  ENTRAR <DoorOpen />
                 </span>
               )}
             </Button>
@@ -94,7 +94,7 @@ export default function Login({ theme, textTheme }) {
               router.replace("/forgotpassword");
             }}
           >
-            Forgot your password?
+            ¿Olvidaste tu contraseña?
           </div>
         </div>
         {verify && (
@@ -111,7 +111,7 @@ export default function Login({ theme, textTheme }) {
               }}
               className="w-3/4 hover:opacity-60 font-bold"
             >
-              Re-send <Mails />
+              Reenviar <Mails />
             </Button>
           </div>
         )}

@@ -17,7 +17,7 @@ export default function Footer() {
     >
       <div className="h-full w-full items-center flex justify-end">
         <a href="https://diegotorres-portfoliodev.vercel.app">
-          Designed & developed by Diego Torres
+          Diseñado y desarrollado por Diego Torres
         </a>
       </div>
     </motion.div>

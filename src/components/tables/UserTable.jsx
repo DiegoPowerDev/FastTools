@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import dynamic from "next/dynamic";
 import ThemeVars from "@/components/ThemeVars";
 import ToolErrorBoundary from "@/components/ToolErrorBoundary";
-import EmptyBoard from "@/components/onboarding/EmptyBoard";
 import { TOOL_NAMES } from "@/lib/tools";
 
 import { useFireStore } from "@/store/fireStore";
@@ -136,7 +135,6 @@ export default function UserTable() {
     >
       <ThemeVars theme={theme} textTheme={textTheme} />
       <AnimatePresence mode="popLayout">
-        {componentsArray.length === 0 && <EmptyBoard key="empty-board" />}
         {componentsArray.map((component, i) => (
           <motion.div
             key={component.label}

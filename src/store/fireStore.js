@@ -258,6 +258,13 @@ export const fireStore = createStore((set, get) => {
       setAndSave({
         task: get().task.map((t) => (t.id === taskId ? { ...t, endDate } : t)),
       }),
+    // Edita solo nombre y descripción; el resto de la tarea se conserva
+    updateTask: (taskId, { name, descrition }) =>
+      setAndSave({
+        task: get().task.map((t) =>
+          t.id === taskId ? { ...t, name, descrition } : t
+        ),
+      }),
     restoreTask: (taskId) =>
       setAndSave({
         task: get().task.map((t) =>
@@ -308,6 +315,11 @@ export const fireStore = createStore((set, get) => {
             newEnd = new Date(newStart);
             newEnd.setDate(newEnd.getDate() + 6);
             newEnd.setHours(23, 59, 59, 999);
+            // Si estuvo vencida varias semanas, saltar directo a la semana actual
+            while (newEnd < now) {
+              newStart.setDate(newStart.getDate() + 7);
+              newEnd.setDate(newEnd.getDate() + 7);
+            }
             break;
           }
           case "monthly": {
@@ -340,7 +352,7 @@ export const fireStore = createStore((set, get) => {
           method: "POST",
           body: formData,
         });
-        if (!res.ok) throw new Error("Upload failed");
+        if (!res.ok) throw new Error("Falló la subida");
         const data = await res.json();
         imageUrl = data.url;
         imagePublicId = data.publicId;
@@ -357,7 +369,7 @@ export const fireStore = createStore((set, get) => {
 
       return setAndSave({
         task: get().task.map((t) =>
-          t.id === taskId ? { ...t, notes: [...t.notes, newNote] } : t
+          t.id === taskId ? { ...t, notes: [...(t.notes ?? []), newNote] } : t
         ),
       });
     },
@@ -365,7 +377,9 @@ export const fireStore = createStore((set, get) => {
     deleteNote: async (taskId, noteId) => {
       const uid = get().uid;
       const task = get().task.find((t) => t.id === taskId);
-      const note = task.notes.find((n) => n.id === noteId);
+      const note = task?.notes?.find((n) => n.id === noteId);
+      // Notas antiguas sin id: no se borran para no eliminar otras por error
+      if (!note || noteId == null) return;
 
       if (note.imagePublicId) {
         await authFetch(`/api/notes/${uid}/${taskId}/${noteId}`, {

@@ -47,7 +47,7 @@ export default function MenuSettingsBasic({
             setTheme={setTheme}
             setTextTheme={setTextTheme}
           />
-          <div className="ft-section-label w-full !mb-0">Custom</div>
+          <div className="ft-section-label w-full !mb-0">Personalizado</div>
           <div className="flex w-full h-full gap-2 items-center">
             <Button
               style={{
@@ -66,7 +66,7 @@ export default function MenuSettingsBasic({
                 setMode("Theme");
               }}
             >
-              THEME
+              TEMA
             </Button>
             <Button
               style={{
@@ -82,7 +82,7 @@ export default function MenuSettingsBasic({
                 setMode("Text");
               }}
             >
-              TEXT
+              TEXTO
             </Button>
           </div>
           {mode === "Theme" && (
@@ -136,7 +136,7 @@ export default function MenuSettingsBasic({
           <div className="w-full h-full flex flex-col items-center justify-center gap-2">
             <img
               src={background}
-              alt={"New Background"}
+              alt={"Nuevo fondo"}
               className="max-h-40 max-w-64 rounded "
               fetchPriority="high"
             />
@@ -158,7 +158,7 @@ export default function MenuSettingsBasic({
                 }}
               >
                 <IconColorSwatch />
-                SET WALLPAPER
+                USAR DE FONDO
               </Button>
             </div>
           </div>
@@ -167,7 +167,7 @@ export default function MenuSettingsBasic({
             {mobileBackground && (
               <img
                 src={mobileBackground}
-                alt={"New Background"}
+                alt={"Nuevo fondo"}
                 className="max-h-40 max-w-64 rounded "
                 fetchPriority="high"
               />
@@ -190,7 +190,7 @@ export default function MenuSettingsBasic({
                 }}
               >
                 <IconColorSwatch />
-                SET WALLPAPER
+                USAR DE FONDO
               </Button>
             </div>
           </div>

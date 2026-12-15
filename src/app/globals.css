@@ -132,7 +132,7 @@ html {
 }
 
 /* =====================================================================
-   FASTTOOLS · SISTEMA DE DISEÑO HUD (gamer / programador / diseñador)
+   FASTTOOLS · SISTEMA DE DISEÑO (gamer moderno / esports)
    - Todo sigue al tema del usuario vía --ft-theme y --ft-text.
    - Rendimiento: solo se animan transform/opacity, o propiedades
      que repintan en hover. Nada de backdrop-filter ni filtros sobre
@@ -193,7 +193,8 @@ html {
       0 0 30px -4px var(--ft-text);
   }
 
-  /* Esquinas tipo mira / HUD */
+  /* Acentos estilo esports: barra superior (crece en hover), barra inferior
+     y franjas diagonales en la esquina. Sin animaciones infinitas. */
   .ft-card::after,
   .ft-panel::after {
     content: "";
@@ -202,43 +203,58 @@ html {
     z-index: 30;
     pointer-events: none;
     border-radius: inherit;
-    --c: var(--ft-corner);
-    --t: 2px;
+    --c: calc(var(--ft-corner) * 3.4);
     background:
-      linear-gradient(var(--ft-text) 0 0) top left / var(--c) var(--t),
-      linear-gradient(var(--ft-text) 0 0) top left / var(--t) var(--c),
-      linear-gradient(var(--ft-text) 0 0) top right / var(--c) var(--t),
-      linear-gradient(var(--ft-text) 0 0) top right / var(--t) var(--c),
-      linear-gradient(var(--ft-text) 0 0) bottom left / var(--c) var(--t),
-      linear-gradient(var(--ft-text) 0 0) bottom left / var(--t) var(--c),
-      linear-gradient(var(--ft-text) 0 0) bottom right / var(--c) var(--t),
-      linear-gradient(var(--ft-text) 0 0) bottom right / var(--t) var(--c);
+      linear-gradient(var(--ft-text) 0 0) top left / var(--c) 3px,
+      linear-gradient(var(--ft-text) 0 0) bottom right / calc(var(--c) * 0.45) 3px,
+      linear-gradient(var(--ft-text) 0 0) top left / 3px 14px;
     background-repeat: no-repeat;
     transition: --ft-corner 0.35s var(--ft-ease);
   }
+  .ft-card::before,
+  .ft-panel::before {
+    content: "";
+    position: absolute;
+    top: 4px;
+    right: 8px;
+    z-index: 30;
+    width: 30px;
+    height: 5px;
+    pointer-events: none;
+    opacity: 0.55;
+    background: repeating-linear-gradient(-60deg, var(--ft-text) 0 2px, transparent 2px 6px);
+    transition: opacity 0.3s var(--ft-ease);
+  }
   .ft-card:hover::after {
-    --ft-corner: 30px;
+    --ft-corner: 34px;
+  }
+  .ft-card:hover::before {
+    opacity: 1;
   }
 
-  /* Título de cada herramienta: estilo comentario de código */
+  /* Título de cada herramienta: barra inclinada de neón + texto fuerte */
   .ft-title {
     font-family: var(--font-display), sans-serif;
-    font-weight: 600;
+    font-weight: 800;
     font-size: 1rem;
     letter-spacing: 0.08em;
   }
   @media (min-width: 768px) {
     .ft-title {
-      letter-spacing: 0.14em;
+      letter-spacing: 0.12em;
     }
   }
   .ft-title::before {
-    content: "//";
-    font-family: var(--font-mono), monospace;
-    font-weight: 500;
-    letter-spacing: 0;
-    opacity: 0.5;
-    margin-right: 0.6em;
+    content: "";
+    display: inline-block;
+    flex: none;
+    width: 0.32em;
+    height: 0.95em;
+    margin-right: 0.7em;
+    vertical-align: -0.08em;
+    background: currentColor;
+    transform: skewX(-18deg);
+    box-shadow: 0 0 10px -1px currentColor;
   }
 
   /* ---------- Botones de herramientas (arrastrables) ---------- */

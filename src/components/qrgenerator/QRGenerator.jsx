@@ -1,10 +1,54 @@
 "use client";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useMemo } from "react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { BrushCleaningIcon } from "lucide-react";
+import { IconCopy, IconDownload } from "@tabler/icons-react";
+import toast from "react-hot-toast";
+
+const KINDS = [
+  { id: "text", label: "URL / Texto" },
+  { id: "wifi", label: "WiFi" },
+  { id: "email", label: "Correo" },
+  { id: "phone", label: "Teléfono" },
+];
+
+// Escapa los caracteres especiales del formato WIFI:
+const wifiEscape = (v) => v.replace(/([\\;,:"])/g, "\\$1");
+
+function buildPayload(kind, text, f) {
+  switch (kind) {
+    case "wifi":
+      if (!f.ssid) return "";
+      return `WIFI:T:${f.security};S:${wifiEscape(f.ssid)};${
+        f.security !== "nopass" ? `P:${wifiEscape(f.password)};` : ""
+      }${f.hidden ? "H:true;" : ""};`;
+    case "email": {
+      if (!f.email) return "";
+      const q = new URLSearchParams();
+      if (f.subject) q.set("subject", f.subject);
+      if (f.body) q.set("body", f.body);
+      const qs = q.toString().replace(/\+/g, "%20");
+      return `mailto:${f.email}${qs ? `?${qs}` : ""}`;
+    }
+    case "phone":
+      return f.phone ? `tel:${f.phone.replace(/[^\d+]/g, "")}` : "";
+    default:
+      return text.trim();
+  }
+}
+
+// Luminancia relativa (WCAG) para avisar si el QR no se podrá escanear
+const luminance = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+};
 
 export default function QRGenerator({ theme, textTheme }) {
   const canvasRef = useRef(null);
@@ -17,9 +61,32 @@ export default function QRGenerator({ theme, textTheme }) {
   const [logoSize, setLogoSize] = useState(20);
   const [svgData, setSvgData] = useState(null);
   const logoImgRef = useRef(null);
+  const [kind, setKind] = useState("text");
+  const [fields, setFields] = useState({
+    ssid: "",
+    password: "",
+    security: "WPA",
+    hidden: false,
+    email: "",
+    subject: "",
+    body: "",
+    phone: "",
+  });
+  const setField = (k) => (e) =>
+    setFields((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+
+  const payload = useMemo(() => buildPayload(kind, text, fields), [kind, text, fields]);
+  const qrSize = Math.min(Math.max(size || 0, 64), 2000);
+
+  const lf = luminance(fgColor);
+  const lb = luminance(bgColor);
+  const contrast = (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05);
+  const colorWarning =
+    lf > lb ? "Colores invertidos: muchos lectores no leen QR claros sobre fondo oscuro" : contrast < 3 ? "Contraste bajo: puede que no se escanee" : null;
 
   const reset = () => {
-    setText(" ");
+    setText("");
+    setKind("text");
     setSize(512);
     setFgColor("#000000");
     setBgColor("#ffffff");
@@ -50,8 +117,13 @@ export default function QRGenerator({ theme, textTheme }) {
   };
 
   const generatePNG = async () => {
+    const size = qrSize;
+    const canvas = canvasRef.current;
+    if (!payload) {
+      canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
     try {
-      const canvas = canvasRef.current;
       const ctx = canvas.getContext("2d");
       canvas.width = size;
       canvas.height = size;
@@ -59,7 +131,7 @@ export default function QRGenerator({ theme, textTheme }) {
       ctx.fillStyle = bgColor;
       ctx.fillRect(0, 0, size, size);
 
-      const dataUrl = await QRCode.toDataURL(text, {
+      const dataUrl = await QRCode.toDataURL(payload, {
         width: size,
         margin: 1,
         errorCorrectionLevel: "H",
@@ -113,6 +185,17 @@ export default function QRGenerator({ theme, textTheme }) {
     }
   };
 
+  const copyPNG = () => {
+    canvasRef.current.toBlob(async (blob) => {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        toast.success("QR copiado como imagen");
+      } catch {
+        toast.error("Tu navegador no puede copiar imágenes");
+      }
+    }, "image/png");
+  };
+
   const downloadPNG = () => {
     const url = canvasRef.current.toDataURL("image/png");
     const a = document.createElement("a");
@@ -122,8 +205,10 @@ export default function QRGenerator({ theme, textTheme }) {
   };
 
   const generateSVG = async () => {
+    const size = qrSize;
+    if (!payload) return setSvgData(null);
     try {
-      const svg = await QRCode.toString(text, {
+      const svg = await QRCode.toString(payload, {
         type: "svg",
         width: size,
         margin: 1,
@@ -189,7 +274,7 @@ export default function QRGenerator({ theme, textTheme }) {
 
       setSvgData(patchedSVG);
     } catch (err) {
-      console.error("SVG generation failed", err);
+      console.error("No se pudo generar el SVG", err);
     }
   };
 
@@ -208,7 +293,9 @@ export default function QRGenerator({ theme, textTheme }) {
     }, 200);
 
     return () => clearTimeout(timeout);
-  }, [text, size, fgColor, bgColor, logo, logoSize]);
+  }, [payload, qrSize, fgColor, bgColor, logo, logoSize]);
+
+  const FIELD = { backgroundColor: theme, color: textTheme, border: `1px solid ${textTheme}` };
 
   return (
     <div
@@ -223,10 +310,10 @@ export default function QRGenerator({ theme, textTheme }) {
       >
         <div className="w-12 p-2"></div>
         <div className="ft-title text-xl  w-full font-bold uppercase flex justify-center items-center">
-          QR GENERATOR
+          GENERADOR QR
         </div>
         <button
-          aria-label="clean"
+          aria-label="limpiar"
           onClick={() => reset()}
           className="w-12 h-12 font-bold   flex justify-center items-center p-2 rounded hover:opacity-80"
         >
@@ -238,22 +325,75 @@ export default function QRGenerator({ theme, textTheme }) {
         className="grid grid-cols-2 grid-rows-[6fr_1fr] md:grid-rows-[3fr_1fr] w-full h-full items-center justify-center gap-2"
       >
         <div className="flex flex-col md:p-2 gap-2 items-center justify-center h-full w-full">
-          <label className="font-bold">Text or URL</label>
-          <Input
-            style={{
-              backgroundColor: theme,
-              color: textTheme,
-              border: `1px solid ${textTheme}`,
-              placeholderTextColor: "red",
-            }}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="https://fasttools.vercel.app"
-          />
+          <div className="flex flex-wrap justify-center gap-1" role="tablist" aria-label="Tipo de contenido del QR">
+            {KINDS.map((k) => (
+              <button
+                key={k.id}
+                type="button"
+                role="tab"
+                aria-selected={kind === k.id}
+                onClick={() => setKind(k.id)}
+                style={
+                  kind === k.id
+                    ? { backgroundColor: textTheme, color: theme }
+                    : { color: textTheme, outline: `1px solid ${textTheme}40` }
+                }
+                className="rounded-[3px] px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-wider"
+              >
+                {k.label}
+              </button>
+            ))}
+          </div>
+          {kind === "text" && (
+            <Input
+              style={FIELD}
+              value={text}
+              aria-label="Texto o URL"
+              onChange={(e) => setText(e.target.value)}
+              placeholder="https://fasttools.vercel.app"
+            />
+          )}
+          {kind === "wifi" && (
+            <div className="grid w-full grid-cols-2 gap-1">
+              <Input style={FIELD} value={fields.ssid} onChange={setField("ssid")} placeholder="Nombre de la red (SSID)" aria-label="SSID" />
+              <Input
+                style={FIELD}
+                value={fields.password}
+                onChange={setField("password")}
+                placeholder="Contraseña"
+                aria-label="Contraseña del WiFi"
+                disabled={fields.security === "nopass"}
+              />
+              <select
+                value={fields.security}
+                onChange={setField("security")}
+                aria-label="Seguridad"
+                style={FIELD}
+                className="h-9 rounded-[3px] px-2 font-mono text-xs"
+              >
+                <option value="WPA">WPA / WPA2 / WPA3</option>
+                <option value="WEP">WEP</option>
+                <option value="nopass">Abierta (sin contraseña)</option>
+              </select>
+              <label className="flex items-center gap-2 font-mono text-xs">
+                <input type="checkbox" checked={fields.hidden} onChange={setField("hidden")} /> Red oculta
+              </label>
+            </div>
+          )}
+          {kind === "email" && (
+            <div className="grid w-full grid-cols-1 gap-1">
+              <Input style={FIELD} type="email" value={fields.email} onChange={setField("email")} placeholder="para@ejemplo.com" aria-label="Correo" />
+              <Input style={FIELD} value={fields.subject} onChange={setField("subject")} placeholder="Asunto (opcional)" aria-label="Asunto" />
+              <Input style={FIELD} value={fields.body} onChange={setField("body")} placeholder="Mensaje (opcional)" aria-label="Mensaje" />
+            </div>
+          )}
+          {kind === "phone" && (
+            <Input style={FIELD} type="tel" value={fields.phone} onChange={setField("phone")} placeholder="+51 999 999 999" aria-label="Teléfono" />
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 grid-rows-1 w-full items-center justify-center">
             <div className=" flex md:grid md:grid-cols-2 md:grid-rows-2 w-full gap-1 md:gap-4 justify-center items-center">
               <label className="text-sm md:block hidden  font-bold">
-                Size (px):
+                Tamaño (px):
               </label>
               <Input
                 type="text"
@@ -278,7 +418,7 @@ export default function QRGenerator({ theme, textTheme }) {
               />
               <span className="md:hidden  font-bold">px</span>
 
-              <label className="hidden md:block  font-bold">Colors:</label>
+              <label className="hidden md:block  font-bold">Colores:</label>
               <div className="flex">
                 <input
                   type="color"
@@ -333,7 +473,7 @@ export default function QRGenerator({ theme, textTheme }) {
 
               <div className="w-full">
                 <label className="text-sm  font-bold">
-                  Logo Size: {logoSize}%
+                  Tamaño del logo: {logoSize}%
                 </label>
                 <Slider
                   style={textTheme}
@@ -347,30 +487,52 @@ export default function QRGenerator({ theme, textTheme }) {
             </div>
           </div>
         </div>
-        <div className="h-full w-full md:row-span-2 flex justify-center items-center">
-          <canvas
-            ref={canvasRef}
-            className="max-h-40 md:max-h-64 rounded"
-            width={size}
-            height={size}
-          />
+        <div className="h-full w-full md:row-span-2 flex flex-col gap-2 justify-center items-center p-2">
+          <div className="relative">
+            <canvas
+              ref={canvasRef}
+              className="max-h-40 md:max-h-64 max-w-full rounded"
+              style={{ visibility: payload ? "visible" : "hidden" }}
+            />
+            {!payload && (
+              <div className="absolute inset-0 flex items-center justify-center text-center font-mono text-xs text-white/50">
+                Completa los campos
+                <br />
+                para generar un QR
+              </div>
+            )}
+          </div>
+          {colorWarning && payload && (
+            <p className="max-w-[240px] text-center font-mono text-[10px] text-amber-300">⚠ {colorWarning}</p>
+          )}
         </div>
-        <div className="col-span-2 md:col-span-1 flex gap-4 items-center justify-center">
+        <div className="col-span-2 md:col-span-1 flex flex-wrap gap-2 px-2 items-center justify-center">
           <Button
             style={{ color: theme, backgroundColor: textTheme }}
             onClick={downloadPNG}
+            disabled={!payload}
             className="hover:opacity-80 font-bold ease-in-out hover:scale-105"
           >
-            DOWNLOAD PNG
+            <IconDownload size={18} /> PNG
+          </Button>
+          <Button
+            style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }}
+            onClick={copyPNG}
+            disabled={!payload}
+            title="Copiar imagen del QR"
+            aria-label="Copiar imagen del QR"
+            className="hover:opacity-80 font-bold px-3"
+          >
+            <IconCopy size={18} />
           </Button>
 
           <Button
             style={{ color: theme, backgroundColor: textTheme }}
             onClick={downloadSVG}
             className="hover:opacity-80 font-bold ease-in-out hover:scale-105"
-            disabled={!svgData}
+            disabled={!svgData || !payload}
           >
-            DOWNLOAD SVG
+            <IconDownload size={18} /> SVG
           </Button>
         </div>
       </div>

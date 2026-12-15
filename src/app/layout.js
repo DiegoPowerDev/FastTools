@@ -47,7 +47,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${panton.variable} ${tommy.variable} ${geist.variable} ${geistMono.variable}`}>
+    <html lang="es" className={`${panton.variable} ${tommy.variable} ${geist.variable} ${geistMono.variable}`}>
       <head>
         <meta
           name="google-site-verification"

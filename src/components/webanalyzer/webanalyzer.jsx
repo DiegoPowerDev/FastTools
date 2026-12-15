@@ -1,282 +1,358 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import styles from "../style.module.css";
+import toast from "react-hot-toast";
 import {
   Download,
-  Image,
+  Image as ImageIcon,
   FileVideo,
   FileCode,
   Music,
-  File,
   Loader2,
   ExternalLink,
+  Copy,
+  Search,
+  Check,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
 
+const TYPES = [
+  { id: "image", label: "Imágenes", Icon: ImageIcon },
+  { id: "font", label: "Fuentes", Icon: FileCode },
+  { id: "video", label: "Videos", Icon: FileVideo },
+  { id: "audio", label: "Audio", Icon: Music },
+];
+
+const formatBytes = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+
+async function fetchResource(url) {
+  const res = await fetch("/api/download-resource", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+  });
+  if (!res.ok) throw new Error("No se pudo obtener el archivo");
+  return res.blob();
+}
+
+// Vista previa de una fuente: se descarga por el proxy solo al pulsar
+function FontPreview({ url, textTheme }) {
+  const [family, setFamily] = useState(null);
+  const [state, setState] = useState("idle");
+  const load = async () => {
+    setState("loading");
+    try {
+      const buf = await (await fetchResource(url)).arrayBuffer();
+      const name = `ft-preview-${Math.random().toString(36).slice(2)}`;
+      const face = new FontFace(name, buf);
+      await face.load();
+      document.fonts.add(face);
+      setFamily(name);
+      setState("done");
+    } catch {
+      setState("error");
+    }
+  };
+  if (family)
+    return (
+      <div style={{ fontFamily: family, color: textTheme }} className="truncate text-2xl leading-tight">
+        Aa Bb 123 — El veloz murciélago
+      </div>
+    );
+  return (
+    <button
+      type="button"
+      onClick={load}
+      disabled={state === "loading"}
+      className="font-mono text-[11px] text-white/50 underline-offset-2 hover:text-white hover:underline"
+    >
+      {state === "loading" ? "Cargando…" : state === "error" ? "Vista previa no disponible" : "Ver fuente"}
+    </button>
+  );
+}
+
+function Check2({ ok, children }) {
+  return (
+    <li className="flex items-start gap-2">
+      {ok ? <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-green-400" /> : <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />}
+      <span className={ok ? "text-white/80" : "text-white/60"}>{children}</span>
+    </li>
+  );
+}
+
+function Overview({ o, theme, textTheme }) {
+  const og = o.og;
+  const host = (() => {
+    try {
+      return new URL(o.url).host;
+    } catch {
+      return o.url;
+    }
+  })();
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 font-mono text-xs">
+      {/* Vista previa social */}
+      <div className="rounded-[4px] border border-white/10 bg-black/50 overflow-hidden">
+        <div className="px-3 pt-2 text-[10px] uppercase tracking-widest text-white/40">Vista previa social</div>
+        <div className="m-3 rounded-[4px] border border-white/15 overflow-hidden bg-black">
+          {og.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={og.image} alt="" className="w-full aspect-[1.91/1] object-cover bg-white/5" loading="lazy" />
+          ) : (
+            <div className="w-full aspect-[1.91/1] flex items-center justify-center text-white/30">sin og:image</div>
+          )}
+          <div className="p-2 font-sans">
+            <div className="text-[11px] uppercase text-white/40">{og.siteName || host}</div>
+            <div className="font-semibold text-white line-clamp-1">{og.title || o.title || "Sin título"}</div>
+            <div className="text-white/60 line-clamp-2 text-xs">{og.description || o.description || "Sin descripción"}</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap gap-1.5">
+          <span
+            className="rounded-[3px] px-2 py-1 font-bold text-black"
+            style={{ backgroundColor: o.status < 300 ? "#4ade80" : o.status < 400 ? "#facc15" : "#f87171" }}
+          >
+            {o.status}
+          </span>
+          <span className="rounded-[3px] border border-white/15 px-2 py-1">{o.ms} ms</span>
+          <span className="rounded-[3px] border border-white/15 px-2 py-1">HTML {formatBytes(o.htmlSize)}</span>
+          {o.lang && <span className="rounded-[3px] border border-white/15 px-2 py-1">lang={o.lang}</span>}
+          {o.themeColor && (
+            <span className="flex items-center gap-1 rounded-[3px] border border-white/15 px-2 py-1">
+              <span className="h-3 w-3 rounded-[2px]" style={{ backgroundColor: o.themeColor }} /> {o.themeColor}
+            </span>
+          )}
+        </div>
+
+        {o.stack.length > 0 && (
+          <div>
+            <div className="mb-1 text-[10px] uppercase tracking-widest text-white/40">Stack</div>
+            <div className="flex flex-wrap gap-1">
+              {o.stack.map((s) => (
+                <span key={s} style={{ backgroundColor: theme, color: textTheme, border: `1px solid ${textTheme}50` }} className="rounded-[3px] px-2 py-0.5">
+                  {s}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div>
+          <div className="mb-1 text-[10px] uppercase tracking-widest text-white/40">Checklist SEO</div>
+          <ul className="flex flex-col gap-1">
+            <Check2 ok={!!o.title && o.title.length <= 60}>
+              Título {o.title ? `(${o.title.length} caracteres)` : "falta"}
+            </Check2>
+            <Check2 ok={!!o.description && o.description.length >= 50 && o.description.length <= 160}>
+              Meta descripción {o.description ? `(${o.description.length} caracteres)` : "falta"}
+            </Check2>
+            <Check2 ok={o.headings.h1 === 1}>
+              {o.headings.h1} × H1 · {o.headings.h2} × H2 · {o.headings.h3} × H3
+            </Check2>
+            <Check2 ok={!!og.image && !!og.title}>Etiquetas Open Graph</Check2>
+            <Check2 ok={!!o.canonical}>URL canónica</Check2>
+            <Check2 ok={o.viewport}>Viewport móvil</Check2>
+            <Check2 ok={o.imagesWithoutAlt === 0}>
+              {o.imagesWithoutAlt ? `${o.imagesWithoutAlt} imágenes sin alt` : "Todas las imágenes tienen alt"}
+            </Check2>
+          </ul>
+        </div>
+
+        <div className="text-white/50">
+          {o.links.total} enlaces ({o.links.internal} internos) · {o.scripts} scripts · {o.stylesheets} hojas de estilo
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function WebAnalyzer({ theme, textTheme }) {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
-  const [resources, setResources] = useState(null);
-  const [filter, setFilter] = useState("all");
+  const [data, setData] = useState(null);
+  const [tab, setTab] = useState("overview");
+  const [query, setQuery] = useState("");
 
-  const extractResources = async () => {
-    if (!url) return;
-
+  const analyze = async () => {
+    if (!url.trim()) return;
     setLoading(true);
-    setResources(null);
-
+    setData(null);
+    setQuery("");
     try {
       const response = await fetch("/api/extract-resources", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify({ url: url.trim() }),
       });
-
-      // Verificar si la respuesta es JSON
-      const contentType = response.headers.get("content-type");
-      if (!contentType || !contentType.includes("application/json")) {
-        const text = await response.text();
-        console.error("Non-JSON response:", text);
-        setResources({
-          error: "Server returned invalid response. Check console for details.",
-        });
-        return;
-      }
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        setResources({ error: data.error || "Unknown error occurred" });
-        return;
-      }
-
-      setResources(data);
+      const json = await response.json().catch(() => ({ error: "El servidor devolvió una respuesta inválida" }));
+      setData(response.ok ? json : { error: json.error || "Ocurrió un error desconocido" });
+      setTab("overview");
     } catch (error) {
-      console.error("Error:", error);
-      setResources({ error: error.message });
+      setData({ error: error.message });
     } finally {
       setLoading(false);
     }
   };
 
-  const downloadResource = async (resourceUrl, filename) => {
+  const download = async (resourceUrl, filename) => {
+    const t = toast.loading("Descargando…");
     try {
-      const response = await fetch("/api/download-resource", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: resourceUrl }),
-      });
-
-      const blob = await response.blob();
-      const downloadUrl = window.URL.createObjectURL(blob);
+      const blob = await fetchResource(resourceUrl);
       const a = document.createElement("a");
-      a.href = downloadUrl;
+      a.href = URL.createObjectURL(blob);
       a.download = filename || "download";
-      document.body.appendChild(a);
       a.click();
-      window.URL.revokeObjectURL(downloadUrl);
-      document.body.removeChild(a);
-    } catch (error) {
-      console.error("Download error:", error);
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast.success("Descargado", { id: t });
+    } catch (e) {
+      toast.error(e.message, { id: t });
     }
   };
 
-  const getResourceIcon = (type) => {
-    switch (type) {
-      case "image":
-        return <Image className="w-5 h-5" />;
-      case "video":
-        return <FileVideo className="w-5 h-5" />;
-      case "font":
-        return <FileCode className="w-5 h-5" />;
-      case "audio":
-        return <Music className="w-5 h-5" />;
-      default:
-        return <File className="w-5 h-5" />;
+  const copy = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("URL copiada");
+    } catch {
+      toast.error("No se pudo copiar");
     }
   };
 
-  const filteredResources =
-    resources?.resources?.filter(
-      (r) => filter === "all" || r.type === filter
-    ) || [];
+  const counts = useMemo(
+    () => (data?.resources ?? []).reduce((acc, r) => ({ ...acc, [r.type]: (acc[r.type] || 0) + 1 }), {}),
+    [data]
+  );
+  const visible = useMemo(() => {
+    const q = query.toLowerCase();
+    return (data?.resources ?? []).filter((r) => r.type === tab && (!q || r.url.toLowerCase().includes(q)));
+  }, [data, tab, query]);
 
-  const resourceCounts =
-    resources?.resources?.reduce((acc, r) => {
-      acc[r.type] = (acc[r.type] || 0) + 1;
-      return acc;
-    }, {}) || {};
+  const tabStyle = (active) =>
+    active ? { backgroundColor: textTheme, color: theme } : { color: textTheme, outline: `1px solid ${textTheme}40` };
 
   return (
     <div
-      style={{
-        border: `2px solid ${theme}`,
-        color: textTheme,
-        backgroundColor: `${theme}90`,
-      }}
-      className={`h-full border- rounded-xl  flex flex-col`}
+      style={{ border: `2px solid ${theme}`, color: textTheme, backgroundColor: `${theme}90` }}
+      className="h-full rounded-xl flex flex-col overflow-hidden"
     >
-      <div
-        style={{
-          backgroundColor: theme,
-          color: textTheme,
-        }}
-        className="h-14 items-center justify-center flex w-full"
-      >
-        <div className="ft-title text-xl font-bold uppercase">WEB ANALYZER</div>
+      <div style={{ backgroundColor: theme, color: textTheme }} className="h-14 shrink-0 items-center justify-center flex w-full">
+        <div className="ft-title text-xl font-bold uppercase">ANALIZADOR WEB</div>
       </div>
 
-      <div className="flex gap-4 p-4">
-        <div className="w-full flex flex-col gap-2">
-          <input
-            type="text"
-            value={url}
-            style={{
-              color: textTheme,
-              outline: `1px solid ${textTheme}90`,
-              backgroundColor: theme,
-            }}
-            className="placeholder:opacity-20 w-full font-bold bg-transparent h-9  p-2 rounded "
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="URL:"
-            onKeyDown={(e) => e.key === "Enter" && extractResources()}
-          />
-        </div>
+      <div className="flex gap-2 p-3">
+        <input
+          type="text"
+          value={url}
+          aria-label="URL del sitio"
+          style={{ color: textTheme, outline: `1px solid ${textTheme}90`, backgroundColor: theme }}
+          className="placeholder:opacity-30 w-full font-mono text-sm h-9 p-2 rounded"
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="example.com"
+          onKeyDown={(e) => e.key === "Enter" && analyze()}
+        />
         <Button
           style={{ color: theme, backgroundColor: textTheme }}
-          onClick={extractResources}
-          disabled={loading || !url}
-          className="h-9 disabled:opacity-70 disabled:cursor-not-allowed text-white rounded-lg font-semibold transition-all flex items-center gap-2"
+          onClick={analyze}
+          disabled={loading || !url.trim()}
+          className="h-9 font-semibold flex items-center gap-2 disabled:opacity-60"
         >
-          {loading ? (
-            <>
-              <Loader2 className="w-5 h-5 animate-spin" />
-              Reading...
-            </>
-          ) : (
-            "READ"
-          )}
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+          {loading ? "Analizando" : "ANALIZAR"}
         </Button>
       </div>
 
-      {resources?.error && (
-        <div className="bg-red-500/20 border border-red-500 rounded-lg p-4 text-red-200">
-          Error: {resources.error}
+      {data?.error && (
+        <div className="mx-3 rounded-[4px] border border-red-500/60 bg-red-950/50 p-3 font-mono text-xs text-red-300">
+          ⚠ {data.error}
         </div>
       )}
 
-      {resources?.resources && (
-        <>
-          <div className="flex gap-2 flex-wrap px-2">
-            <button
-              className={`px-4 py-2 rounded-lg font-semibold transition-all capitalize`}
-              onClick={() => setFilter("all")}
-              style={{
-                backgroundColor: filter === "all" ? theme : "",
-                border:
-                  filter === "all"
-                    ? `1px solid ${textTheme}`
-                    : `1px solid ${textTheme}50`,
-              }}
-            >
-              All ({resources.resources.length})
+      {!data && !loading && (
+        <div className="px-3 pb-3 font-mono text-[11px] text-white/40">
+          SEO y vista previa social · stack tecnológico · imágenes, fuentes, videos y audio de cualquier página pública.
+        </div>
+      )}
+
+      {data?.overview && (
+        <div className="flex-1 min-h-0 flex flex-col">
+          <div className="flex flex-wrap gap-1 px-3" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === "overview"} onClick={() => setTab("overview")} style={tabStyle(tab === "overview")} className="rounded-[3px] px-2 py-1 font-mono text-[11px] font-bold uppercase">
+              Resumen
             </button>
-            {Object.entries(resourceCounts).map(([type, count]) => (
-              <button
-                style={{
-                  backgroundColor: filter === type ? theme : "",
-                  border:
-                    filter === type
-                      ? `1px solid ${textTheme}`
-                      : `1px solid ${textTheme}50`,
-                }}
-                key={type}
-                onClick={() => setFilter(type)}
-                className={`px-4 py-2 rounded-lg font-semibold transition-all capitalize`}
-              >
-                {type}s ({count})
+            {TYPES.filter((t) => counts[t.id]).map(({ id, label }) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} style={tabStyle(tab === id)} className="rounded-[3px] px-2 py-1 font-mono text-[11px] font-bold uppercase">
+                {label} ({counts[id]})
               </button>
             ))}
           </div>
 
           <div
-            style={{ "--theme": textTheme, border: `2px solid ${textTheme}` }}
-            className={cn(
-              styles.scrollContainer,
-              "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 flex-1 gap-4 overflow-y-auto p-4 rounded m-2"
-            )}
+            style={{ "--theme": textTheme }}
+            className={cn(styles.scrollContainer, "flex-1 min-h-0 overflow-y-auto p-3")}
           >
-            {filteredResources.map((resource, index) => (
-              <div
-                style={{ backgroundColor: theme, color: textTheme }}
-                key={index}
-                className={cn(
-                  resource.type === "font" && "h-32",
-                  resource.type === "image" && "h-48",
-                  "backdrop-blur-lg rounded-xl p-4 border hover:scale-105 transition-all"
-                )}
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-2 text-purple-300">
-                    {getResourceIcon(resource.type)}
-                    <span className="text-sm font-semibold capitalize">
-                      {resource.type}
-                    </span>
-                  </div>
-                  <div className="flex gap-2">
-                    {filter != "font" && (
-                      <a
-                        href={resource.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition-all"
-                        title="Open in new tab"
+            {tab === "overview" ? (
+              <Overview o={data.overview} theme={theme} textTheme={textTheme} />
+            ) : (
+              <>
+                <label className="mb-2 flex items-center gap-2 rounded-[3px] bg-black/40 px-2">
+                  <Search className="h-4 w-4 opacity-50" />
+                  <input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Filtrar por nombre o URL…"
+                    className="h-8 w-full bg-transparent font-mono text-xs outline-none"
+                  />
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
+                  {visible.map((r) => {
+                    const { Icon } = TYPES.find((t) => t.id === r.type) ?? TYPES[0];
+                    return (
+                      <div
+                        key={r.url}
+                        style={{ borderColor: `${textTheme}30` }}
+                        className="group flex flex-col gap-1 rounded-[4px] border bg-black/50 p-2 transition-colors hover:border-white/40"
                       >
-                        <ExternalLink className="w-4 h-4 text-white" />
-                      </a>
-                    )}
-                    <button
-                      onClick={() =>
-                        downloadResource(resource.url, resource.filename)
-                      }
-                      className="p-2 bg-green-600 hover:bg-green-700 rounded-lg transition-all"
-                      title="Download"
-                    >
-                      <Download className="w-4 h-4 text-white" />
-                    </button>
-                  </div>
+                        {r.type === "image" ? (
+                          <a href={r.url} target="_blank" rel="noopener noreferrer" className="block h-24 rounded-[3px] bg-[repeating-conic-gradient(#1a1a1a_0_25%,#111_0_50%)] bg-[length:12px_12px]">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={r.url} alt={r.filename} loading="lazy" className="h-full w-full object-contain" />
+                          </a>
+                        ) : r.type === "font" ? (
+                          <div className="flex h-12 items-center">
+                            <FontPreview url={r.url} textTheme={textTheme} />
+                          </div>
+                        ) : (
+                          <div className="flex h-12 items-center justify-center">
+                            <Icon className="h-6 w-6 opacity-60" />
+                          </div>
+                        )}
+                        <p className="truncate font-mono text-[11px] text-white/80" title={r.url}>
+                          {r.filename}
+                        </p>
+                        <div className="flex gap-1">
+                          <button type="button" onClick={() => download(r.url, r.filename)} title="Descargar" aria-label="Descargar" className="rounded-[3px] p-1.5 hover:bg-white/10">
+                            <Download className="h-3.5 w-3.5" />
+                          </button>
+                          <button type="button" onClick={() => copy(r.url)} title="Copiar URL" aria-label="Copiar URL" className="rounded-[3px] p-1.5 hover:bg-white/10">
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                          <a href={r.url} target="_blank" rel="noopener noreferrer" title="Abrir en otra pestaña" aria-label="Abrir en otra pestaña" className="rounded-[3px] p-1.5 hover:bg-white/10">
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-
-                {resource.type === "image" && (
-                  <div className="flex flex-col h-16 object-contain ">
-                    <img
-                      src={resource.url}
-                      alt={resource.filename}
-                      className="object-contain h-full w-full cursor-pointer"
-                      loading="lazy"
-                    />
-                  </div>
-                )}
-
-                <p
-                  className="text-white text-sm font-mono truncate"
-                  title={resource.filename}
-                >
-                  {resource.filename}
-                </p>
-                <p className="text-purple-300 text-xs mt-1">
-                  {resource.size || "Size unknown"}
-                </p>
-              </div>
-            ))}
+                {visible.length === 0 && <div className="py-8 text-center font-mono text-xs text-white/40">Nada coincide con “{query}”</div>}
+              </>
+            )}
           </div>
-
-          {filteredResources.length === 0 && (
-            <div className="text-center text-purple-300 py-12">
-              No {filter !== "all" ? filter + "s" : "resources"} found
-            </div>
-          )}
-        </>
+        </div>
       )}
     </div>
   );

@@ -8,21 +8,21 @@ import {
 } from "@tabler/icons-react";
 
 const FEATURES = [
-  "12 tools",
-  "Drag & drop workspace",
-  "Cloud sync",
-  "Image & video wallpapers",
-  "Custom themes",
+  "12 herramientas",
+  "Todo a un clic",
+  "Sincronización en la nube",
+  "Fondos de imagen y video",
+  "Temas personalizados",
 ];
 
 const STEPS = [
-  { icon: IconArrowBigUpLines, text: "Drag a tool from the header onto the toolbar" },
-  { icon: IconHandFinger, text: "Use it — your data stays in this browser" },
-  { icon: IconCloud, text: "Sign in to sync it across all your devices" },
+  { icon: IconArrowBigUpLines, text: "Haz clic en una herramienta del encabezado para agregarla; arrastra para reordenar" },
+  { icon: IconHandFinger, text: "Úsala: tus datos se quedan en este navegador" },
+  { icon: IconCloud, text: "Inicia sesión para sincronizarlos en todos tus dispositivos" },
 ];
 
 // Presentación para la primera visita. Se oculta al cerrarla o al
-// arrastrar la primera herramienta.
+// activar la primera herramienta.
 export default function WelcomePanel({ onDismiss, onSignIn }) {
   return (
     <motion.section
@@ -36,24 +36,24 @@ export default function WelcomePanel({ onDismiss, onSignIn }) {
     >
       <button
         onClick={onDismiss}
-        aria-label="Dismiss welcome"
+        aria-label="Cerrar bienvenida"
         className="absolute right-3 top-3 p-2 opacity-60 hover:opacity-100 transition-opacity"
       >
         <IconX size={20} />
       </button>
 
       <p className="font-mono text-xs tracking-widest uppercase text-white/50">
-        {"> developer toolkit"}
+        Kit para desarrolladores
       </p>
       <h1
         id="welcome-title"
         className="mt-2 text-3xl md:text-4xl font-extrabold tracking-tight text-white"
       >
-        Your dev tools, <span className="text-[color:var(--ft-text)]">one drag away.</span>
+        Tus herramientas de desarrollo, <span className="text-[color:var(--ft-text)]">a un clic.</span>
       </h1>
       <p className="mt-3 max-w-2xl text-sm md:text-base text-white/70 leading-relaxed">
-        QR codes, JWTs, API requests, color picking, image conversion and more —
-        in one customizable workspace built for developers and designers.
+        Códigos QR, JWT, peticiones a APIs, selector de color, conversión de imágenes y más,
+        en un espacio personalizable pensado para desarrolladores y diseñadores.
       </p>
 
       <ul className="mt-4 flex flex-wrap gap-2">
@@ -84,13 +84,13 @@ export default function WelcomePanel({ onDismiss, onSignIn }) {
           className="ft-tool px-5 py-2 font-semibold uppercase tracking-wider text-sm"
           style={{ backgroundColor: "var(--ft-text)", color: "var(--ft-theme)" }}
         >
-          Start building
+          Empezar
         </button>
         <button
           onClick={onSignIn}
           className="ft-tool px-5 py-2 font-semibold uppercase tracking-wider text-sm flex items-center gap-2"
         >
-          <IconCloud size={18} /> Sign in to sync
+          <IconCloud size={18} /> Inicia sesión para sincronizar
         </button>
       </div>
     </motion.section>

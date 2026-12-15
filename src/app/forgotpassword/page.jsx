@@ -21,11 +21,11 @@ export default function Page() {
     resetPassword(email, (res) => {
       if (res.success) {
         toast.success(
-          "RESET PASSWORD EMAIL SENT, CHECK YOUR INBOX OR SPAM FOLDER."
+          "CORREO ENVIADO: REVISA TU BANDEJA DE ENTRADA O SPAM."
         );
         return;
       }
-      toast.error("ERROR SENDING PASSWORD RESET EMAIL");
+      toast.error("ERROR AL ENVIAR EL CORREO DE RECUPERACIÓN");
       console.error(res);
     });
   };
@@ -43,12 +43,12 @@ export default function Page() {
             onClick={() => router.replace("/")}
             className="flex items-center p-2 justify-center text-sm rounded-xl hover:bg-white duration-300 cursor-pointer   "
           >
-            <ArrowLeft color={theme} size={20} /> Back
+            <ArrowLeft color={theme} size={20} /> Volver
           </div>
         </div>
         <div className="w-full h-full flex flex-col gap-8 ">
           <label className="font-bold text-center">
-            PLEASE ENTER YOUR EMAIL ADDRESS
+            ESCRIBE TU CORREO ELECTRÓNICO
           </label>
           <Input
             type="email"
@@ -57,7 +57,7 @@ export default function Page() {
             onChange={(e) => setEmail(e.target.value)}
           />
 
-          <Button className="w-full">SEND RESET PASSWORD EMAIL</Button>
+          <Button className="w-full">ENVIAR CORREO DE RECUPERACIÓN</Button>
         </div>
       </form>
       <UserToasterClient />

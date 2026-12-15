@@ -23,7 +23,7 @@ export default function DataBackup({ store, mode }) {
 
   const exportData = () => {
     downloadJson(buildBackup(store.getState(), mode), backupFileName());
-    toast.success("Backup downloaded");
+    toast.success("Copia de seguridad descargada");
   };
 
   const onFile = async (e) => {
@@ -35,7 +35,7 @@ export default function DataBackup({ store, mode }) {
       const { data, summary } = parseBackup(text, { mode, current: store.getState() });
       setPending({ data, summary, fileName: file.name });
     } catch (err) {
-      toast.error(err.message || "Could not read the backup");
+      toast.error(err.message || "No se pudo leer la copia de seguridad");
     }
   };
 
@@ -44,10 +44,10 @@ export default function DataBackup({ store, mode }) {
     setBusy(true);
     try {
       await store.getState().importData(pending.data);
-      toast.success("Backup imported");
+      toast.success("Copia de seguridad importada");
     } catch (err) {
       console.error(err);
-      toast.error("Import failed — your data was not changed");
+      toast.error("Falló la importación: tus datos no se modificaron");
     } finally {
       setBusy(false);
       setPending(null);
@@ -55,18 +55,18 @@ export default function DataBackup({ store, mode }) {
   };
 
   return (
-    <section className="w-full" aria-label="Backup">
-      <div className="ft-section-label">Your data</div>
+    <section className="w-full" aria-label="Copia de seguridad">
+      <div className="ft-section-label">Tus datos</div>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={exportData} className="ft-tile !flex-row !gap-2 py-2.5 text-sm font-semibold">
-          <IconDownload size={18} /> Export JSON
+          <IconDownload size={18} /> Exportar JSON
         </button>
         <button type="button" onClick={() => fileRef.current?.click()} className="ft-tile !flex-row !gap-2 py-2.5 text-sm font-semibold">
-          <IconUpload size={18} /> Import JSON
+          <IconUpload size={18} /> Importar JSON
         </button>
       </div>
       <p className="mt-2 font-mono text-[11px] text-white/45">
-        Notes, links, colors, theme, layout{mode === "user" ? " and tasks" : ""}. Files stay on your device.
+        Notas, enlaces, colores, tema y distribución{mode === "user" ? " y tareas" : ""}. Los archivos no salen de tu dispositivo.
       </p>
       <input
         ref={fileRef}
@@ -79,17 +79,17 @@ export default function DataBackup({ store, mode }) {
       <AlertDialog open={!!pending} onOpenChange={(open) => !open && !busy && setPending(null)}>
         <AlertDialogContent className="bg-black text-white border-[color:var(--ft-text)]">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-[color:var(--ft-text)]">Import backup?</AlertDialogTitle>
+            <AlertDialogTitle className="text-[color:var(--ft-text)]">¿Importar copia de seguridad?</AlertDialogTitle>
             <AlertDialogDescription className="text-white/70">
               <span className="font-mono text-xs">{pending?.fileName}</span>
               <br />
-              This will <strong className="text-white">replace</strong> your current:{" "}
-              {pending?.summary.join(", ")}. Export a backup first if you want to keep them.
+              Esto <strong className="text-white">reemplazará</strong> lo que tienes ahora:{" "}
+              {pending?.summary.join(", ")}. Exporta una copia antes si quieres conservarlo.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy} className="bg-transparent text-white border-white/30 hover:bg-white/10 hover:text-white">
-              Cancel
+              Cancelar
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={busy}
@@ -99,7 +99,7 @@ export default function DataBackup({ store, mode }) {
               }}
               style={{ backgroundColor: "var(--ft-text)", color: "var(--ft-theme)" }}
             >
-              {busy ? "Importing…" : "Replace my data"}
+              {busy ? "Importando…" : "Reemplazar mis datos"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

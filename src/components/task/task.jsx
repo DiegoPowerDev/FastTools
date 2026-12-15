@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -7,703 +8,550 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import styles from "../style.module.css";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogOverlay,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
-  IconAlarmAverage,
+  IconArrowBackUp,
   IconCheck,
+  IconClockPlus,
+  IconCopy,
+  IconDeviceFloppy,
   IconDownload,
-  IconEraser,
+  IconLoader2,
+  IconNote,
   IconPencil,
-  IconPlus,
+  IconPhotoPlus,
+  IconTrash,
+  IconX,
 } from "@tabler/icons-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { useFireStore } from "@/store/fireStore";
 import { useClock } from "@/hooks/useClock";
-import { TimerOff, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { TimePicker } from "../ui/timePicker";
+import Linkified from "../Linkified";
+import { FREQ, downloadFile, fmtDate, relative, taskStatus } from "./taskUtils";
 
-export default function Task({ task }) {
-  const {
-    theme,
-    textTheme,
-    deleteTask,
-    addNote,
-    completeTask,
-    restoreTask,
-    updateEndDateTask,
-  } = useFireStore();
-  const time = useClock(30000);
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [newEndDate, setNewEndDate] = useState("");
-  const [openForm, setOpenForm] = useState(false);
-  const [comment, setComment] = useState("");
-  const [newImagePreview, setNewImagePreview] = useState(null);
-  const [newImageFile, setNewImageFile] = useState(null);
-  const [movilSeccion, setMovilSeccion] = useState("description");
-  const containerRef = useRef(null);
-  const startDate = task.startDate?.toDate?.() ?? task.startDate;
-  const endDate = task.endDate?.toDate?.() ?? task.endDate;
-  const total = endDate.getTime() - startDate.getTime();
-  const firstThird = startDate.getTime() + total * (1 / 3);
-  const secondThird = startDate.getTime() + total * (2 / 3);
+const POSTPONE = [
+  { label: "+1 h", ms: 36e5 },
+  { label: "+1 día", ms: 864e5 },
+  { label: "+1 semana", ms: 7 * 864e5 },
+];
 
-  const updateEndDate = (taskid) => {
-    if (!newEndDate || newEndDate <= new Date()) {
-      toast.error("End date must be greater than the current time");
-      return;
-    }
-    updateEndDateTask(taskid, newEndDate);
-    toast.success("Date Updated");
+const safeName = (s) => (s || "imagen").replace(/[\\/:*?"<>|]/g, "_");
+
+/* ---------- detalle ---------- */
+export default function TaskDialog({ task, open, setOpen }) {
+  const { theme, textTheme, deleteTask, addNote, deleteNote, completeTask, restoreTask, updateEndDateTask, updateTask } = useFireStore();
+  const now = useClock(30000);
+  const st = taskStatus(task, now);
+  const done = st.key === "completed";
+  const [tab, setTab] = useState("detalle");
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState({ name: task.name ?? "", descrition: task.descrition ?? "" });
+  const [dateOpen, setDateOpen] = useState(false);
+  const [newEnd, setNewEnd] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [zoom, setZoom] = useState(null); // { url, name }
+  const [viewNote, setViewNote] = useState(null);
+  const [noteToDelete, setNoteToDelete] = useState(null);
+
+  const notes = [...(task.notes ?? [])].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+
+  const saveEdit = () => {
+    if (!draft.name.trim()) return toast.error("El nombre no puede quedar vacío");
+    updateTask(task.id, { name: draft.name.trim(), descrition: draft.descrition });
+    setEditing(false);
+    toast.success("Tarea actualizada");
   };
 
-  const colorCondition = () => {
-    if (!startDate || !endDate) return null;
-
-    const now = time.getTime();
-
-    if (task.state === "completed") {
-      return "transparent";
-    }
-
-    // 🔴 Último tercio → se pasó o está por acabarse
-    if (now >= secondThird) {
-      return "#E31B1C";
-    }
-
-    // 🟡 Segundo tercio
-    if (now >= firstThird && now < secondThird) {
-      return "#D8C901"; // color ejemplo — cámbialo si quieres
-    }
-
-    // 🟢 Primer tercio
-    if (now < firstThird) {
-      return "#b2dddd";
-    }
-
-    return "#b2dddd";
+  const setEnd = (date) => {
+    if (!date || date <= new Date()) return toast.error("La fecha de fin debe ser posterior a la hora actual");
+    updateEndDateTask(task.id, date);
+    toast.success(`Nueva fecha: ${fmtDate(date)}`);
   };
 
-  const handleFileInput = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+  const postpone = (ms) => setEnd(new Date(Math.max(Date.now(), st.end?.getTime() ?? Date.now()) + ms));
 
-    const url = URL.createObjectURL(file);
-    setNewImagePreview(url);
-    setNewImageFile(file);
-  };
-  useEffect(() => {
-    const handlePaste = (e) => {
-      if (!containerRef.current?.contains(e.target)) return;
-      const items = e.clipboardData.items;
-      for (let item of items) {
-        if (item.type.includes("image")) {
-          const file = item.getAsFile();
-          const url = URL.createObjectURL(file);
-
-          setNewImagePreview(url);
-          setNewImageFile(file);
-        }
-      }
-    };
-    window.addEventListener("paste", handlePaste);
-    return () => window.removeEventListener("paste", handlePaste);
-  }, []);
-
-  useEffect(() => {
-    if (!openForm) {
-      setTitle("");
-      setComment("");
-      setNewImagePreview(null);
-      setNewImageFile(null);
+  const copyText = async () => {
+    try {
+      await navigator.clipboard.writeText(`${task.name}\n\n${task.descrition ?? ""}`.trim());
+      toast.success("Copiado al portapapeles");
+    } catch {
+      toast.error("No se pudo copiar");
     }
-  }, [openForm]);
-  const downloadImage = async (url, filename) => {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    const blobUrl = URL.createObjectURL(blob);
-
-    const link = document.createElement("a");
-    link.href = blobUrl;
-    link.download = filename;
-    link.click();
-
-    URL.revokeObjectURL(blobUrl);
   };
+
+  const box = { border: `1px solid ${textTheme}40`, backgroundColor: "#00000055" };
+  const btn = { color: textTheme, border: `1px solid ${textTheme}60` };
+
   return (
-    <>
-      <div
-        onClick={() => setOpen(true)}
-        style={{
-          boxShadow: `0 0 5px 4px ${colorCondition()}`,
-          background: theme,
-
-          color: textTheme,
-        }}
-        className={cn(
-          "w-full relative h-16 rounded-xl p-2 cursor-pointer select-none",
-          task.state === "completed" && "opacity-50"
-        )}
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent
+        style={{ color: textTheme, backgroundColor: theme, border: `2px solid ${st.color}` }}
+        className={cn(styles.scrollContainer, "max-w-4xl max-h-[92dvh] overflow-y-auto flex flex-col gap-4 p-4 md:p-6")}
       >
-        <div className=" w-full h-full flex flex-col justify-center items-center">
-          {task.state === "completed" && (
-            <span
-              style={{
-                backgroundColor: theme,
-                boxShadow: `0 0 5px 4px ${colorCondition()}`,
-              }}
-              className="absolute -top-3 -left-3 rounded-xl "
-            >
-              <IconCheck size={25} />
-            </span>
+        <DialogHeader className="gap-2">
+          {editing ? (
+            <Input
+              aria-label="Nombre de la tarea"
+              autoFocus
+              value={draft.name}
+              maxLength={120}
+              onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+              onKeyDown={(e) => e.key === "Enter" && saveEdit()}
+              style={{ color: textTheme, borderColor: `${textTheme}60` }}
+              className="text-center text-lg font-bold"
+            />
+          ) : (
+            <DialogTitle className={cn("text-center text-xl font-bold uppercase", done && "line-through decoration-2")}>{task.name}</DialogTitle>
           )}
-          {time > endDate && task.state !== "completed" && (
-            <span
-              style={{
-                backgroundColor: theme,
-                boxShadow: `0 0 5px 4px ${colorCondition()}`,
-              }}
-              className="absolute -top-3 -left-4 rounded-xl "
-            >
-              <IconAlarmAverage size={30} />
-            </span>
-          )}
-          <div
-            style={{ color: textTheme }}
-            title={task.name}
-            className="font-bold uppercase text-sm text-wrap text-center line-clamp-2"
-          >
-            {task.name}
-          </div>
-        </div>
-      </div>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent
-          style={{
-            color: textTheme,
-            backgroundColor: theme,
-            border: `2px solid ${colorCondition()}`,
-          }}
-          className={cn(
-            "animate-none",
-            "max-w-3xl border-white border-2 max-h-[90vh] overflow-y-auto flex flex-col gap-1 p-4 bg-black "
-          )}
-        >
-          <DialogHeader className="pb-4">
-            <DialogTitle className="font-bold flex flex-col items-center gap-2 justify-center uppercase w-full">
-              <span className="text-center">{task.name}</span>
-            </DialogTitle>
-            <DialogDescription></DialogDescription>
-            <div className="flex w-full gap-2 md:hidden items-center justify-center">
-              <Button
-                style={{
-                  border: movilSeccion === "description" && "1px solid white",
-                }}
-                onClick={() => setMovilSeccion("description")}
-              >
-                DESCRIPTION
-              </Button>{" "}
-              <Button
-                style={{
-                  border: movilSeccion === "notes" && "1px solid white",
-                }}
-                onClick={() => setMovilSeccion("notes")}
-              >
-                NOTES
-              </Button>
+          <DialogDescription asChild>
+            <div className="flex flex-wrap items-center justify-center gap-2 font-mono text-[11px] uppercase tracking-wider">
+              <span className="rounded-[3px] px-2 py-0.5 font-bold text-black" style={{ backgroundColor: st.color }}>
+                {st.label}
+              </span>
+              <span className="rounded-[3px] px-2 py-0.5" style={{ border: `1px solid ${textTheme}50`, color: textTheme }}>
+                {FREQ[task.frequency]?.label ?? FREQ.none.label}
+              </span>
             </div>
-          </DialogHeader>
-          <div className={"h-full flex flex-col md:grid md:grid-cols-2 gap-8"}>
-            <div
-              className={cn(
-                movilSeccion === "description" ? "flex flex-col" : "hidden",
-                "gap-4 w-full h-full"
-              )}
-            >
-              <div className="flex flex-col w-full gap-4 items-center justify-center">
-                <div
-                  className={
-                    task.image && "w-full h-full   overflow-hidden  rounded-lg"
-                  }
-                >
-                  {task.image ? (
+          </DialogDescription>
+          {/* Pestañas en móvil */}
+          <div className="flex justify-center gap-2 md:hidden" role="tablist">
+            {[
+              ["detalle", "Detalle"],
+              ["notas", `Notas (${notes.length})`],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+                style={tab === id ? { color: theme, backgroundColor: textTheme } : btn}
+                className="rounded-[4px] px-4 py-1.5 text-xs font-bold uppercase"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </DialogHeader>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          {/* ---- Detalle ---- */}
+          <section className={cn(tab === "detalle" ? "flex" : "hidden md:flex", "flex-col gap-4")}>
+            {task.image && (
+              <button type="button" onClick={() => setZoom({ url: task.image, name: task.name })} className="group overflow-hidden rounded-[6px]" style={box}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="mx-auto max-h-[24vh] max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" src={task.image} alt={task.name} />
+              </button>
+            )}
+
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between">
+                <span className="ft-section-label !mb-0">Descripción</span>
+                <div className="flex gap-1">
+                  {!editing && (
+                    <button type="button" title="Copiar" aria-label="Copiar descripción" onClick={copyText} className="rounded-[3px] p-1 opacity-60 transition-opacity hover:opacity-100">
+                      <IconCopy size={16} />
+                    </button>
+                  )}
+                  {editing ? (
                     <>
-                      <Dialog>
-                        <DialogTrigger className="focus-visible:outline-0 flex items-center justify-center w-full h-full">
-                          <img
-                            className="max-w-full max-h-[20vh] object-contain rounded"
-                            src={task.image}
-                            alt={task.name}
-                          />
-                        </DialogTrigger>
-                        <DialogContent
-                          style={{
-                            color: textTheme,
-                            backgroundColor: theme,
-                            border: `1px solid ${textTheme}`,
-                          }}
-                          className="h-fit w-fit flex items-center justify-center"
-                        >
-                          <DialogHeader>
-                            <DialogTitle></DialogTitle>
-                            <DialogDescription></DialogDescription>
-                          </DialogHeader>
-                          <div className="flex flex-col h-full gap-2 items-center justify-center">
-                            <img
-                              className="max-w-full max-h-[80vh] object-contain p-4"
-                              src={task.image}
-                              alt={task.name}
-                            />
-                            <div>
-                              <Button
-                                onClick={() =>
-                                  downloadImage(
-                                    task.image,
-                                    task.name ?? "image"
-                                  )
-                                }
-                                variant="ghost"
-                              >
-                                <IconDownload size={30} />
-                              </Button>
-                            </div>
-                          </div>
-                        </DialogContent>
-                      </Dialog>
+                      <button type="button" title="Cancelar" aria-label="Cancelar edición" onClick={() => { setDraft({ name: task.name ?? "", descrition: task.descrition ?? "" }); setEditing(false); }} className="rounded-[3px] p-1 opacity-60 hover:opacity-100">
+                        <IconX size={16} />
+                      </button>
+                      <button type="button" title="Guardar" aria-label="Guardar cambios" onClick={saveEdit} className="rounded-[3px] p-1 opacity-80 hover:opacity-100">
+                        <IconDeviceFloppy size={16} />
+                      </button>
                     </>
                   ) : (
-                    <div className="w-full h-full bg-neutral-900 flex items-center justify-center"></div>
+                    <button type="button" title="Editar nombre y descripción" aria-label="Editar tarea" onClick={() => setEditing(true)} className="rounded-[3px] p-1 opacity-60 transition-opacity hover:opacity-100">
+                      <IconPencil size={16} />
+                    </button>
                   )}
-                </div>
-                <div className="w-full flex flex-col gap-2">
-                  <span className="font-bold w-full">DESCRIPTION</span>
-                  <div
-                    style={{
-                      "--theme": textTheme,
-                      backgroundColor: theme,
-                      border: `2px solid ${textTheme}`,
-                    }}
-                    className={cn(
-                      styles.scrollContainer,
-                      "overflow-y-auto min-h-16 p-2 text-sm rounded border-2"
-                    )}
-                  >
-                    {task.descrition}
-                  </div>
                 </div>
               </div>
-              <div className="w-full flex flex-col items-center justify-between gap-2  ">
-                <div
-                  className={cn(
-                    "w-full flex text-sm gap-4 items-center justify-center"
-                  )}
-                >
-                  <div
-                    className={cn(
-                      task.image ? "w-full" : "w-1/3",
-                      "h-full flex flex-col"
-                    )}
-                  >
-                    <div className="font-bold text-center">STARTED</div>
-                    <div
-                      style={{
-                        border: `2px solid ${textTheme}`,
-                        backgroundColor: theme,
-                      }}
-                      className="rounded w-full text-center p-1"
-                    >
-                      {startDate.toLocaleString("en-GB")}
-                    </div>
-                  </div>
-
-                  <div
-                    className={cn(
-                      task.image ? "w-full" : "w-1/3",
-                      "h-full flex flex-col"
-                    )}
-                  >
-                    <div className="flex justify-center gap-2 items-center">
-                      <div className="font-bold text-center">END</div>
-                      {task.state != "completed" && (
-                        <Dialog>
-                          <DialogTrigger>
-                            <IconPencil className="hover:scale-125 duration-300" />
-                          </DialogTrigger>
-
-                          <DialogContent
-                            style={{
-                              color: textTheme,
-                              backgroundColor: theme,
-                              border: `2px solid ${colorCondition()}`,
-                            }}
-                            className="w-full"
-                          >
-                            <DialogDescription></DialogDescription>
-                            <DialogTitle className="text-center">
-                              EDIT END DATE
-                            </DialogTitle>
-                            <div className="w-full h-full flex flex-col gap-4 items-center justify-center p-4">
-                              <div className="w-full flex justify-center">
-                                <TimePicker setNewDate={setNewEndDate} />
-                              </div>
-
-                              <div className="w-full flex justify-center">
-                                <DialogClose asChild>
-                                  <Button
-                                    style={{
-                                      color: theme,
-                                      backgroundColor: textTheme,
-                                    }}
-                                    onClick={() => updateEndDate(task.id)}
-                                    className="w-full md:w-1/2 h-10 font-bold px-8 p-2"
-                                  >
-                                    SAVE
-                                  </Button>
-                                </DialogClose>
-                              </div>
-                            </div>
-                          </DialogContent>
-                        </Dialog>
-                      )}
-                    </div>
-                    <div
-                      style={{
-                        border: `2px solid ${textTheme}`,
-                        backgroundColor: theme,
-                      }}
-                      className="rounded w-full text-center p-1"
-                    >
-                      {endDate.toLocaleString("en-GB")}
-                    </div>
-                  </div>
+              {editing ? (
+                <Textarea
+                  aria-label="Descripción"
+                  rows={6}
+                  value={draft.descrition}
+                  onChange={(e) => setDraft((d) => ({ ...d, descrition: e.target.value }))}
+                  onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && saveEdit()}
+                  style={{ color: textTheme, borderColor: `${textTheme}60`, "--theme": textTheme }}
+                  className={cn(styles.scrollContainer, "resize-none")}
+                />
+              ) : (
+                <div style={{ ...box, "--theme": textTheme }} className={cn(styles.scrollContainer, "max-h-48 min-h-16 overflow-y-auto whitespace-pre-wrap break-words rounded-[4px] p-2 text-sm")}>
+                  {task.descrition ? <Linkified text={task.descrition} color={textTheme} /> : <span className="opacity-40">Sin descripción</span>}
                 </div>
-                <div className="w-full h-full flex flex-col uppercase gap-4 items-center justify-center">
-                  <div className="flex h-full w-full items-center justify-center  gap-2">
-                    <span className="h-full text-xl flex items-center font-bold">
-                      Frequency:
-                    </span>
-                    <span className="h-full text-xl flex items-center">
-                      {task.frequency != "none" && task.frequency}
-                    </span>
-                  </div>
-                  {task.state === "completed" ? (
-                    <Button
-                      onClick={() => {
-                        restoreTask(task.id);
-                        setOpen(false);
-                        toast.success("Task restored");
-                      }}
-                      className="bg-black select-none border-2 flex items-center justify-center text-destructive-foreground shadow-sm h-10 w-full text-sm p-2 rounded  font-bold duration-200 active:scale-105 active:border-2 active:border-white"
-                    >
-                      RESTORE <IconEraser />
-                    </Button>
-                  ) : (
-                    <Button
-                      onClick={() => {
-                        completeTask(task.id);
-                        setOpen(false);
-                        toast.success("Task completed");
-                      }}
-                      className="bg-black select-none border-2 flex items-center justify-center text-destructive-foreground shadow-sm h-10 w-full text-sm p-2 rounded  font-bold duration-200 active:scale-105 active:border-2 active:border-white"
-                    >
-                      COMPLETE <IconEraser />
-                    </Button>
-                  )}
-                </div>
-
-                <AlertDialog>
-                  <AlertDialogTrigger className="flex gap-2 w-full justify-center">
-                    <div className=" border-2 flex items-center justify-center bg-destructive text-destructive-foreground h-10 shadow-sm hover:bg-destructive/90 w-full text-sm p-2 rounded  font-bold duration-200 active:scale-105 active:border-2 active:border-white">
-                      DELETE <IconEraser />
-                    </div>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent
-                    style={{ color: textTheme }}
-                    className="bg-black"
-                  >
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>
-                        Are you absolutely sure?
-                      </AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This action cannot be undone. This will permanently
-                        delete from our servers.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel className="text-black font-bold">
-                        CANCEL
-                      </AlertDialogCancel>
-                      <Button
-                        className="font-bold h-10"
-                        variant="destructive"
-                        onClick={async () => {
-                          setOpen(false);
-                          await deleteTask(task.id);
-                          toast.success("Task deleted");
-                        }}
-                      >
-                        DELETE
-                      </Button>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
+              )}
             </div>
-            <div className="w-full h-[70vh] flex overflow-y-auto">
-              <div
-                className={cn(
-                  movilSeccion === "notes"
-                    ? "flex flex-col h-96"
-                    : "hidden md:flex md:flex-col md:h-full",
-                  "w-full  gap-4"
-                )}
-              >
-                <div className="font-bold w-full text-center">NOTES</div>
-                <div
-                  style={{
-                    "--theme": textTheme,
-                    border: `1px solid ${textTheme}`,
+
+            {/* Tiempo */}
+            <div className="flex flex-col gap-2 rounded-[6px] p-3" style={box}>
+              <div className="flex justify-between font-mono text-[11px] uppercase tracking-wider opacity-60">
+                <span>Inicio</span>
+                <span>Fin</span>
+              </div>
+              <div className="flex justify-between gap-2 text-xs">
+                <span>{fmtDate(st.start)}</span>
+                <span className="flex items-center gap-1 text-right">
+                  {fmtDate(st.end)}
+                  {!done && (
+                    <button type="button" title="Cambiar fecha de fin" aria-label="Cambiar fecha de fin" onClick={() => setDateOpen(true)} className="rounded-[3px] p-0.5 opacity-60 transition-transform hover:scale-110 hover:opacity-100">
+                      <IconPencil size={14} />
+                    </button>
+                  )}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div className="h-full origin-left rounded-full transition-transform duration-700" style={{ backgroundColor: st.color, transform: `scaleX(${done ? 1 : st.pct})` }} />
+              </div>
+              <div className="flex items-center justify-between font-mono text-xs">
+                <span style={{ color: st.color }}>
+                  {done ? "Completada" : st.key === "expired" ? `Venció ${relative(st.end, now)}` : `Vence ${relative(st.end, now)}`}
+                </span>
+                {!done && <span className="opacity-60">{Math.round(st.pct * 100)}% del tiempo</span>}
+              </div>
+              {!done && (
+                <div className="flex flex-wrap items-center gap-1 pt-1">
+                  <IconClockPlus size={16} className="opacity-60" />
+                  {POSTPONE.map((p) => (
+                    <button key={p.label} type="button" onClick={() => postpone(p.ms)} style={btn} className="rounded-[4px] px-2 py-1 font-mono text-[11px] transition-transform duration-150 hover:-translate-y-0.5 active:scale-95">
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {done ? (
+                <Button
+                  onClick={() => {
+                    restoreTask(task.id);
+                    toast.success("Tarea restaurada");
                   }}
-                  className={cn(
-                    styles.scrollContainer,
-                    "w-full  h-full flex flex-col overflow-y-auto gap-2 p-2"
-                  )}
+                  style={btn}
+                  variant="ghost"
+                  className="h-10 font-bold"
                 >
-                  {task.notes &&
-                    task.notes.map((note, i) => (
-                      <Dialog key={i}>
-                        <DialogTrigger>
-                          <div
-                            style={{
-                              border: `1px solid ${textTheme}`,
-                              backgroundColor: theme,
-                            }}
-                            className="w-full flex flex-col justify-center text-sm gap-2 h-16 items-center p-2  hover:opacity-70 rounded "
-                          >
-                            {new Date(note.createdAt).toLocaleString("en-GB")}
-
-                            <div className="line-clamp-2 ">{note.title}</div>
-                          </div>
-                        </DialogTrigger>
-                        <DialogContent
-                          style={{
-                            color: textTheme,
-                            backgroundColor: theme,
-                            border: `1px solid ${textTheme}`,
-                          }}
-                          className="w-full md:w-1/2   border-2 overflow-x-hidden overflow-y-auto flex flex-col"
-                        >
-                          <DialogHeader className="pb-4">
-                            <DialogTitle className="text-center font-bold uppercase">
-                              {note.title}
-                            </DialogTitle>
-                          </DialogHeader>
-
-                          <div
-                            className={
-                              note.imageUrl &&
-                              "w-full h-48 overflow-hidden rounded-lg" // altura para tasks con imagen
-                            }
-                          >
-                            {note.imageUrl ? (
-                              <Dialog>
-                                <DialogTrigger className="focus-visible:outline-0 h-full w-full flex items-center justify-center">
-                                  <div className="h-fit w-fit border rounded">
-                                    <img
-                                      className="max-h-44 max-w-full object-contain rounded"
-                                      src={note.imageUrl}
-                                      alt={note.title}
-                                    />
-                                  </div>
-                                </DialogTrigger>
-                                <DialogContent
-                                  style={{
-                                    color: textTheme,
-                                    backgroundColor: theme,
-                                    border: `1px solid ${textTheme}`,
-                                  }}
-                                  className="h-fit w-fit flex items-center justify-center"
-                                >
-                                  <DialogHeader>
-                                    <DialogTitle></DialogTitle>
-                                    <DialogDescription></DialogDescription>
-                                  </DialogHeader>
-                                  <div className="flex flex-col h-full gap-2 items-center justify-center">
-                                    <img
-                                      className="max-w-full max-h-[80vh] p-4"
-                                      src={note.imageUrl}
-                                      alt={note.title}
-                                    />
-                                    <div>
-                                      <Button
-                                        onClick={() =>
-                                          downloadImage(
-                                            note.imageUrl,
-                                            note.title ?? "image"
-                                          )
-                                        }
-                                        variant="ghost"
-                                      >
-                                        <IconDownload size={30} />
-                                      </Button>
-                                    </div>
-                                  </div>
-                                </DialogContent>
-                              </Dialog>
-                            ) : (
-                              <div className="w-full h-full bg-neutral-900 flex items-center justify-center"></div>
-                            )}
-                          </div>
-
-                          <DialogDescription></DialogDescription>
-                          <div
-                            style={{
-                              "--theme": textTheme,
-                              backgroundColor: theme,
-                              border: `2px solid ${textTheme}`,
-                              whiteSpace: "pre-wrap",
-                              overflowX: "hidden",
-                              wordBreak: "break-word",
-                              overflowWrap: "break-word",
-                            }}
-                            className={cn(
-                              styles.scrollContainer,
-                              "overflow-y-auto min-h-16 max-h-40 p-2 text-sm  rounded border-2"
-                            )}
-                          >
-                            {note.text && note.text}
-                          </div>
-                          <DialogClose
-                            style={{ color: theme, backgroundColor: textTheme }}
-                            className="w-full h-10 font-bold active:opacity-50 duration-300 rounded"
-                          >
-                            OK
-                          </DialogClose>
-                        </DialogContent>
-                      </Dialog>
-                    ))}
-                  <div
-                    onClick={() => setOpenForm(true)}
-                    style={{
-                      border: `1px dotted ${textTheme}`,
-                      backgroundColor: theme,
-                    }}
-                    className="flex w-full h-12 justify-center items-center p-2 hover:opacity-70 rounded "
-                  >
-                    <IconPlus color={textTheme} size={20} />
-                  </div>
-                  <Dialog open={openForm} onOpenChange={setOpenForm}>
-                    <DialogContent
-                      ref={containerRef}
-                      style={{
-                        color: textTheme,
-                        backgroundColor: theme,
-                        border: `1px solid ${textTheme}`,
-                      }}
-                      className="w-full md:w-1/2 bg-black  overflow-x-hidden overflow-y-auto flex flex-col"
-                    >
-                      <DialogHeader>
-                        <DialogTitle className="text-center font-bold">
-                          NEW NOTE
-                        </DialogTitle>
-                        <DialogDescription className=""></DialogDescription>
-                      </DialogHeader>
-                      <div className="w-full h-full flex gap-2 items-center justify-center">
-                        <label htmlFor="note" className="font-bold">
-                          TITLE
-                        </label>
-                        <Input
-                          id="note"
-                          style={{
-                            color: textTheme,
-                            border: `1px solid ${textTheme}`,
-                          }}
-                          value={title}
-                          onChange={(e) => setTitle(e.currentTarget.value)}
-                        />
-                      </div>
-                      <div className="w-full h-full">
-                        <label
-                          htmlFor="newImage"
-                          style={{ border: `1px dotted ${textTheme}` }}
-                          className=" min-h-32 rounded items-center flex justify-center"
-                        >
-                          {newImagePreview ? (
-                            <img
-                              className="max-w-full max-h-64"
-                              src={newImagePreview}
-                            />
-                          ) : (
-                            "Click here  or Paste an Image"
-                          )}
-                        </label>
-
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={handleFileInput}
-                          id="newImage"
-                        />
-                      </div>
-                      <div className="w-full h-full flex flex-col gap-2 justify-center">
-                        <label htmlFor="note" className="font-bold">
-                          COMMENT
-                        </label>
-                        <Textarea
-                          style={{
-                            "--theme": textTheme,
-                            border: `1px solid ${textTheme}`,
-                          }}
-                          id="note"
-                          rows={4}
-                          value={comment}
-                          className={cn(styles.scrollContainer, "resize-none")}
-                          onChange={(e) => setComment(e.currentTarget.value)}
-                        />
-                      </div>
-                      <div className="w-full h-full flex justify-center">
-                        <Button
-                          style={{ color: theme, backgroundColor: textTheme }}
-                          className="w-full h-10 font-bold active:opacity-50 duration-300 rounded"
-                          onClick={async () => {
-                            setOpenForm(false);
-                            await addNote(task.id, {
-                              text: comment,
-                              title,
-                              image: newImageFile,
-                            });
-                            toast.success("Note added");
-                          }}
-                        >
-                          CREATE NOTE
-                        </Button>
-                      </div>
-                    </DialogContent>
-                  </Dialog>
-                </div>
-              </div>
+                  <IconArrowBackUp size={18} /> Restaurar
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => {
+                    completeTask(task.id);
+                    setOpen(false);
+                    toast.success("¡Tarea completada!", { icon: "✅" });
+                  }}
+                  style={{ color: theme, backgroundColor: textTheme }}
+                  className="h-10 font-bold transition-transform active:scale-95"
+                >
+                  <IconCheck size={18} /> Completar
+                </Button>
+              )}
+              <Button variant="destructive" className="h-10 font-bold" onClick={() => setConfirmDelete(true)}>
+                <IconTrash size={18} /> Eliminar
+              </Button>
             </div>
+          </section>
+
+          {/* ---- Notas ---- */}
+          <section className={cn(tab === "notas" ? "flex" : "hidden md:flex", "min-h-0 flex-col gap-3")}>
+            <span className="ft-section-label !mb-0">Notas · {notes.length}</span>
+            <NoteForm taskId={task.id} addNote={addNote} textTheme={textTheme} theme={theme} />
+            <div style={{ "--theme": textTheme }} className={cn(styles.scrollContainer, "flex max-h-[44vh] flex-col gap-2 overflow-y-auto pr-1")}>
+              {notes.length === 0 && <p className="py-6 text-center font-mono text-xs opacity-40">Aún no hay notas</p>}
+              {notes.map((note, i) => (
+                <motion.button
+                  type="button"
+                  key={note.id ?? `${note.createdAt}-${i}`}
+                  initial={{ opacity: 0, x: 8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.18, delay: Math.min(i, 10) * 0.02 }}
+                  onClick={() => setViewNote(note)}
+                  style={box}
+                  className="group flex w-full items-center gap-3 rounded-[6px] p-2 text-left transition-transform duration-150 hover:-translate-y-0.5"
+                >
+                  {note.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={note.imageUrl} alt="" className="h-10 w-10 shrink-0 rounded-[4px] object-cover" />
+                  ) : (
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] bg-white/5">
+                      <IconNote size={18} className="opacity-60" />
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{note.title || (note.text || "").split("\n")[0] || "Nota"}</span>
+                    <span className="block font-mono text-[10px] opacity-50">{note.createdAt ? `${fmtDate(new Date(note.createdAt))} · ${relative(new Date(note.createdAt), now)}` : ""}</span>
+                  </span>
+                </motion.button>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        {/* Cambiar fecha de fin */}
+        <Dialog open={dateOpen} onOpenChange={setDateOpen}>
+          <DialogContent style={{ color: textTheme, backgroundColor: theme, border: `2px solid ${st.color}` }} className="w-auto">
+            <DialogTitle className="text-center uppercase">Cambiar fecha de fin</DialogTitle>
+            <DialogDescription className="text-center font-mono text-xs" style={{ color: `${textTheme}90` }}>
+              Ahora: {fmtDate(st.end)}
+            </DialogDescription>
+            <div className="flex flex-col items-center gap-4 p-2">
+              <TimePicker initial={st.end > now ? st.end : null} setNewDate={setNewEnd} />
+              <Button
+                style={{ color: theme, backgroundColor: textTheme }}
+                onClick={() => {
+                  if (!newEnd || newEnd <= new Date()) return toast.error("La fecha de fin debe ser posterior a la hora actual");
+                  setEnd(newEnd);
+                  setDateOpen(false);
+                }}
+                className="h-10 w-full font-bold"
+              >
+                <IconDeviceFloppy size={18} /> Guardar
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Ver nota */}
+        <Dialog open={!!viewNote} onOpenChange={(v) => !v && setViewNote(null)}>
+          <DialogContent style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }} className={cn(styles.scrollContainer, "max-w-xl max-h-[90dvh] overflow-y-auto flex flex-col gap-3")}>
+            <DialogHeader>
+              <DialogTitle className="text-center font-bold uppercase">{viewNote?.title || "Nota"}</DialogTitle>
+              <DialogDescription className="text-center font-mono text-[11px]" style={{ color: `${textTheme}90` }}>
+                {viewNote?.createdAt ? fmtDate(new Date(viewNote.createdAt)) : ""}
+              </DialogDescription>
+            </DialogHeader>
+            {viewNote?.imageUrl && (
+              <button type="button" onClick={() => setZoom({ url: viewNote.imageUrl, name: viewNote.title })} className="group overflow-hidden rounded-[6px]" style={box}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="mx-auto max-h-60 max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]" src={viewNote.imageUrl} alt={viewNote.title || "Imagen de la nota"} />
+              </button>
+            )}
+            {viewNote?.text && (
+              <div style={{ ...box, "--theme": textTheme }} className={cn(styles.scrollContainer, "max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-[4px] p-2 text-sm")}>
+                <Linkified text={viewNote.text} color={textTheme} />
+              </div>
+            )}
+            <div className="flex gap-2">
+              {viewNote?.id && (
+                <Button variant="destructive" className="h-10 font-bold" onClick={() => setNoteToDelete(viewNote)}>
+                  <IconTrash size={18} /> Eliminar
+                </Button>
+              )}
+              <DialogClose style={{ color: theme, backgroundColor: textTheme }} className="h-10 flex-1 rounded-[4px] font-bold transition-opacity hover:opacity-90">
+                Cerrar
+              </DialogClose>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Imagen ampliada */}
+        <Dialog open={!!zoom} onOpenChange={(v) => !v && setZoom(null)}>
+          <DialogContent style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }} className="h-fit w-fit max-w-[95vw]">
+            <DialogTitle className="sr-only">Imagen</DialogTitle>
+            <DialogDescription className="sr-only">Vista ampliada</DialogDescription>
+            {zoom && (
+              <div className="flex flex-col items-center gap-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="max-h-[78vh] max-w-full object-contain" src={zoom.url} alt={zoom.name || "Imagen"} />
+                <Button variant="ghost" onClick={() => downloadFile(zoom.url, safeName(zoom.name)).catch(() => toast.error("No se pudo descargar"))} style={btn}>
+                  <IconDownload size={18} /> Descargar
+                </Button>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Confirmar eliminar tarea */}
+        <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+          <AlertDialogContent style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }}>
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Eliminar “{task.name}”?</AlertDialogTitle>
+              <AlertDialogDescription style={{ color: `${textTheme}b0` }}>
+                Se borrarán la tarea, sus {notes.length} notas y sus imágenes. Esta acción no se puede deshacer.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="bg-transparent" style={btn}>
+                Cancelar
+              </AlertDialogCancel>
+              <Button
+                variant="destructive"
+                className="h-10 font-bold"
+                onClick={async () => {
+                  setConfirmDelete(false);
+                  setOpen(false);
+                  await deleteTask(task.id);
+                  toast.success("Tarea eliminada");
+                }}
+              >
+                Eliminar
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* Confirmar eliminar nota */}
+        <AlertDialog open={!!noteToDelete} onOpenChange={(v) => !v && setNoteToDelete(null)}>
+          <AlertDialogContent style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }}>
+            <AlertDialogHeader>
+              <AlertDialogTitle>¿Eliminar la nota “{noteToDelete?.title || "sin título"}”?</AlertDialogTitle>
+              <AlertDialogDescription style={{ color: `${textTheme}b0` }}>Esta acción no se puede deshacer.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="bg-transparent" style={btn}>
+                Cancelar
+              </AlertDialogCancel>
+              <Button
+                variant="destructive"
+                className="h-10 font-bold"
+                onClick={async () => {
+                  const n = noteToDelete;
+                  setNoteToDelete(null);
+                  setViewNote(null);
+                  try {
+                    await deleteNote(task.id, n.id);
+                    toast.success("Nota eliminada");
+                  } catch {
+                    toast.error("No se pudo eliminar la nota");
+                  }
+                }}
+              >
+                Eliminar
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ---------- formulario de nota ---------- */
+function NoteForm({ taskId, addNote, textTheme, theme }) {
+  const [title, setTitle] = useState("");
+  const [text, setText] = useState("");
+  const [image, setImage] = useState(null); // { file, url }
+  const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const ref = useRef(null);
+
+  const takeImage = (file) => {
+    if (!file?.type?.startsWith("image/")) return toast.error("Selecciona un archivo de imagen válido");
+    setExpanded(true);
+    setImage((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return { file, url: URL.createObjectURL(file) };
+    });
+  };
+
+  useEffect(() => {
+    const onPaste = (e) => {
+      if (!ref.current?.contains(e.target)) return;
+      const item = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith("image/"));
+      if (item) {
+        e.preventDefault();
+        takeImage(item.getAsFile());
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+
+  const reset = () => {
+    setTitle("");
+    setText("");
+    if (image) URL.revokeObjectURL(image.url);
+    setImage(null);
+    setExpanded(false);
+  };
+
+  const submit = async () => {
+    if (busy) return;
+    if (!title.trim() && !text.trim() && !image) return toast.error("Escribe algo o agrega una imagen");
+    setBusy(true);
+    try {
+      await addNote(taskId, { title: title.trim(), text, image: image?.file ?? null });
+      toast.success("Nota agregada");
+      reset();
+    } catch {
+      toast.error("No se pudo agregar la nota");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const field = { color: textTheme, borderColor: `${textTheme}50`, "--theme": textTheme };
+
+  return (
+    <div
+      ref={ref}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        takeImage(e.dataTransfer.files?.[0]);
+      }}
+      className="flex flex-col gap-2 rounded-[6px] p-2"
+      style={{ border: `1px dashed ${textTheme}50` }}
+    >
+      <div className="flex gap-2">
+        <Input
+          aria-label="Título de la nota"
+          placeholder="Nueva nota…"
+          value={title}
+          maxLength={120}
+          onFocus={() => setExpanded(true)}
+          onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && submit()}
+          style={field}
+        />
+        <label htmlFor={`note-img-${taskId}`} title="Agregar imagen (o pégala)" className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[3px] transition-transform hover:scale-105" style={{ border: `1px solid ${textTheme}50` }}>
+          <IconPhotoPlus size={18} />
+        </label>
+        <input id={`note-img-${taskId}`} type="file" accept="image/*" className="hidden" onChange={(e) => takeImage(e.target.files?.[0])} />
+      </div>
+      {expanded && (
+        <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-2">
+          <Textarea
+            aria-label="Comentario"
+            placeholder="Comentario (opcional) · ⌘/Ctrl + Enter para agregar"
+            rows={3}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && submit()}
+            style={field}
+            className={cn(styles.scrollContainer, "resize-none")}
+          />
+          {image && (
+            <div className="relative w-fit">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={image.url} alt="Vista previa" className="max-h-32 rounded-[4px] object-contain" />
+              <button type="button" aria-label="Quitar imagen" onClick={() => { URL.revokeObjectURL(image.url); setImage(null); }} className="absolute right-1 top-1 rounded-full bg-black/80 p-0.5">
+                <IconX size={14} />
+              </button>
+            </div>
+          )}
+          <div className="flex gap-2">
+            <Button type="button" variant="ghost" className="h-9" style={{ color: textTheme }} onClick={reset} disabled={busy}>
+              Cancelar
+            </Button>
+            <Button type="button" onClick={submit} disabled={busy} style={{ color: theme, backgroundColor: textTheme }} className="h-9 flex-1 font-bold">
+              {busy ? <IconLoader2 size={16} className="animate-spin" /> : <IconNote size={16} />}
+              {busy ? "Guardando…" : "Agregar nota"}
+            </Button>
           </div>
-        </DialogContent>
-      </Dialog>
-    </>
+        </motion.div>
+      )}
+    </div>
   );
 }

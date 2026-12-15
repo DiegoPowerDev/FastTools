@@ -37,9 +37,9 @@ export default function JWTGenerator({ theme, textTheme }) {
     try {
       const formatted = JSON.stringify(JSON.parse(payload), null, 2);
       setPayload(formatted);
-      toast.success("Payload formatted!");
+      toast.success("¡Payload formateado!");
     } catch {
-      toast.error("Invalid JSON in payload");
+      toast.error("JSON inválido en el payload");
     }
   };
 
@@ -83,15 +83,22 @@ export default function JWTGenerator({ theme, textTheme }) {
       setPublicKey(publicPem);
       setPrivateKey(privatePem);
 
-      toast.success("RSA keys generated successfully!");
+      toast.success("¡Claves RSA generadas!");
     } catch (err) {
-      console.error("RSA generation failed:", err);
-      toast.error("Failed to generate RSA keys");
+      console.error("Falló la generación RSA:", err);
+      toast.error("No se pudieron generar las claves RSA");
     }
   };
   const handleGenerate = async () => {
+    let payloadObj;
     try {
-      const payloadObj = JSON.parse(payload);
+      payloadObj = JSON.parse(payload || "{}");
+      if (typeof payloadObj !== "object" || Array.isArray(payloadObj) || payloadObj === null)
+        return toast.error("El payload debe ser un objeto JSON");
+    } catch (e) {
+      return toast.error(`JSON inválido en el payload: ${e.message}`);
+    }
+    try {
       const now = Math.floor(Date.now() / 1000);
       const exp = now + expiryMinutes * 60;
 
@@ -107,39 +114,39 @@ export default function JWTGenerator({ theme, textTheme }) {
       }
 
       if (algorithm.startsWith("HS")) {
-        if (!secret) return toast.error("Secret required");
+        if (!secret) return toast.error("Falta la clave secreta");
         const key = new TextEncoder().encode(secret);
         signedJwt = await jwtBuilder.sign(key);
       } else if (algorithm === "RS256") {
-        if (!privateKey) return toast.error("Private key required");
+        if (!privateKey) return toast.error("Falta la clave privada");
         const pk = await jose.importPKCS8(privateKey, "RS256");
         signedJwt = await jwtBuilder.sign(pk);
       } else {
-        return toast.error("Unsupported algorithm");
+        return toast.error("Algoritmo no soportado");
       }
 
       setToken(signedJwt);
-      toast.success("JWT generated!");
+      toast.success("¡JWT generado!");
     } catch (err) {
       console.error(err);
-      toast.error("Failed to generate JWT");
+      toast.error(algorithm === "RS256" ? "Clave privada inválida (se espera PEM PKCS#8)" : `No se pudo generar el JWT: ${err.message}`);
     }
   };
 
   const handleCopy = async () => {
     if (!token) return;
     await navigator.clipboard.writeText(token);
-    toast.success("Token copied!");
+    toast.success("¡Token copiado!");
   };
   const handleCopyPublic = async () => {
     if (!publicKey) return;
     await navigator.clipboard.writeText(publicKey);
-    toast.success("Public Key copied!");
+    toast.success("¡Clave pública copiada!");
   };
   const handlePrivate = async () => {
     if (!privateKey) return;
     await navigator.clipboard.writeText(privateKey);
-    toast.success("Private Key copied!");
+    toast.success("¡Clave privada copiada!");
   };
 
   return (
@@ -155,7 +162,7 @@ export default function JWTGenerator({ theme, textTheme }) {
           }}
           className="px-2 h-6 text-xs rounded hover:opacity-80 font-bold "
         >
-          FORMAT
+          FORMATEAR
         </button>
       </div>
       <div className="">
@@ -174,7 +181,7 @@ export default function JWTGenerator({ theme, textTheme }) {
         />
         <div className="flex gap-2 justify-between items-center">
           <div className="flex gap-2 items-center justify-center">
-            <label className="font-bold text-sm md:text-sm">Algorithm:</label>
+            <label className="font-bold text-sm md:text-sm">Algoritmo:</label>
 
             <Select
               style={{ color: textTheme }}
@@ -190,7 +197,7 @@ export default function JWTGenerator({ theme, textTheme }) {
                 }}
                 className=" w-[100px] md:w-[150px]"
               >
-                <SelectValue placeholder="Format" />
+                <SelectValue placeholder="Formato" />
               </SelectTrigger>
               <SelectContent
                 style={{
@@ -207,7 +214,7 @@ export default function JWTGenerator({ theme, textTheme }) {
             </Select>
           </div>
           <div className="flex gap-2">
-            <span className="font-bold ">Expiration?:</span>
+            <span className="font-bold ">¿Expiración?:</span>
             <input
               onChange={(e) => setExpiration(e.target.checked)}
               type="checkbox"
@@ -215,7 +222,7 @@ export default function JWTGenerator({ theme, textTheme }) {
           </div>
           <div className="flex gap-2 items-center justify-center">
             <label className="text-sm md:text-sm font-bold ">
-              Expiry (minutes)
+              Expira en (minutos)
             </label>
             <Input
               type="number"
@@ -237,7 +244,22 @@ export default function JWTGenerator({ theme, textTheme }) {
 
       {algorithm.startsWith("HS") ? (
         <div>
-          <label className="text-sm font-bold ">Secret key (HMAC)</label>
+          <div className="flex items-center justify-between">
+            <label className="text-sm font-bold ">Clave secreta (HMAC)</label>
+            <button
+              type="button"
+              onClick={() => {
+                // 256 bits aleatorios en base64url (suficiente para HS256/384/512)
+                const bytes = crypto.getRandomValues(new Uint8Array(32));
+                setSecret(btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
+                toast.success("Clave aleatoria de 256 bits generada");
+              }}
+              style={{ color: theme, backgroundColor: textTheme }}
+              className="rounded-[3px] px-2 py-0.5 font-mono text-[10px] font-bold hover:opacity-80"
+            >
+              GENERAR
+            </button>
+          </div>
           <input
             type="text"
             value={secret}
@@ -249,7 +271,7 @@ export default function JWTGenerator({ theme, textTheme }) {
             }}
             onChange={(e) => setSecret(e.target.value)}
             className="p-2 rounded bg-transparent w-full"
-            placeholder="Secret for HS algorithms"
+            placeholder="Clave para algoritmos HS"
           />
         </div>
       ) : (
@@ -265,7 +287,7 @@ export default function JWTGenerator({ theme, textTheme }) {
               }}
               className="p-2 h-10 rounded font-semibold hover:opacity-80"
             >
-              GENERATE RSA KEYS
+              GENERAR CLAVES RSA
             </button>
           </div>
         </>
@@ -280,11 +302,11 @@ export default function JWTGenerator({ theme, textTheme }) {
         }}
         className="rounded p-2 h-10 font-bold hover:opacity-90"
       >
-        GENERATE TOKEN
+        GENERAR TOKEN
       </button>
 
       <div className="">
-        <span className="text-sm font-bold ">Generated JWT</span>
+        <span className="text-sm font-bold ">JWT generado</span>
 
         <div className="flex gap-2 w-full ">
           <pre
@@ -308,7 +330,7 @@ export default function JWTGenerator({ theme, textTheme }) {
             }}
             className="p-2 h-10 text-xs rounded hover:opacity-80 font-bold "
           >
-            COPY
+            COPIAR
           </button>
         </div>
       </div>
@@ -323,7 +345,7 @@ export default function JWTGenerator({ theme, textTheme }) {
         >
           <DialogHeader>
             <DialogTitle className="text-center" style={{ color: textTheme }}>
-              RSA KEYS
+              CLAVES RSA
             </DialogTitle>
             <div className="py-3 w-full flex justify-center items-center gap-4">
               <button
@@ -331,18 +353,18 @@ export default function JWTGenerator({ theme, textTheme }) {
                 style={{ color: theme, backgroundColor: textTheme }}
                 className="p-2 rounded h-10 font-semibold hover:opacity-80"
               >
-                GENERATE RSA KEYS
+                GENERAR CLAVES RSA
               </button>
               <button
                 style={{ color: theme, backgroundColor: textTheme }}
                 onClick={() => {
                   setPublicKey("");
                   setPrivateKey("");
-                  toast.success("Keys cleared");
+                  toast.success("Claves borradas");
                 }}
                 className="p-2 h-10 rounded font-bold"
               >
-                CLEAR KEYS
+                BORRAR CLAVES
               </button>
             </div>
             <div className="w-full     flex gap-2">
@@ -355,7 +377,7 @@ export default function JWTGenerator({ theme, textTheme }) {
                     backgroundColor: theme,
                   }}
                   value={publicKey}
-                  placeholder="Public Key (SPKI)"
+                  placeholder="Clave pública (SPKI)"
                   onChange={(e) => setPublicKey(e.target.value)}
                   className={cn(
                     "p-2 rounded bg-black w-full font-mono text-xs resize-none 2xl:h-96 h-72",
@@ -368,7 +390,7 @@ export default function JWTGenerator({ theme, textTheme }) {
                     style={{ color: theme, backgroundColor: textTheme }}
                     className="p-2 h-10 font-bold w-3/4 rounded hover:opacity-80"
                   >
-                    COPY
+                    COPIAR
                   </button>
                 </div>
               </div>
@@ -380,7 +402,7 @@ export default function JWTGenerator({ theme, textTheme }) {
                     color: textTheme,
                     backgroundColor: theme,
                   }}
-                  placeholder="Private Key (PKCS8)"
+                  placeholder="Clave privada (PKCS8)"
                   value={privateKey}
                   onChange={(e) => setPrivateKey(e.target.value)}
                   className={cn(
@@ -394,7 +416,7 @@ export default function JWTGenerator({ theme, textTheme }) {
                     style={{ color: theme, backgroundColor: textTheme }}
                     className="p-2 h-10 w-3/4 font-bold  rounded hover:opacity-80"
                   >
-                    COPY
+                    COPIAR
                   </button>
                 </div>
               </div>

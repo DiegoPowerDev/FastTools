@@ -28,10 +28,10 @@ async function getUidFromRequest(req) {
 export async function requireUser(req, expectedUid) {
   const uid = await getUidFromRequest(req);
   if (!uid) {
-    return { error: Response.json({ error: "Unauthorized" }, { status: 401 }) };
+    return { error: Response.json({ error: "No autorizado" }, { status: 401 }) };
   }
   if (expectedUid !== undefined && expectedUid !== uid) {
-    return { error: Response.json({ error: "Forbidden" }, { status: 403 }) };
+    return { error: Response.json({ error: "Acceso denegado" }, { status: 403 }) };
   }
   return { uid };
 }

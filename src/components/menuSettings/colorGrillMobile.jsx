@@ -20,7 +20,7 @@ export default function ColorGrillMobile({ colors, theme, setTheme, mode }) {
                     setTheme(`${e.color}`);
                     toast(() => (
                       <span className="flex items-center justify-center gap-4">
-                        Updated {mode} color
+                        Color de {mode === "Theme" ? "tema" : "texto"} actualizado
                         <div
                           className="h-4 w-4"
                           style={{ backgroundColor: `#${e.color}` }}

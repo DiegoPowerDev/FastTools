@@ -1,298 +1,277 @@
 "use client";
-import React, { useState } from "react";
-import { IconBackspace, IconEqual } from "@tabler/icons-react";
+import React, { useCallback, useRef, useState } from "react";
+import { IconBackspace, IconCopy, IconEqual, IconKeyboard } from "@tabler/icons-react";
+import toast from "react-hot-toast";
+import { evaluate, previewEvaluate, formatNumber } from "@/lib/calc";
+
+const OPERATORS = ["+", "-", "*", "/"];
+const KEYS = ["7", "8", "9", "/", "4", "5", "6", "*", "1", "2", "3", "-", "(", "0", ")", "+"];
+const LABEL = { "*": "×", "/": "÷", "-": "−" };
+const pretty = (s) => s.replace(/[*/-]/g, (c) => LABEL[c]);
+const MAX_HISTORY = 6;
 
 const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
   const [input, setInput] = useState("");
-  const [result, setResult] = useState("");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState(null);
+  const [history, setHistory] = useState([]); // [{ expr, value }]
+  const [focused, setFocused] = useState(false);
+  // Tras "=", escribir un número empieza una operación nueva; un operador continúa con el resultado
+  const [justEvaluated, setJustEvaluated] = useState(false);
+  const rootRef = useRef(null);
 
-  const safeEval = (expression) => {
-    try {
-      const sanitized = expression.replace(/[^0-9+\-*/.()]/g, "");
+  const preview = previewEvaluate(input);
 
-      if (!sanitized || sanitized.trim() === "") {
-        return "";
+  const append = useCallback((value) => {
+    setError(null);
+    setJustEvaluated(false);
+    setInput((current) => {
+      const prev = justEvaluated && /[0-9.(]/.test(value) ? "" : current;
+      const last = prev.slice(-1);
+      if (prev === "" && ["*", "/", "%", ")"].includes(value)) return prev;
+      // Operador tras operador: se reemplaza (permite "2*-3")
+      if (OPERATORS.includes(last) && OPERATORS.includes(value)) {
+        if (value === "-" && (last === "*" || last === "/")) return prev + value;
+        return prev.replace(/[+\-*/]+$/, "") + value;
       }
-
-      // Prevenir divisiones consecutivas o múltiples operadores
-      if (/[\+\-\*\/]{2,}/.test(sanitized)) {
-        return "Error";
+      if (value === ".") {
+        const lastNumber = prev.split(/[+\-*/()%]/).pop();
+        if (lastNumber.includes(".")) return prev;
+        if (lastNumber === "") return prev + "0.";
       }
-
-      // Usar Function constructor (más seguro que eval)
-      const result = new Function("return " + sanitized)();
-
-      // Validar resultado
-      if (!isFinite(result)) {
-        return "Error";
+      if (value === ")") {
+        const open = (prev.match(/\(/g) || []).length - (prev.match(/\)/g) || []).length;
+        if (open <= 0 || OPERATORS.includes(last) || last === "(") return prev;
       }
+      if (value === "%" && (OPERATORS.includes(last) || last === "(" || last === "%")) return prev;
+      return prev + value;
+    });
+  }, [justEvaluated]);
 
-      // Redondear a 8 decimales para evitar errores de punto flotante
-      return Math.round(result * 100000000) / 100000000;
-    } catch {
-      return "Error";
-    }
-  };
+  const backspace = useCallback(() => {
+    setError(null);
+    setJustEvaluated(false);
+    setInput((prev) => prev.slice(0, -1));
+  }, []);
 
-  const handleInput = (value) => {
-    setError(false);
-
-    const operators = ["+", "-", "*", "/"];
-    const lastChar = input.slice(-1);
-
-    // Si el input está vacío
-    if (input === "") {
-      // Solo permitir números, paréntesis de apertura o signo negativo
-      if (["+", "*", "/", "."].includes(value)) {
-        return;
-      }
-    }
-
-    // Si el último carácter es un operador y el nuevo valor también es un operador
-    if (operators.includes(lastChar) && operators.includes(value)) {
-      // Reemplazar el último operador con el nuevo
-      const newInput = input.slice(0, -1) + value;
-      setInput(newInput);
-
-      const evalResult = safeEval(newInput);
-      if (evalResult === "Error") {
-        setError(true);
-        setResult("");
-      } else {
-        setResult(evalResult.toString());
-      }
-      return;
-    }
-
-    // Prevenir punto decimal después de operador sin número
-    if (value === "." && operators.includes(lastChar)) {
-      return;
-    }
-
-    // Prevenir múltiples puntos decimales en un número
-    if (value === ".") {
-      const lastNumber = input.split(/[\+\-\*\/\(\)]/).pop();
-      if (lastNumber.includes(".")) {
-        return;
-      }
-    }
-
-    // Prevenir paréntesis de cierre si no hay paréntesis de apertura
-    if (value === ")") {
-      const openCount = (input.match(/\(/g) || []).length;
-      const closeCount = (input.match(/\)/g) || []).length;
-      if (closeCount >= openCount) {
-        return;
-      }
-    }
-
-    // Prevenir operador después de paréntesis de apertura (excepto -)
-    if (lastChar === "(" && ["+", "*", "/", "."].includes(value)) {
-      return;
-    }
-
-    const newInput = input + value;
-    setInput(newInput);
-
-    // Calcular en tiempo real
-    const evalResult = safeEval(newInput);
-    if (evalResult === "Error") {
-      setError(true);
-      setResult("");
-    } else {
-      setResult(evalResult.toString());
-    }
-  };
-
-  const handleBackspace = () => {
-    const newInput = input.slice(0, -1);
-    setInput(newInput);
-    setError(false);
-
-    if (newInput) {
-      const evalResult = safeEval(newInput);
-      setResult(evalResult === "Error" ? "" : evalResult.toString());
-    } else {
-      setResult("");
-    }
-  };
-
-  const clearInput = () => {
+  const clear = useCallback(() => {
+    setError(null);
     setInput("");
-    setResult("");
-    setError(false);
-  };
+  }, []);
 
-  const handleEquals = () => {
-    if (input) {
-      const evalResult = safeEval(input);
-      if (evalResult === "Error") {
-        setError(true);
-        setResult("Error");
-      } else {
-        setResult(evalResult.toString());
-        setInput(evalResult.toString());
+  const equals = () => {
+    if (!input) return;
+    try {
+      const value = evaluate(input);
+      if (value === null) return;
+      if (String(value) !== input) {
+        setHistory((h) => [{ expr: input, value }, ...h].slice(0, MAX_HISTORY));
       }
+      setError(null);
+      setInput(String(value));
+      setJustEvaluated(true);
+    } catch (e) {
+      setError(e.message);
     }
   };
 
-  // Formatear número para mejor legibilidad
-  const formatDisplay = (value) => {
-    if (!value) return "";
-    const num = parseFloat(value);
-    if (isNaN(num)) return value;
-
-    // Si es muy largo, usar notación científica
-    if (
-      Math.abs(num) > 999999999999 ||
-      (Math.abs(num) < 0.000001 && num !== 0)
-    ) {
-      return num.toExponential(9);
+  const copy = async (value) => {
+    if (value === null || value === undefined) return;
+    try {
+      await navigator.clipboard.writeText(String(value));
+      toast.success(`Copiado: ${value}`);
+    } catch {
+      toast.error("No se pudo copiar");
     }
-
-    return value;
   };
+
+  // Teclado: solo cuando la calculadora tiene el foco (no roba teclas a notas, etc.)
+  const onKeyDown = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) {
+      if ((e.metaKey || e.ctrlKey) && e.key === "c" && preview !== null) {
+        e.preventDefault();
+        copy(preview);
+      }
+      return;
+    }
+    const k = e.key;
+    if (/^[0-9]$/.test(k) || ["+", "-", "*", "/", "(", ")", ".", "%"].includes(k)) {
+      append(k);
+    } else if (k === ",") {
+      append(".");
+    } else if (k === "x" || k === "X") {
+      append("*");
+    } else if (k === "Enter" || k === "=") {
+      equals();
+    } else if (k === "Backspace") {
+      backspace();
+    } else if (k === "Escape" || k === "Delete") {
+      clear();
+    } else {
+      return;
+    }
+    e.preventDefault();
+  };
+
+  const cell = {
+    borderTop: `1px solid ${textTheme}30`,
+    borderLeft: `1px solid ${textTheme}30`,
+    color: textTheme,
+  };
+  const keyClass =
+    "min-h-10 md:min-h-0 select-none font-mono text-lg md:text-xl font-semibold transition-[transform,opacity,filter] duration-100 hover:brightness-125 active:scale-95";
 
   return (
     <div
+      ref={rootRef}
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setFocused(false)}
+      onMouseDown={(e) => {
+        // Al pulsar cualquier botón, el foco queda en la calculadora para seguir con teclado
+        if (e.target.tagName !== "BUTTON") return;
+        e.preventDefault();
+        rootRef.current?.focus({ preventScroll: true });
+      }}
       style={{ border: `2px solid ${theme}`, color: textTheme }}
-      className="h-full rounded-xl overflow-hidden shadow-2xl flex flex-col"
+      className="h-full rounded-xl overflow-hidden shadow-2xl flex flex-col outline-none"
     >
       <div
         style={{ backgroundColor: theme }}
-        className="h-14 shrink-0 flex items-center justify-center px-2 w-full"
+        className="h-14 shrink-0 flex items-center justify-between px-3 w-full"
       >
-        <div className="ft-title text-xl font-bold uppercase">Calculator</div>
-      </div>
-      <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 grid-rows-[1fr_3fr] md:grid-rows-1">
-        <div
-          style={{
-            backgroundColor: "black",
-          }}
-          className="  h-full grid grid-rows-[auto,1fr]"
+        <span
+          title="Haz clic en la calculadora y escribe: 0-9 + - * / ( ) % · Enter · Retroceso · Esc"
+          className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-widest transition-opacity duration-200"
+          style={{ opacity: focused ? 1 : 0.45 }}
         >
-          <div className="flex w-full px-4 pt-2 md:pt-3 font-mono text-[11px] uppercase tracking-widest text-white/40">
-            result
-          </div>
-          <div className="flex flex-col items-center justify-center md:pb-12">
-            {result ? (
-              <div
-                style={{ color: error ? "red" : textTheme }}
-                className={`font-bold transition-all duration-300 ${
-                  result.length > 16
-                    ? "text-xl md:text-2xl"
-                    : "text-2xl md:text-3xl"
-                }`}
-              >
-                {error ? "⚠ Error" : `= ${formatDisplay(result)}`}
-              </div>
-            ) : (
-              <div className="text-2xl md:text-4xl">0</div>
-            )}
-          </div>
-        </div>
+          <IconKeyboard size={16} />
+          <span className="hidden sm:inline">{focused ? "teclado activo" : "clic para escribir"}</span>
+        </span>
+        <div className="ft-title text-xl font-bold uppercase">Calculadora</div>
+        <span className="w-[86px]" />
+      </div>
 
-        <div className="grid grid-rows-[auto,1fr,auto]">
-          <div
-            style={{ borderLeft: `1px solid ${textTheme}` }}
-            className="flex items-center"
+      <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 grid-rows-[auto_1fr] md:grid-rows-1">
+        {/* Pantalla + historial */}
+        <div className="bg-black h-full min-h-0 flex flex-col">
+          <div className="flex justify-between gap-2 px-4 pt-2 md:pt-3 font-mono text-[11px] uppercase tracking-widest text-white/40">
+            {error ? <span className="text-red-400">⚠ {error}</span> : <span className="hidden md:inline">resultado</span>}
+            {/* En móvil la expresión va aquí para ahorrar altura */}
+            <span
+              style={{ color: error ? "#f87171" : textTheme }}
+              className="md:hidden ml-auto normal-case tracking-normal text-sm truncate"
+            >
+              {input ? pretty(input) : ""}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => copy(preview)}
+            title="Copiar resultado"
+            className="group flex items-center justify-end gap-2 px-4 py-1 md:py-2 text-right"
           >
-            <input
-              type="text"
-              value={input}
-              readOnly
-              placeholder="0"
-              style={{
-                color: error ? "red" : textTheme,
-              }}
-              className="placeholder:text-white w-full p-4 border-none  text-right text-xl md:text-2xl bg-black border-2  transition-colors duration-200"
-            />
-          </div>
+            <IconCopy size={16} className="opacity-0 group-hover:opacity-60 transition-opacity" />
+            <span
+              className={`font-mono font-bold tabular-nums break-all ${
+                String(preview ?? "").length > 14 ? "text-xl md:text-2xl" : "text-2xl md:text-4xl"
+              }`}
+            >
+              {preview === null ? "0" : formatNumber(preview)}
+            </span>
+          </button>
 
-          <div className="h-full w-full grid grid-cols-4">
-            {[
-              "7",
-              "8",
-              "9",
-              "/",
-              "4",
-              "5",
-              "6",
-              "*",
-              "1",
-              "2",
-              "3",
-              "-",
-              "(",
-              "0",
-              ")",
-              "+",
-            ].map((symbol) => (
+          <div className="hidden md:flex flex-col gap-0.5 px-2 pb-2 mt-auto min-h-0 overflow-y-auto">
+            {history.length > 0 && (
+              <div className="px-2 pb-1 font-mono text-[10px] uppercase tracking-widest text-white/30">
+                historial
+              </div>
+            )}
+            {history.map((h, i) => (
               <button
-                key={symbol}
-                style={{
-                  backgroundColor: ["(", "/", "*", "-", "+", ")"].includes(
-                    symbol
-                  )
-                    ? "black"
-                    : theme,
-                  color: textTheme,
-                  borderTop: `1px solid ${textTheme}`,
-                  borderLeft: `1px solid ${textTheme}`,
+                key={i}
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setInput(String(h.value));
                 }}
-                onClick={() => handleInput(symbol)}
-                className=" active:scale-125 transition-all duration-150 font-semibold  shadow-lg hover:shadow-xl"
+                title="Usar este resultado"
+                className="flex justify-between gap-3 rounded-[3px] px-2 py-1 font-mono text-xs text-white/50 hover:bg-white/5 hover:text-white"
               >
-                {symbol}
+                <span className="truncate">{pretty(h.expr)}</span>
+                <span style={{ color: textTheme }} className="shrink-0">
+                  = {formatNumber(h.value)}
+                </span>
               </button>
             ))}
           </div>
+        </div>
 
-          <div className="h-full grid grid-cols-4 ">
-            <button
-              onClick={() => handleInput(".")}
-              style={{
-                borderTop: `1px solid ${textTheme}`,
-                borderLeft: `1px solid ${textTheme}`,
-                backgroundColor: theme,
-                color: textTheme,
-              }}
-              className="font-bold  active:scale-125 transition-all duration-150 shadow-lg"
+        {/* Teclado */}
+        <div className="grid grid-rows-[auto_1fr_auto] min-h-0">
+          <div
+            style={{ borderLeft: `1px solid ${textTheme}30` }}
+            className="hidden md:flex items-center justify-end bg-black px-4 h-14 overflow-x-auto"
+          >
+            <span
+              style={{ color: error ? "#f87171" : textTheme }}
+              className="font-mono text-xl md:text-2xl whitespace-nowrap"
             >
+              {input ? pretty(input) : <span className="text-white/30">0</span>}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-4">
+            {KEYS.map((symbol) => {
+              const isOp = ["(", "/", "*", "-", "+", ")"].includes(symbol);
+              return (
+                <button
+                  key={symbol}
+                  type="button"
+                  aria-label={symbol}
+                  style={{ ...cell, backgroundColor: isOp ? "black" : theme }}
+                  onClick={() => append(symbol)}
+                  className={keyClass}
+                >
+                  {LABEL[symbol] ?? symbol}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-5 md:h-14">
+            <button type="button" aria-label="." style={{ ...cell, backgroundColor: theme }} onClick={() => append(".")} className={keyClass}>
               .
             </button>
-            <button
-              style={{
-                backgroundColor: "black",
-                color: "white",
-                borderTop: `1px solid ${textTheme}`,
-                borderLeft: `1px solid ${textTheme}`,
-              }}
-              onClick={handleEquals}
-              className=" active:scale-125 transition-all duration-150 font-bold shadow-lg hover:shadow-xl flex items-center justify-center"
-            >
-              <IconEqual size={30} />
+            <button type="button" aria-label="%" style={{ ...cell, backgroundColor: "black" }} onClick={() => append("%")} className={keyClass}>
+              %
             </button>
             <button
-              style={{
-                borderTop: `1px solid ${textTheme}`,
-                borderLeft: `1px solid ${textTheme}`,
-              }}
-              onClick={handleBackspace}
-              className="p-2 font-bold  active:scale-125 transition-all duration-150 bg-red-600 text-white shadow-lg flex items-center justify-center"
+              type="button"
+              aria-label="igual"
+              style={{ ...cell, backgroundColor: textTheme, color: theme }}
+              onClick={equals}
+              className={`${keyClass} flex items-center justify-center`}
             >
-              <IconBackspace size={30} />
+              <IconEqual size={28} />
             </button>
             <button
-              style={{
-                borderTop: `1px solid ${textTheme}`,
-                borderLeft: `1px solid ${textTheme}`,
-              }}
-              onClick={clearInput}
-              className="bg-white text-black  font-bold  active:scale-125 transition-all duration-150 shadow-lg"
+              type="button"
+              aria-label="borrar"
+              style={{ ...cell, color: "white" }}
+              onClick={backspace}
+              className={`${keyClass} bg-red-600 flex items-center justify-center`}
             >
-              CLEAR
+              <IconBackspace size={26} />
+            </button>
+            <button
+              type="button"
+              aria-label="limpiar todo"
+              style={{ ...cell, color: "black" }}
+              onClick={clear}
+              className={`${keyClass} bg-white text-sm`}
+            >
+              AC
             </button>
           </div>
         </div>

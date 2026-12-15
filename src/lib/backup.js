@@ -60,7 +60,7 @@ export const backupFileName = () => {
   return `fasttools-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
 };
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
 /* ---------- Importar ---------- */
 
@@ -115,18 +115,18 @@ function normalizeAreas(toolbar, header, current) {
  * @throws Error con un mensaje legible si el archivo no es válido
  */
 export function parseBackup(text, { mode, current }) {
-  if (text.length > MAX_FILE_BYTES) throw new Error("The file is too large (max 2 MB).");
+  if (text.length > MAX_FILE_BYTES) throw new Error("El archivo es demasiado grande (máx. 2 MB).");
   let file;
   try {
     file = JSON.parse(text);
   } catch {
-    throw new Error("This is not a valid JSON file.");
+    throw new Error("No es un archivo JSON válido.");
   }
   if (!isObj(file) || file.app !== BACKUP_APP || !isObj(file.data)) {
-    throw new Error("This file is not a FastTools backup.");
+    throw new Error("Este archivo no es una copia de seguridad de FastTools.");
   }
   if (typeof file.version !== "number" || file.version > BACKUP_VERSION) {
-    throw new Error("This backup was made with a newer version of FastTools.");
+    throw new Error("Esta copia se hizo con una versión más reciente de FastTools.");
   }
 
   const raw = migrateUserData(file.data);
@@ -148,7 +148,7 @@ export function parseBackup(text, { mode, current }) {
   );
   if (notes) {
     data.notes = notes;
-    summary.push(plural(count(notes, (n) => n.title || n.content), "note"));
+    summary.push(plural(count(notes, (n) => n.title || n.content), "nota"));
   }
 
   const links = normalizeSlots(
@@ -159,7 +159,7 @@ export function parseBackup(text, { mode, current }) {
   );
   if (links) {
     data.links = links;
-    summary.push(plural(count(links, (l) => l.nombre || l.link), "link"));
+    summary.push(plural(count(links, (l) => l.nombre || l.link), "enlace", "enlaces"));
   }
 
   const colors = normalizeSlots(
@@ -173,18 +173,18 @@ export function parseBackup(text, { mode, current }) {
   );
   if (colors) {
     data.colors = colors;
-    summary.push(plural(count(colors, (c) => c.color), "color"));
+    summary.push(plural(count(colors, (c) => c.color), "color", "colores"));
   }
 
   if (HEX.test(src.theme) && HEX.test(src.textTheme)) {
     data.theme = src.theme;
     data.textTheme = src.textTheme;
-    summary.push("theme");
+    summary.push("tema");
   }
 
   if (Array.isArray(src.toolbarArea) || Array.isArray(src.headerArea)) {
     Object.assign(data, normalizeAreas(src.toolbarArea, src.headerArea, current));
-    summary.push("tool layout");
+    summary.push("distribución de herramientas");
   }
 
   for (const key of ["displayColors", "displayLinks"]) {
@@ -201,7 +201,7 @@ export function parseBackup(text, { mode, current }) {
     data.background = src.background;
     if (isUrl(src.mobileBackground)) data.mobileBackground = src.mobileBackground;
     if (mode === "user") data.backgroundType = bgType;
-    summary.push("wallpaper");
+    summary.push("fondo de pantalla");
   }
 
   // Agenda (solo cuentas)
@@ -217,9 +217,9 @@ export function parseBackup(text, { mode, current }) {
       current.lastTaskId ?? 0,
       maxId
     );
-    summary.push(plural(tasks.length, "task"));
+    summary.push(plural(tasks.length, "tarea"));
   }
 
-  if (!summary.length) throw new Error("The backup doesn't contain any data to import.");
+  if (!summary.length) throw new Error("La copia de seguridad no contiene datos para importar.");
   return { data, summary };
 }

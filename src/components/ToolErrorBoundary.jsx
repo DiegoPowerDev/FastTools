@@ -30,7 +30,7 @@ export default class ToolErrorBoundary extends Component {
     return (
       <div className="h-full w-full flex flex-col items-center justify-center gap-3 p-6 text-center bg-black/70">
         <IconAlertTriangle size={40} stroke={1.5} />
-        <div className="ft-title uppercase">{this.props.name} crashed</div>
+        <div className="ft-title uppercase">{this.props.name} falló</div>
         <p className="font-mono text-xs text-white/60 max-w-sm break-words">
           {String(this.state.error?.message || this.state.error).slice(0, 160)}
         </p>
@@ -38,7 +38,7 @@ export default class ToolErrorBoundary extends Component {
           onClick={this.retry}
           className="ft-tool mt-1 px-4 py-2 flex items-center gap-2 font-semibold uppercase tracking-wider text-sm"
         >
-          <IconRefresh size={18} /> Retry
+          <IconRefresh size={18} /> Reintentar
         </button>
       </div>
     );

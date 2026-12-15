@@ -2,9 +2,9 @@
 
 # FastTools
 
-**A customizable developer toolkit — your dev tools, one drag away.**
+**A customizable developer toolkit — your dev tools, one click away.**
 
-QR codes, JWTs, API requests, color picking, image conversion and more, in one drag-and-drop workspace that syncs across devices.
+QR codes, JWTs, API requests, color picking, image conversion and more, in one customizable workspace that syncs across devices.
 
 [**Live demo →**](https://fasttools.vercel.app)
 
@@ -42,7 +42,7 @@ Developers jump between a dozen single-purpose websites every day: one to decode
 
 ### Workspace
 
-- **Drag and drop** tools between the header and your board, and reorder them ([dnd-kit](https://dndkit.com)).
+- **One click** adds a tool to your board or hides it; **drag** to reorder ([dnd-kit](https://dndkit.com)).
 - **Two modes, one UI:** guests keep everything in the browser; signed-in users sync through Firestore in real time.
 - **Image and video wallpapers**, with separate desktop and mobile backgrounds. Built to run gameplay-style video backgrounds without hogging the CPU.
 - **Themes:** every border, glow, scrollbar and focus ring follows the theme and accent colors you choose.
