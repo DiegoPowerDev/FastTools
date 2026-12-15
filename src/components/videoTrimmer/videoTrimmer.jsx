@@ -437,20 +437,27 @@ export default function VideoTrimmer({ theme, textTheme }) {
         </div>
       ) : (
         /* ---------- Editor ---------- */
-        <div className={cn("flex flex-1 flex-col gap-3 p-3", orientation === "vertical" && "lg:flex-row")}>
-          <div className="flex flex-1 items-center justify-center overflow-hidden rounded-[6px] bg-black/60">
+        <div className={cn("flex min-h-0 flex-1 flex-col gap-2 p-3", orientation === "vertical" && "lg:flex-row lg:gap-3")}>
+          {/* Caja de alto fijo: el video se ajusta dentro (object-contain) y
+              nunca empuja los controles fuera de la tarjeta al cargar */}
+          <div
+            className={cn(
+              "flex h-[160px] shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-black/60",
+              orientation === "vertical" && "lg:h-full lg:w-[38%]"
+            )}
+          >
             <video
               ref={videoRef}
               src={videoUrl}
               preload="metadata"
               playsInline
               onClick={togglePlay}
-              className={cn("max-w-full cursor-pointer rounded", orientation === "vertical" ? "max-h-[320px] md:max-h-[420px]" : "max-h-48 md:max-h-[380px]")}
+              className="h-full w-full cursor-pointer rounded object-contain"
               crossOrigin="anonymous"
             />
           </div>
 
-          <div className="flex flex-1 flex-col justify-center gap-3">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain">
             {/* Controles */}
             <div className="flex flex-wrap items-center justify-center gap-2">
               <button type="button" onClick={() => seek(cutStart)} title="Ir al inicio (Inicio)" aria-label="Ir al inicio del recorte" style={ctrl} className="rounded-[6px] p-2 transition-transform active:scale-95">

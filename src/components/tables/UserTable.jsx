@@ -172,9 +172,10 @@ export default function UserTable() {
               delay: Math.min(i * 0.04, 0.3),
             }}
             className={`ft-card w-full overflow-hidden scroll-mt-28 ${
-              component.label === "apiTester" ||
+              component.label === "videoTrimmer"
+                ? "h-[560px]"
+                : component.label === "apiTester" ||
               component.label === "jwt" ||
-              component.label === "videoTrimmer" ||
               component.label === "webanalyzer" ||
               component.label === "pdf" ||
               component.label === "vault"
