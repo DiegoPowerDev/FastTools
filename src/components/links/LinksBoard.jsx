@@ -34,6 +34,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
 import styles from "../style.module.css";
+import { isDown, useLinkHealth } from "@/hooks/useLinkHealth";
 
 const isFilled = (l) => !!(l?.link || l?.nombre);
 
@@ -96,12 +97,13 @@ function LinkChip(props) {
       <TooltipContent side="top" className="max-w-[240px] text-center">
         <div className="font-semibold normal-case tracking-normal">{link.nombre || hostOf(link.link)}</div>
         <div className="text-[10px] opacity-60">{hostOf(link.link)}</div>
+        {props.down && <div className="mt-1 text-[10px] font-bold text-amber-300">⚠ No funciona: {props.down.reason}</div>}
       </TooltipContent>
     </Tooltip>
   );
 }
 
-const LinkChipBody = forwardRef(function LinkChipBody({ link, textTheme, showNames, arrange, index, onCopy, ...rest }, ref) {
+const LinkChipBody = forwardRef(function LinkChipBody({ link, textTheme, showNames, arrange, index, onCopy, down, ...rest }, ref) {
   const filled = isFilled(link);
   return (
     <motion.div
@@ -121,8 +123,16 @@ const LinkChipBody = forwardRef(function LinkChipBody({ link, textTheme, showNam
         filled ? "bg-black/80" : "",
         filled || arrange ? "cursor-pointer transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_var(--glow),0_8px_20px_-10px_var(--glow)]" : "",
       ].join(" ")}
-      title={showNames && filled ? `${link.nombre || ""}${link.link ? `\n${link.link}` : ""}` : undefined}
+      title={showNames && filled ? `${link.nombre || ""}${link.link ? `\n${link.link}` : ""}${down ? `\n⚠ ${down.reason}` : ""}` : undefined}
     >
+      {filled && down && (
+        <span
+          aria-label={`Enlace caído: ${down.reason}`}
+          className="absolute -right-1 -top-1 z-10 flex h-4 w-4 items-center justify-center rounded-[3px] bg-amber-400 text-[11px] font-black leading-none text-black shadow"
+        >
+          !
+        </span>
+      )}
       {filled ? (
         <>
           <LinkIcon link={link} size={showNames ? 30 : 32} />
@@ -197,6 +207,15 @@ export default function LinksBoard({ links = [], setLinks, moveLink, theme, text
   const filledCount = links.filter(isFilled).length;
   const lastFilled = links.map(isFilled).lastIndexOf(true);
   const q = query.trim().toLowerCase();
+
+  // Avisos de enlaces caídos (solo lectura: no cambia nada guardado)
+  const urls = useMemo(() => links.filter((l) => isFilled(l) && l.link).map((l) => normalizeUrl(l.link)), [links]);
+  const { health, checking, recheck } = useLinkHealth(urls);
+  const downOf = (l) => {
+    const h = l?.link ? health[normalizeUrl(l.link)] : null;
+    return isDown(h) ? h : null;
+  };
+  const downCount = links.filter((l) => isFilled(l) && downOf(l)).length;
 
   const visible = useMemo(() => {
     if (q)
@@ -283,8 +302,21 @@ export default function LinksBoard({ links = [], setLinks, moveLink, theme, text
         )}
         <div className="flex-1 flex flex-col items-center leading-none">
           <div className="ft-title text-xl font-bold uppercase">Enlaces</div>
-          <div className="mt-0.5 font-mono text-[10px] opacity-60">
-            {filledCount}/{links.length}
+          <div className="mt-0.5 flex items-center gap-1 font-mono text-[10px]">
+            <span className="opacity-60">
+              {filledCount}/{links.length}
+            </span>
+            {downCount > 0 && (
+              <button
+                type="button"
+                onClick={recheck}
+                disabled={checking}
+                title="Volver a comprobar"
+                className="rounded-[2px] bg-amber-400 px-1 font-bold text-black disabled:opacity-60"
+              >
+                {checking ? "comprobando…" : `⚠ ${downCount} ${downCount === 1 ? "caído" : "caídos"}`}
+              </button>
+            )}
           </div>
         </div>
         <button type="button" aria-label="Nuevo enlace" title="Nuevo enlace" onClick={newLink} className={headerBtn}>
@@ -340,7 +372,7 @@ export default function LinksBoard({ links = [], setLinks, moveLink, theme, text
             <SortableContext items={links.map((l) => String(l.id))} strategy={rectSortingStrategy}>
               <div className={gridClass}>
                 {links.map((l, index) => (
-                  <SortableLink key={l.id} link={l} index={index} textTheme={textTheme} showNames={showNames} onCopy={copy} onOpen={() => edit(index)} />
+                  <SortableLink key={l.id} link={l} index={index} textTheme={textTheme} showNames={showNames} onCopy={copy} onOpen={() => edit(index)} down={downOf(l)} />
                 ))}
               </div>
             </SortableContext>
@@ -362,7 +394,7 @@ export default function LinksBoard({ links = [], setLinks, moveLink, theme, text
           <div className={gridClass}>
             {visible.map(({ l, index }, i) => (
               <div key={l.id} onClick={() => isFilled(l) && openLink(l)} onAuxClick={(e) => e.button === 1 && openLink(l)}>
-                <LinkChip link={l} index={i} textTheme={textTheme} showNames={showNames} onCopy={copy} />
+                <LinkChip link={l} index={i} textTheme={textTheme} showNames={showNames} onCopy={copy} down={downOf(l)} />
               </div>
             ))}
           </div>
@@ -384,6 +416,11 @@ export default function LinksBoard({ links = [], setLinks, moveLink, theme, text
             {isFilled(current) ? "Editar enlace" : "Nuevo enlace"}
           </DialogTitle>
           <DialogDescription className="sr-only">Editor de enlaces</DialogDescription>
+          {downOf(current) && draft.link === current?.link && (
+            <div className="rounded-[4px] border border-amber-400/60 bg-amber-950/50 p-2 font-mono text-xs text-amber-200">
+              ⚠ Este enlace no funciona: {downOf(current).reason}. Revisa la URL o elimínalo.
+            </div>
+          )}
 
           {/* Vista previa */}
           <div className="flex items-center gap-3 rounded-[8px] bg-black/60 p-2">

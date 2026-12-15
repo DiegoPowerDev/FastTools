@@ -133,3 +133,42 @@ export function presetEnd(id) {
 
 export const isRoutine = (t) => ["daily", "weekly", "monthly"].includes(t.frequency);
 export const isDone = (t) => t.state === "completed";
+
+// Urgente = vencida o a punto de vencer (la usan la agenda y las notificaciones)
+export function isUrgent(t, now) {
+  if (isDone(t)) return false;
+  const st = taskStatus(t, now);
+  if (!st.end) return false;
+  if (st.end < now) return true;
+  if (isRoutine(t)) return st.pct >= 2 / 3; // último tercio del periodo
+  return st.end - now <= 864e5 || st.pct >= 2 / 3; // vence en menos de 24 h
+}
+
+// Racha de una rutina: periodos seguidos completados (+1 si el actual ya está hecho)
+const STREAK_UNIT = {
+  daily: ["día", "días"],
+  weekly: ["semana", "semanas"],
+  monthly: ["mes", "meses"],
+};
+export const STREAK_TIERS = [
+  { min: 30, label: "Leyenda", color: "#e879f9" },
+  { min: 10, label: "Oro", color: "#facc15" },
+  { min: 5, label: "Plata", color: "#cbd5e1" },
+  { min: 3, label: "Bronce", color: "#f59e0b" },
+];
+export function streakInfo(task) {
+  if (!isRoutine(task)) return null;
+  const streak = (task.streak ?? 0) + (isDone(task) ? 1 : 0);
+  const best = Math.max(task.bestStreak ?? 0, streak);
+  const [one, many] = STREAK_UNIT[task.frequency] ?? ["vez", "veces"];
+  const tier = STREAK_TIERS.find((t) => streak >= t.min) ?? null;
+  const next = [...STREAK_TIERS].reverse().find((t) => streak < t.min) ?? null;
+  return {
+    streak,
+    best,
+    tier,
+    next,
+    text: `${streak} ${streak === 1 ? one : many} seguid${one === "semana" ? (streak === 1 ? "a" : "as") : streak === 1 ? "o" : "os"}`,
+    unit: many,
+  };
+}

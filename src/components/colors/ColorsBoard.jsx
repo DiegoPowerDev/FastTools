@@ -15,9 +15,11 @@ import {
   IconFileExport,
   IconPalette,
   IconPencil,
+  IconPhotoSearch,
   IconPlus,
   IconTypography,
 } from "@tabler/icons-react";
+import PaletteExtractor from "./PaletteExtractor";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -186,6 +188,7 @@ export default function ColorsBoard({ colors = [], setColors, moveColor, theme, 
   const [draft, setDraft] = useState({ nombre: "", color: "" });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [extractOpen, setExtractOpen] = useState(false);
   const showNames = !!displayColors;
 
   useHorizontalWheel(scrollRef);
@@ -297,6 +300,9 @@ export default function ColorsBoard({ colors = [], setColors, moveColor, theme, 
             {filled.length}/{colors.length}
           </div>
         </div>
+        <button type="button" aria-label="Extraer paleta de una imagen" title="Extraer paleta de una imagen" onClick={() => setExtractOpen(true)} className={headerBtn}>
+          <IconPhotoSearch size={22} />
+        </button>
         <button type="button" aria-label="Exportar paleta" title="Exportar paleta" onClick={() => setExportOpen(true)} disabled={!filled.length} className={`${headerBtn} disabled:opacity-30`}>
           <IconFileExport size={22} />
         </button>
@@ -452,6 +458,15 @@ export default function ColorsBoard({ colors = [], setColors, moveColor, theme, 
       </Dialog>
 
       {/* Exportar paleta */}
+      <PaletteExtractor
+        open={extractOpen}
+        onOpenChange={setExtractOpen}
+        colors={colors}
+        setColors={setColors}
+        theme={theme}
+        textTheme={textTheme}
+      />
+
       <Dialog open={exportOpen} onOpenChange={setExportOpen}>
         <DialogContent style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }} className="w-[95vw] max-w-lg max-h-[90dvh] overflow-y-auto gap-3">
           <DialogTitle className="text-center font-bold" style={{ color: textTheme }}>

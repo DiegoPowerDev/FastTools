@@ -33,14 +33,9 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { IconPuzzle } from "@tabler/icons-react";
 import { TOOL_NAMES } from "@/lib/tools";
+import { ToolGlyph } from "./ToolIcons";
 import {
-  IconLayoutNavbar,
-  IconCalculator,
-  IconVideoPlus,
-  IconApi,
-  IconQrcode,
   IconRocket,
   IconDoor,
   IconSettings,
@@ -56,35 +51,8 @@ import { useClock } from "@/hooks/useClock";
 import { cn } from "@/lib/utils";
 import {
   CalendarClock,
-  Film,
-  HatGlasses,
-  Link,
-  LucideStickyNote,
-  Palette,
-  Pipette,
-  ScissorsSquare,
 } from "lucide-react";
 import { Button } from "../ui/button";
-import Jwtsvg from "@/assets/jwtsvg";
-import Conversorsvg from "@/assets/conversorsvg";
-
-// === Icon Map ===
-const iconMap = {
-  header: IconLayoutNavbar,
-  calculator: IconCalculator,
-  recorder: IconVideoPlus,
-  notes: LucideStickyNote,
-  conversor: Conversorsvg,
-  links: Link,
-  colors: Palette,
-  apiTester: IconApi,
-  jwt: Jwtsvg,
-  editor: ScissorsSquare,
-  qr: IconQrcode,
-  colorpicker: Pipette,
-  videoTrimmer: Film,
-  webanalyzer: HatGlasses,
-};
 
 // === Reloj (aislado para que solo este texto se actualice cada segundo) ===
 function HudClock() {
@@ -108,7 +76,6 @@ function SortableButton({ id, label, theme, textTheme, area, onToggle }) {
     isDragging,
   } = useSortable({ id });
   const [open, setOpen] = useState(false);
-  const Icon = iconMap[label] ?? IconPuzzle; // respaldo si la etiqueta no existe
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -141,13 +108,13 @@ function SortableButton({ id, label, theme, textTheme, area, onToggle }) {
                   onToggle?.();
                 }
               }}
-              className={`ft-tool relative h-14 w-14 p-2 flex justify-center items-center cursor-grab active:cursor-grabbing touch-none ${
+              className={`ft-tool relative h-14 w-14 p-1 flex justify-center items-center cursor-grab active:cursor-grabbing touch-none ${
                 label === "recorder" || label === "colorpicker"
-                  ? "sm:block hidden"
+                  ? "sm:flex hidden"
                   : ""
               }`}
             >
-              <Icon size={40} />
+              <ToolGlyph label={label} />
             </div>
           </div>
         </TooltipTrigger>
@@ -165,7 +132,6 @@ function SortableButton({ id, label, theme, textTheme, area, onToggle }) {
 
 // === Button Overlay (para DragOverlay) ===
 function ButtonOverlay({ label, theme, textTheme }) {
-  const Icon = iconMap[label] ?? IconPuzzle; // respaldo si la etiqueta no existe
   return (
     <div
       style={{
@@ -174,7 +140,7 @@ function ButtonOverlay({ label, theme, textTheme }) {
       }}
       className="ft-tool ft-tool-lifted relative h-14 w-14 flex justify-center items-center cursor-grabbing"
     >
-      <Icon size={40} />
+      <ToolGlyph label={label} />
     </div>
   );
 }

@@ -16,7 +16,22 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DialogClose } from "@radix-ui/react-dialog";
-import { IconCopy, IconTerminal2, IconTextWrap, IconLoader2 } from "@tabler/icons-react";
+import {
+  IconCopy,
+  IconTerminal2,
+  IconTextWrap,
+  IconLoader2,
+  IconFolders,
+  IconDeviceFloppy,
+  IconVariable,
+} from "@tabler/icons-react";
+import {
+  CollectionsDialog,
+  EnvDialog,
+  SaveRequestDialog,
+  applyEnv,
+  hasVars,
+} from "./ApiCollections";
 
 const METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD"];
 
@@ -44,7 +59,16 @@ const formatBytes = (n) =>
 
 const shellQuote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
-export default function Rest({ theme, textTheme, api, setApi }) {
+export default function Rest({
+  theme,
+  textTheme,
+  api,
+  setApi,
+  apiCollections = [],
+  setApiCollections,
+  apiEnv,
+  setApiEnv,
+}) {
   const [method, setMethod] = useState("GET");
   const [headers, setHeaders] = useState("");
   const [body, setBody] = useState("");
@@ -55,12 +79,46 @@ export default function Rest({ theme, textTheme, api, setApi }) {
   const [open, setOpen] = useState(false);
   const [wrap, setWrap] = useState(true);
   const [tab, setTab] = useState("body");
+  const [panel, setPanel] = useState(null); // "collections" | "save" | "env"
+  const [loaded, setLoaded] = useState(null); // { id, name, collectionId }
+
+  const envs = apiEnv?.envs ?? [];
+  const env = envs[apiEnv?.active ?? 0] ?? envs[0];
+  const vars = env?.vars ?? [];
+  const usesVars = hasVars(api) || hasVars(headers) || hasVars(body);
+  const resolvedUrl = applyEnv(api, vars).text;
+
+  // Sustituye {{variables}} del entorno activo; avisa de las que faltan
+  const resolve = () => {
+    const u = applyEnv(api, vars);
+    const h = applyEnv(headers, vars);
+    const b = applyEnv(body, vars);
+    const missing = [...new Set([...u.missing, ...h.missing, ...(hasBody ? b.missing : [])])];
+    if (missing.length) {
+      toast.error(`Variables sin definir en “${env?.name ?? "el entorno"}”: ${missing.join(", ")}`);
+      return null;
+    }
+    return { url: u.text, headers: h.text, body: b.text };
+  };
+
+  const loadRequest = (r, c) => {
+    setMethod(r.method || "GET");
+    setApi(r.url || "");
+    setHeaders(r.headers || "");
+    setBody(r.body || "");
+    setHeadersError(null);
+    setBodyError(null);
+    setLoaded({ id: r.id, name: r.name, collectionId: c.id });
+    toast.success(`Cargada: ${r.name || r.url}`);
+  };
 
   const hasBody = method !== "GET" && method !== "HEAD";
 
   const validate = (value, setError) => {
     try {
-      if (value.trim() !== "") JSON.parse(value);
+      // Las {{variables}} se validan como si fueran un texto cualquiera
+      const probe = value.replace(/"[^"\n]*\{\{[^}]*\}\}[^"\n]*"/g, '"x"').replace(/\{\{\s*[\w.-]+\s*\}\}/g, "0");
+      if (probe.trim() !== "") JSON.parse(probe);
       setError(null);
     } catch (err) {
       setError(err.message);
@@ -83,14 +141,16 @@ export default function Rest({ theme, textTheme, api, setApi }) {
     }
   };
 
-  const parsedHeaders = () => JSON.parse(headers.trim() || "{}");
+  const parsedHeaders = (text = headers) => JSON.parse(text.trim() || "{}");
 
   const handleSend = async () => {
     if (!api) return toast.error("Escribe una URL");
+    const r = resolve();
+    if (!r) return;
     let h, b;
     try {
-      h = parsedHeaders();
-      b = hasBody && body.trim() ? JSON.parse(body) : undefined;
+      h = parsedHeaders(r.headers);
+      b = hasBody && r.body.trim() ? JSON.parse(r.body) : undefined;
     } catch {
       return toast.error("Primero corrige el JSON de las cabeceras o del cuerpo");
     }
@@ -103,7 +163,7 @@ export default function Rest({ theme, textTheme, api, setApi }) {
       const res = await fetch("/api/proxy", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: api, method, headers: h, body: b }),
+        body: JSON.stringify({ url: r.url, method, headers: h, body: b }),
       });
       setResponse(await res.json());
     } catch (err) {
@@ -131,18 +191,20 @@ export default function Rest({ theme, textTheme, api, setApi }) {
 
   const copyCurl = () => {
     if (!api) return toast.error("Escribe una URL");
+    const r = resolve();
+    if (!r) return;
     let h = {};
     try {
-      h = parsedHeaders();
+      h = parsedHeaders(r.headers);
     } catch {
       return toast.error("Primero corrige el JSON de las cabeceras");
     }
-    const parts = [`curl -X ${method} ${shellQuote(api)}`];
+    const parts = [`curl -X ${method} ${shellQuote(r.url)}`];
     for (const [k, v] of Object.entries(h)) parts.push(`-H ${shellQuote(`${k}: ${v}`)}`);
-    if (hasBody && body.trim()) {
+    if (hasBody && r.body.trim()) {
       if (!Object.keys(h).some((k) => k.toLowerCase() === "content-type"))
         parts.push(`-H 'Content-Type: application/json'`);
-      let compact = body.trim();
+      let compact = r.body.trim();
       try {
         compact = JSON.stringify(JSON.parse(compact));
       } catch {}
@@ -170,10 +232,47 @@ export default function Rest({ theme, textTheme, api, setApi }) {
   return (
     <div
       onKeyDown={onKeyDown}
-      style={{ backgroundColor: `${theme}90` }}
-      className="w-full flex-1 flex flex-col gap-4 py-4 px-4 md:px-16"
+      style={{ backgroundColor: `${theme}90`, "--theme": textTheme }}
+      className={`w-full flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 py-3 px-4 md:px-12 ${styles.scrollContainer}`}
     >
-      <div className="h-full grid grid-cols-1 gap-2 justify-center">
+      <div className="grid grid-cols-1 gap-2 justify-center">
+        {/* Colecciones y entorno */}
+        <div className="flex items-center gap-1 font-mono text-[11px]">
+          <button
+            type="button"
+            onClick={() => setPanel("collections")}
+            style={{ color: textTheme, outline: `1px solid ${textTheme}50` }}
+            className="flex items-center gap-1 rounded-[3px] px-2 py-1 font-bold uppercase hover:opacity-80"
+          >
+            <IconFolders size={14} /> Colecciones
+            <span className="opacity-60">{apiCollections.reduce((n, c) => n + (c.requests?.length ?? 0), 0)}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPanel("save")}
+            disabled={!api}
+            title={loaded ? `Guardar cambios en “${loaded.name}”` : "Guardar en una colección"}
+            style={{ color: textTheme, outline: `1px solid ${textTheme}50` }}
+            className="flex items-center gap-1 rounded-[3px] px-2 py-1 font-bold uppercase hover:opacity-80 disabled:opacity-30"
+          >
+            <IconDeviceFloppy size={14} /> Guardar
+          </button>
+          {loaded && (
+            <span className="min-w-0 truncate opacity-60" title={loaded.name}>
+              · {loaded.name}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setPanel("env")}
+            title="Entornos y variables"
+            style={usesVars ? { backgroundColor: textTheme, color: theme } : { color: textTheme, outline: `1px solid ${textTheme}50` }}
+            className="ml-auto flex items-center gap-1 rounded-[3px] px-2 py-1 font-bold hover:opacity-80"
+          >
+            <IconVariable size={14} /> {env?.name ?? "Entorno"}
+          </button>
+        </div>
+
         <div className="flex w-full gap-2 md:gap-4 items-center justify-center">
           <Select value={method} onValueChange={setMethod}>
             <SelectTrigger
@@ -196,10 +295,15 @@ export default function Rest({ theme, textTheme, api, setApi }) {
             style={{ color: textTheme, outline: `1px solid ${textTheme}90`, backgroundColor: theme }}
             onChange={(e) => setApi(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && !e.metaKey && !e.ctrlKey && handleSend()}
-            placeholder="https://api.example.com/users"
+            placeholder="{{baseUrl}}/users"
             className="w-full font-mono text-sm bg-transparent h-9 p-2 rounded"
           />
         </div>
+        {hasVars(api) && (
+          <p className="-mt-1 truncate font-mono text-[10px] opacity-60" title={resolvedUrl}>
+            → {resolvedUrl}
+          </p>
+        )}
 
         {/* HEADERS */}
         <div className="w-full">
@@ -218,7 +322,7 @@ export default function Rest({ theme, textTheme, api, setApi }) {
             className={`placeholder:opacity-40 ${styles.scrollContainer} p-2 resize-none w-full rounded border font-mono text-sm ${
               headersError ? "border-red-500" : "border-transparent"
             }`}
-            placeholder='{"Authorization": "Bearer token"}'
+            placeholder='{"Authorization": "Bearer {{token}}"}'
           />
           <div className="w-full flex justify-between gap-2">
             <p className="text-red-400 text-xs mt-1 font-mono truncate">{headersError && `⚠ ${headersError}`}</p>
@@ -292,6 +396,36 @@ export default function Rest({ theme, textTheme, api, setApi }) {
         </div>
       </div>
 
+      <CollectionsDialog
+        open={panel === "collections"}
+        onOpenChange={(v) => !v && setPanel(null)}
+        collections={apiCollections}
+        setCollections={setApiCollections}
+        onLoad={loadRequest}
+        activeId={loaded?.id}
+        theme={theme}
+        textTheme={textTheme}
+      />
+      <SaveRequestDialog
+        open={panel === "save"}
+        onOpenChange={(v) => !v && setPanel(null)}
+        collections={apiCollections}
+        setCollections={setApiCollections}
+        request={{ method, url: api, headers, body }}
+        loaded={loaded}
+        onSaved={setLoaded}
+        theme={theme}
+        textTheme={textTheme}
+      />
+      <EnvDialog
+        open={panel === "env"}
+        onOpenChange={(v) => !v && setPanel(null)}
+        apiEnv={apiEnv ?? { active: 0, envs: [] }}
+        setApiEnv={setApiEnv}
+        theme={theme}
+        textTheme={textTheme}
+      />
+
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-[95vw] max-w-3xl max-h-[90dvh] bg-black border-white border-2 text-white flex flex-col">
           <DialogHeader>
@@ -299,7 +433,7 @@ export default function Rest({ theme, textTheme, api, setApi }) {
               Respuesta
             </DialogTitle>
             <DialogDescription className="text-center font-mono text-xs text-white/40 truncate">
-              {method} {api}
+              {method} {resolvedUrl}
             </DialogDescription>
           </DialogHeader>
 

@@ -11,6 +11,8 @@ import {
   IconDeviceFloppy,
   IconDownload,
   IconEraser,
+  IconFolder,
+  IconFolderPlus,
   IconNote,
   IconPencil,
   IconPlus,
@@ -32,7 +34,7 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
 import styles from "../style.module.css";
-import Linkified from "../Linkified";
+import Markdown, { stripMarkdown } from "../Markdown";
 
 // Los colores se guardan sin "#" (formato histórico de los datos del usuario)
 const hex = (c, fallback) => {
@@ -55,12 +57,12 @@ const PRESETS = [
 
 const isFilled = (n) => !!n?.title;
 
-function NoteChip({ note, textTheme, editable, highlight, index }) {
+function NoteChip({ note, textTheme, editable, highlight, index, showFolder = true }) {
   const filled = isFilled(note);
   // Sin color guardado: fondo oscuro translúcido y texto del tema (como se veía antes)
   const bg = hex(note.color1, "#000000b3");
   const fg = hex(note.color2, textTheme);
-  const preview = (note.content || "").split("\n").find((l) => l.trim()) || "";
+  const preview = stripMarkdown((note.content || "").split("\n").find((l) => l.trim() && !/^\s*```/.test(l)) || "");
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -84,7 +86,14 @@ function NoteChip({ note, textTheme, editable, highlight, index }) {
         <>
           <IconNote className="h-6 w-6 shrink-0 opacity-90" />
           <div className="min-w-0 flex-1 leading-tight">
-            <div className="truncate text-sm font-semibold">{note.title}</div>
+            <div className="flex items-center gap-1">
+              <span className="truncate text-sm font-semibold">{note.title}</span>
+              {showFolder && note.folder && (
+                <span className="ml-auto shrink-0 max-w-[40%] truncate rounded-[2px] bg-black/30 px-1 font-mono text-[9px] uppercase opacity-70">
+                  {note.folder}
+                </span>
+              )}
+            </div>
             {preview && <div className="truncate text-[10px] opacity-60 font-mono">{preview}</div>}
           </div>
         </>
@@ -111,7 +120,28 @@ function SortableChip({ note, index, onOpen, ...rest }) {
   );
 }
 
-export default function NotesBoard({ notes = [], setNotes, moveNotes, theme, textTheme }) {
+// Inserta sintaxis Markdown alrededor de la selección del textarea
+function wrapSelection(el, before, after = before, placeholder = "texto") {
+  const { selectionStart: a, selectionEnd: b, value } = el;
+  const sel = value.slice(a, b) || placeholder;
+  const next = value.slice(0, a) + before + sel + after + value.slice(b);
+  return { next, start: a + before.length, end: a + before.length + sel.length };
+}
+const MD_TOOLS = [
+  { label: "B", title: "Negrita", run: (el) => wrapSelection(el, "**") },
+  { label: "I", title: "Cursiva", run: (el) => wrapSelection(el, "*") },
+  { label: "</>", title: "Código en línea", run: (el) => wrapSelection(el, "`", "`", "código") },
+  { label: "```", title: "Bloque de código", run: (el) => wrapSelection(el, "\n```js\n", "\n```\n", "// código") },
+  { label: "H", title: "Título", run: (el) => wrapSelection(el, "\n## ", "\n", "Título") },
+  { label: "•", title: "Lista", run: (el) => wrapSelection(el, "\n- ", "", "elemento") },
+  { label: "☐", title: "Lista de tareas", run: (el) => wrapSelection(el, "\n- [ ] ", "", "pendiente") },
+];
+
+export default function NotesBoard({ notes = [], setNotes, moveNotes, noteFolders = [], setNoteFolders, theme, textTheme }) {
+  const editorRef = useRef(null);
+  const [folder, setFolder] = useState(null); // carpeta seleccionada (null = todas)
+  const [newFolder, setNewFolder] = useState(null); // texto de carpeta nueva (null = cerrado)
+  const [preview, setPreview] = useState(false);
   const scrollRef = useRef(null);
   const searchRef = useRef(null);
   const [arrange, setArrange] = useState(false); // modo ordenar/editar huecos
@@ -119,7 +149,7 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, theme, tex
   const [searchOpen, setSearchOpen] = useState(false);
   // Diálogo: { index, mode: "view" | "edit" }
   const [open, setOpen] = useState(null);
-  const [draft, setDraft] = useState({ title: "", content: "", color1: "", color2: "" });
+  const [draft, setDraft] = useState({ title: "", content: "", color1: "", color2: "", folder: "" });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
@@ -137,7 +167,32 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, theme, tex
     (draft.title !== (current.title || "") ||
       draft.content !== (current.content || "") ||
       raw(draft.color1) !== raw(current.color1) ||
-      raw(draft.color2) !== raw(current.color2));
+      raw(draft.color2) !== raw(current.color2) ||
+      draft.folder !== (current.folder || ""));
+
+  // Carpetas: las guardadas + las que ya usan las notas (nunca se pierde ninguna)
+  const folders = useMemo(() => {
+    const set = new Set((noteFolders || []).filter(Boolean));
+    notes.forEach((n) => isFilled(n) && n.folder && set.add(n.folder));
+    return [...set];
+  }, [noteFolders, notes]);
+  const folderCount = (f) => notes.filter((n) => isFilled(n) && n.folder === f).length;
+
+  const addFolder = (name) => {
+    const clean = name.trim().slice(0, 40);
+    if (!clean) return null;
+    if (!folders.includes(clean)) setNoteFolders?.([...(noteFolders || []), clean]);
+    return clean;
+  };
+  const removeFolder = (f) => {
+    // Las notas no se borran: solo salen de la carpeta
+    notes.forEach((n, i) => {
+      if (n.folder === f) setNotes(i, n.title, n.content, n.color1, n.color2, { folder: "" });
+    });
+    setNoteFolders?.((noteFolders || []).filter((x) => x !== f));
+    if (folder === f) setFolder(null);
+    toast(`Carpeta “${f}” eliminada (sus notas se conservan)`);
+  };
 
   const openNote = (index, mode) => {
     const n = notes[index];
@@ -148,7 +203,9 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, theme, tex
       // Se conserva vacío si la nota no tenía color: guardar no la recolorea
       color1: hex(n.color1, ""),
       color2: hex(n.color2, ""),
+      folder: n.folder || (isFilled(n) ? "" : folder || ""),
     });
+    setPreview(false);
     setOpen({ index, mode });
   };
 
@@ -167,13 +224,14 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, theme, tex
   const save = () => {
     if (!open) return;
     if (!draft.title.trim()) return toast.error("Ponle un título a la nota");
-    setNotes(open.index, draft.title.trim(), draft.content, raw(draft.color1), raw(draft.color2));
+    if (draft.folder) addFolder(draft.folder);
+    setNotes(open.index, draft.title.trim(), draft.content, raw(draft.color1), raw(draft.color2), { folder: draft.folder });
     toast.success("Nota guardada");
     setOpen(null);
   };
 
   const remove = () => {
-    setNotes(open.index, "", "", "", "#FAFAFA");
+    setNotes(open.index, "", "", "", "#FAFAFA", { folder: "" });
     setConfirmDelete(false);
     setOpen(null);
     toast("Nota eliminada", { icon: "🗑️" });
@@ -189,10 +247,10 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, theme, tex
   };
 
   const download = () => {
-    const blob = new Blob([current?.content || ""], { type: "text/plain" });
+    const blob = new Blob([current?.content || ""], { type: "text/markdown" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${(current?.title || "sin-titulo").replace(/[\\/:*?"<>|]/g, "_")}.txt`;
+    a.download = `${(current?.title || "sin-titulo").replace(/[\\/:*?"<>|]/g, "_")}.md`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -218,12 +276,17 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, theme, tex
   // Vista normal: respeta las posiciones (huecos incluidos) hasta la última nota
   // Búsqueda: solo coincidencias, compactas
   const visible = useMemo(() => {
-    if (q)
+    if (q || folder)
       return notes
         .map((n, index) => ({ n, index }))
-        .filter(({ n }) => isFilled(n) && `${n.title}\n${n.content}`.toLowerCase().includes(q));
+        .filter(
+          ({ n }) =>
+            isFilled(n) &&
+            (!folder || n.folder === folder) &&
+            (!q || `${n.title}\n${n.content}`.toLowerCase().includes(q))
+        );
     return notes.slice(0, lastFilled + 1).map((n, index) => ({ n, index }));
-  }, [notes, q, lastFilled]);
+  }, [notes, q, folder, lastFilled]);
 
   const handleDragEnd = ({ active, over }) => {
     if (!over || active.id === over.id || !moveNotes) return;
@@ -286,13 +349,84 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, theme, tex
         )}
       </AnimatePresence>
 
+      {/* Carpetas */}
+      {(folders.length > 0 || newFolder !== null) && (
+        <div
+          style={{ backgroundColor: `${theme}90`, "--theme": textTheme }}
+          className={`flex shrink-0 items-center gap-1 overflow-x-auto px-3 pt-2 ${styles.scrollContainer}`}
+          role="tablist"
+          aria-label="Carpetas"
+        >
+          {[null, ...folders].map((f) => {
+            const active = folder === f;
+            return (
+              <span key={f ?? "__all"} className="group/f relative shrink-0">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFolder(f)}
+                  style={active ? { backgroundColor: textTheme, color: theme } : { color: textTheme, outline: `1px solid ${textTheme}40` }}
+                  className="flex items-center gap-1 rounded-[3px] px-2 py-0.5 font-mono text-[11px] font-bold uppercase"
+                >
+                  {f ? <IconFolder size={12} /> : null}
+                  {f ?? "Todas"}
+                  <span className="opacity-60">{f ? folderCount(f) : filledCount}</span>
+                </button>
+                {f && arrange && (
+                  <button
+                    type="button"
+                    aria-label={`Eliminar carpeta ${f}`}
+                    onClick={() => removeFolder(f)}
+                    className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-white"
+                  >
+                    <IconX size={10} />
+                  </button>
+                )}
+              </span>
+            );
+          })}
+          {newFolder === null ? (
+            <button
+              type="button"
+              aria-label="Nueva carpeta"
+              title="Nueva carpeta"
+              onClick={() => setNewFolder("")}
+              style={{ color: textTheme }}
+              className="shrink-0 rounded-[3px] px-1.5 py-0.5 opacity-70 hover:opacity-100"
+            >
+              <IconFolderPlus size={16} />
+            </button>
+          ) : (
+            <input
+              autoFocus
+              value={newFolder}
+              maxLength={40}
+              onChange={(e) => setNewFolder(e.target.value)}
+              onBlur={() => setNewFolder(null)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  const f = addFolder(newFolder);
+                  if (f) setFolder(f);
+                  setNewFolder(null);
+                } else if (e.key === "Escape") setNewFolder(null);
+              }}
+              placeholder="Nombre de carpeta"
+              aria-label="Nombre de la carpeta nueva"
+              style={{ color: textTheme, outline: `1px solid ${textTheme}60`, backgroundColor: theme }}
+              className="h-6 w-36 shrink-0 rounded-[3px] px-2 font-mono text-[11px]"
+            />
+          )}
+        </div>
+      )}
+
       {/* Tablero */}
       <div
         ref={scrollRef}
         style={{ "--theme": textTheme, backgroundColor: `${theme}90` }}
         className={`w-full flex-1 min-h-0 overflow-x-auto overflow-y-hidden ${styles.scrollContainer}`}
       >
-        {arrange && !q ? (
+        {arrange && !q && !folder ? (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={notes.map((n) => String(n.id))} strategy={rectSortingStrategy}>
               <div className="grid grid-rows-4 h-full grid-flow-col auto-cols-max gap-2 md:gap-3 p-3 md:p-4">
@@ -306,6 +440,13 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, theme, tex
           <div className="flex h-full flex-col items-center justify-center gap-2 font-mono text-xs" style={{ color: textTheme }}>
             {q ? (
               <>Ninguna nota coincide con “{query}”</>
+            ) : folder ? (
+              <>
+                <span className="opacity-60">La carpeta “{folder}” está vacía</span>
+                <button type="button" onClick={newNote} style={{ backgroundColor: textTheme, color: theme }} className="rounded-[3px] px-3 py-1 font-bold">
+                  + Nueva nota aquí
+                </button>
+              </>
             ) : (
               <>
                 <span className="opacity-60">Aún no hay notas</span>
@@ -323,7 +464,7 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, theme, tex
                 className="w-[260px] md:w-[290px]"
                 onClick={() => isFilled(n) && openNote(index, "view")}
               >
-                <NoteChip note={n} index={i} textTheme={textTheme} />
+                <NoteChip note={n} index={i} textTheme={textTheme} showFolder={!folder} />
               </div>
             ))}
           </div>
@@ -346,9 +487,9 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, theme, tex
             <>
               <div
                 style={{ "--theme": textTheme, borderColor: `${textTheme}40` }}
-                className={`min-h-[40vh] max-h-[60vh] overflow-y-auto whitespace-pre-wrap break-words rounded-[4px] border bg-black/40 p-3 text-sm leading-relaxed ${styles.scrollContainer}`}
+                className={`min-h-[40vh] max-h-[60vh] overflow-y-auto break-words rounded-[4px] border bg-black/40 p-3 text-sm leading-relaxed ${styles.scrollContainer}`}
               >
-                {current.content ? <Linkified text={current.content} color={textTheme} /> : <span className="opacity-40">Nota vacía</span>}
+                {current.content ? <Markdown text={current.content} color={textTheme} /> : <span className="opacity-40">Nota vacía</span>}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="flex-1 font-mono text-[11px] opacity-60">
@@ -358,7 +499,7 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, theme, tex
                   <IconCopy size={18} /> Copiar
                 </Button>
                 <Button onClick={download} variant="ghost" className="h-9 font-bold" style={{ color: textTheme }}>
-                  <IconDownload size={18} /> .txt
+                  <IconDownload size={18} /> .md
                 </Button>
                 <Button onClick={() => setOpen({ ...open, mode: "edit" })} className="h-9 font-bold" style={{ color: theme, backgroundColor: textTheme }}>
                   <IconPencil size={18} /> Editar
@@ -388,18 +529,114 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, theme, tex
                 style={{ color: textTheme, border: `1px solid ${textTheme}60` }}
                 className="h-10 font-semibold"
               />
+              {/* Carpeta */}
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 font-mono text-[11px] uppercase tracking-widest opacity-60">Carpeta</span>
+                {["", ...folders].map((f) => {
+                  const active = draft.folder === f;
+                  return (
+                    <button
+                      key={f || "__none"}
+                      type="button"
+                      onClick={() => setDraft((d) => ({ ...d, folder: f }))}
+                      style={active ? { backgroundColor: textTheme, color: theme } : { color: textTheme, outline: `1px solid ${textTheme}40` }}
+                      className="rounded-[3px] px-2 py-0.5 font-mono text-[11px]"
+                    >
+                      {f || "Ninguna"}
+                    </button>
+                  );
+                })}
+                <input
+                  aria-label="Carpeta nueva"
+                  placeholder="+ nueva"
+                  maxLength={40}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      const f = e.currentTarget.value.trim();
+                      if (f) setDraft((d) => ({ ...d, folder: f }));
+                      e.currentTarget.value = "";
+                    }
+                  }}
+                  onBlur={(e) => {
+                    const f = e.currentTarget.value.trim();
+                    if (f) setDraft((d) => ({ ...d, folder: f }));
+                    e.currentTarget.value = "";
+                  }}
+                  style={{ color: textTheme, outline: `1px solid ${textTheme}40` }}
+                  className="h-6 w-24 rounded-[3px] bg-transparent px-2 font-mono text-[11px] placeholder:opacity-50"
+                />
+                {draft.folder && !folders.includes(draft.folder) && (
+                  <span className="font-mono text-[11px] opacity-70">→ “{draft.folder}” (nueva)</span>
+                )}
+              </div>
+
+              {/* Barra Markdown */}
+              <div className="flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPreview(false)}
+                  style={!preview ? { backgroundColor: textTheme, color: theme } : { color: textTheme, outline: `1px solid ${textTheme}40` }}
+                  className="rounded-[3px] px-2 py-0.5 font-mono text-[11px] font-bold uppercase"
+                >
+                  Escribir
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreview(true)}
+                  style={preview ? { backgroundColor: textTheme, color: theme } : { color: textTheme, outline: `1px solid ${textTheme}40` }}
+                  className="rounded-[3px] px-2 py-0.5 font-mono text-[11px] font-bold uppercase"
+                >
+                  Vista previa
+                </button>
+                {!preview &&
+                  MD_TOOLS.map((t) => (
+                    <button
+                      key={t.title}
+                      type="button"
+                      title={t.title}
+                      aria-label={t.title}
+                      onClick={() => {
+                        const el = editorRef.current;
+                        if (!el) return;
+                        const { next, start, end } = t.run(el);
+                        setDraft((d) => ({ ...d, content: next }));
+                        requestAnimationFrame(() => {
+                          el.focus();
+                          el.setSelectionRange(start, end);
+                        });
+                      }}
+                      style={{ color: textTheme }}
+                      className="h-6 min-w-6 rounded-[3px] px-1.5 font-mono text-[11px] font-bold opacity-70 hover:bg-white/10 hover:opacity-100"
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                <span className="ml-auto font-mono text-[10px] opacity-50">Admite Markdown</span>
+              </div>
+
+              {preview ? (
+                <div
+                  style={{ "--theme": textTheme, borderColor: `${textTheme}60` }}
+                  className={`min-h-[160px] max-h-[50vh] overflow-y-auto rounded-md border bg-black/30 p-3 text-sm leading-relaxed ${styles.scrollContainer}`}
+                >
+                  {draft.content ? <Markdown text={draft.content} color={textTheme} /> : <span className="opacity-40">Nada que mostrar</span>}
+                </div>
+              ) : (
               <div className="relative">
                 <Textarea
+                  ref={editorRef}
                   aria-label="Contenido"
                   rows={10}
                   value={draft.content}
                   onChange={(e) => setDraft((d) => ({ ...d, content: e.target.value }))}
-                  placeholder="Escribe lo que quieras… los enlaces se vuelven clicables."
+                  placeholder={"Escribe lo que quieras… admite Markdown:\n# Título  **negrita**  `código`\n```js\nconsole.log(\"hola\")\n```"}
                   style={{ "--theme": textTheme, color: textTheme, border: `1px solid ${textTheme}60` }}
                   className={`resize-y min-h-[160px] text-sm leading-relaxed ${styles.scrollContainer}`}
                 />
                 <span className="pointer-events-none absolute bottom-2 right-3 font-mono text-[10px] opacity-50">{draft.content.length}</span>
               </div>
+              )}
 
               {/* Colores */}
               <div className="flex flex-wrap items-center gap-2">

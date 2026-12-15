@@ -93,6 +93,12 @@ export default function LocalTable() {
     moveColor,
     moveLink,
     moveNotes,
+    noteFolders,
+    setNoteFolders,
+    apiCollections,
+    setApiCollections,
+    apiEnv,
+    setApiEnv,
   } = usePageStore();
   // La bienvenida depende de localStorage: se muestra solo tras montar
   // para no causar diferencias entre el HTML del servidor y el cliente.
@@ -167,6 +173,12 @@ export default function LocalTable() {
               setDisplayColors={setDisplayColors}
               displayLinks={displayLinks}
               setDisplayLinks={setDisplayLinks}
+              noteFolders={noteFolders}
+              setNoteFolders={setNoteFolders}
+              apiCollections={apiCollections}
+              setApiCollections={setApiCollections}
+              apiEnv={apiEnv}
+              setApiEnv={setApiEnv}
             />
             </ToolErrorBoundary>
           </motion.div>

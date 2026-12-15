@@ -2,6 +2,7 @@ import { createStore } from "zustand/vanilla";
 import { persist } from "zustand/middleware";
 
 import { useStore } from "zustand";
+import { DEFAULT_API_ENV } from "@/store/defaults";
 
 const arrayMove = (arr, from, to) => {
   const next = [...arr];
@@ -418,16 +419,30 @@ export const pageStore = createStore(
         );
         set({ links: updatedLinks });
       },
-      // Misma firma que fireStore: color1 = fondo, color2 = texto
-      setNotes: (id, title, content, color1, color2) => {
+      // Misma firma que fireStore: color1 = fondo, color2 = texto,
+      // extra = campos opcionales (p. ej. { folder })
+      setNotes: (id, title, content, color1, color2, extra = {}) => {
         set({
           notes: get().notes.map((c, i) =>
             i === id
-              ? { ...c, title, content, ...(color1 !== undefined && { color1 }), ...(color2 !== undefined && { color2 }) }
+              ? { ...c, title, content, ...(color1 !== undefined && { color1 }), ...(color2 !== undefined && { color2 }), ...extra }
               : c
           ),
         });
       },
+      noteFolders: [],
+      setNoteFolders: (noteFolders) => set({ noteFolders }),
+      restMinutes: 0,
+      setRestMinutes: (restMinutes) => set({ restMinutes }),
+      apiCollections: [],
+      setApiCollections: (updater) =>
+        set({
+          apiCollections:
+            typeof updater === "function" ? updater(get().apiCollections ?? []) : updater,
+        }),
+      apiEnv: DEFAULT_API_ENV,
+      setApiEnv: (updater) =>
+        set({ apiEnv: typeof updater === "function" ? updater(get().apiEnv) : updater }),
       // Reordenar (antes solo existía en modo cuenta)
       moveNotes: (from, to) => set({ notes: arrayMove(get().notes, from, to) }),
       moveLink: (from, to) => set({ links: arrayMove(get().links, from, to) }),
@@ -446,4 +461,5 @@ export const pageStore = createStore(
   )
 );
 
-export const usePageStore = () => useStore(pageStore);
+export const usePageStore = (selector) =>
+  useStore(pageStore, selector ?? ((s) => s));

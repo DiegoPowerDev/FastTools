@@ -11,7 +11,8 @@ import TaskDialog from "../task/task";
 import CreateTask from "../task/createTask";
 import PixelIcon, { iconFor } from "../task/PixelIcon";
 import { TimePicker } from "../ui/timePicker";
-import { DAYS, FREQ, dueLabel, endFor, isDone, isRoutine, presetEnd, relative, taskStatus, toDate } from "../task/taskUtils";
+import { DAYS, FREQ, dueLabel, endFor, isDone, isRoutine, isUrgent, presetEnd, relative, streakInfo, taskStatus, toDate } from "../task/taskUtils";
+import { NotifyButton } from "../task/TaskNotifier";
 import { cn } from "@/lib/utils";
 
 const ROUTINE_FREQS = ["daily", "weekly", "monthly"];
@@ -22,16 +23,6 @@ const ONCE_PRESETS = [
 ];
 const byEnd = (a, b) => (toDate(a.endDate) ?? 0) - (toDate(b.endDate) ?? 0);
 const SHADOW = { textShadow: "0 1px 2px #000, 0 0 8px #000, 0 0 2px #000" };
-
-// Urgente = vencida o a punto de vencer. Siempre visible.
-function isUrgent(t, now) {
-  if (isDone(t)) return false;
-  const st = taskStatus(t, now);
-  if (!st.end) return false;
-  if (st.end < now) return true;
-  if (isRoutine(t)) return st.pct >= 2 / 3; // último tercio del periodo
-  return st.end - now <= 864e5 || st.pct >= 2 / 3; // vence en menos de 24 h
-}
 
 // La renovación de rutinas vive en app/welcome/page.jsx (funciona aunque esta vista no esté montada).
 export default function ScheduleTable() {
@@ -138,6 +129,7 @@ export default function ScheduleTable() {
               {view.routineDone ?? 0}/{view.routineTotal ?? 0}
             </span>
           </BarButton>
+          <NotifyButton textTheme={textTheme} theme={theme} />
           {searching ? (
             <div className="relative">
               <IconSearch size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 opacity-60" />
@@ -196,7 +188,7 @@ export default function ScheduleTable() {
                     type="button"
                     onClick={() => setShowDone((v) => !v)}
                     style={{ ...SHADOW, border: `1px dashed ${textTheme}60` }}
-                    className="flex h-16 w-16 flex-col items-center justify-center bg-black/40 font-mono text-[10px] uppercase leading-tight transition-transform duration-150 hover:-translate-y-0.5"
+                    className="flex h-[196px] w-[72px] flex-col items-center justify-center gap-1 rounded-[6px] bg-black/60 font-mono text-[11px] uppercase leading-tight transition-transform duration-150 hover:-translate-y-0.5"
                     title={showDone ? "Ocultar completadas" : "Ver completadas"}
                   >
                     <IconCheck size={16} />
@@ -244,7 +236,7 @@ function Row({ label, color, children }) {
         <span className="inline-block h-3.5 w-1.5 -skew-x-[18deg]" style={{ backgroundColor: color, boxShadow: `0 0 10px -1px ${color}` }} />
         {label}
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-5">
+      <div className="flex flex-wrap gap-4">
         <AnimatePresence initial={false} mode="popLayout">
           {children}
         </AnimatePresence>
@@ -261,48 +253,73 @@ function Slot({ t, index, now, textTheme, theme, onOpen, onToggle }) {
   const overdue = !done && st.end && st.end < now;
   const left = done ? 1 : 1 - st.pct; // "durabilidad": tiempo restante
   const barColor = done ? "#4ade80" : overdue ? "#f87171" : `hsl(${Math.round(left * 120)}, 85%, 50%)`;
-  const ring = done ? "#4ade80" : overdue ? "#f87171" : isUrgent(t, now) ? "#facc15" : `${textTheme}90`;
+  const ring = done ? "#4ade80" : overdue ? "#f87171" : isUrgent(t, now) ? "#facc15" : textTheme;
   const notes = t.notes?.length ?? 0;
+  const subs = t.subtasks ?? [];
+  const subsDone = subs.filter((x) => x.done).length;
+  const streak = streakInfo(t);
   const when = done ? (routine ? `se renueva ${relative(st.end, now)}` : "completada") : overdue ? `venció ${relative(st.end, now)}` : `vence ${dueLabel(st.end, now)}`;
 
   return (
     <motion.div
       layout="position"
-      initial={{ opacity: 0, scale: 0.6, y: 8 }}
-      animate={{ opacity: done ? 0.55 : 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.4, transition: { duration: 0.18 } }}
+      initial={{ opacity: 0, scale: 0.8, y: 8 }}
+      animate={{ opacity: done ? 0.7 : 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.18 } }}
       transition={{ type: "spring", stiffness: 420, damping: 26, delay: Math.min(index, 16) * 0.025 }}
-      className="group flex w-[76px] flex-col items-center gap-1.5"
+      style={{ "--ring": ring, borderColor: `${ring}66`, backgroundColor: "#000000c7" }}
+      className="group relative flex w-[156px] flex-col items-center overflow-hidden rounded-[6px] border transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_10px_28px_-12px_var(--ring)]"
     >
+      {/* barra de acento + franjas, como el resto de tarjetas */}
+      <span aria-hidden className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: ring }} />
+      <span aria-hidden className="absolute right-2 top-2 h-[5px] w-6 opacity-60" style={{ backgroundImage: `repeating-linear-gradient(-55deg, ${ring} 0 2px, transparent 2px 5px)` }} />
+
       <Tooltip>
         <TooltipTrigger asChild>
           <button
             type="button"
             onClick={() => onOpen(t.id)}
             aria-label={`${t.name} · ${when}`}
-            style={{
-              "--ring": ring,
-              border: `2px solid ${ring}`,
-              boxShadow: "inset 2px 2px 0 rgba(255,255,255,0.14), inset -2px -2px 0 rgba(0,0,0,0.55), 0 6px 14px -6px #000",
-            }}
-            className="relative flex h-16 w-16 items-center justify-center bg-black/70 transition-transform duration-150 hover:-translate-y-1 hover:scale-105 hover:shadow-[0_0_16px_-2px_var(--ring)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ring)]"
+            className="flex w-full flex-col items-center gap-2 px-3 pb-2 pt-4 text-center focus-visible:outline-none"
           >
-            <PixelIcon id={iconFor(t.name, routine)} size={40} className={cn("transition-transform duration-200 group-hover:scale-110", done && "opacity-60 grayscale")} />
-            {/* contador de notas, como una pila de objetos */}
-            {notes > 0 && (
-              <span className="absolute bottom-1 right-1 font-mono text-[11px] font-black leading-none text-white" style={{ textShadow: "1px 1px 0 #3f3f3f" }}>
-                {notes}
-              </span>
-            )}
-            {routine && !done && <IconRepeat size={11} className="absolute left-1 top-1 opacity-70" />}
-            {done && (
-              <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center bg-[#4ade80] text-black" style={{ boxShadow: "inset -1px -1px 0 rgba(0,0,0,0.35)" }}>
-                <IconCheck size={14} stroke={3.5} />
-              </span>
-            )}
-            {/* barra de "durabilidad" = tiempo restante */}
-            <span className="absolute inset-x-1.5 bottom-[-1px] h-[3px] bg-black">
-              <span className="block h-full origin-left" style={{ backgroundColor: barColor, transform: `scaleX(${Math.max(left, 0.04)})` }} />
+            <span
+              style={{
+                border: `2px solid ${ring}`,
+                boxShadow: "inset 2px 2px 0 rgba(255,255,255,0.14), inset -2px -2px 0 rgba(0,0,0,0.55)",
+              }}
+              className="relative flex h-[84px] w-[84px] items-center justify-center bg-white/[0.04] group-focus-within:ring-2 group-focus-within:ring-[color:var(--ring)]"
+            >
+              <PixelIcon id={iconFor(t.name, routine)} size={56} className={cn("transition-transform duration-200 group-hover:scale-110", done && "opacity-60 grayscale")} />
+              {/* contador de notas, como una pila de objetos */}
+              {notes > 0 && (
+                <span className="absolute bottom-1 right-1 font-mono text-xs font-black leading-none text-white" style={{ textShadow: "1px 1px 0 #3f3f3f" }}>
+                  {notes}
+                </span>
+              )}
+              {routine && !done && <IconRepeat size={13} className="absolute left-1 top-1 opacity-70" />}
+              {subs.length > 0 && !done && (
+                <span className="absolute right-1 top-1 font-mono text-[10px] font-black leading-none" style={{ color: subsDone === subs.length ? "#4ade80" : "#fff", textShadow: "1px 1px 0 #000" }}>
+                  {subsDone}/{subs.length}
+                </span>
+              )}
+              {done && (
+                <span className="absolute -right-2.5 -top-2.5 flex h-6 w-6 items-center justify-center bg-[#4ade80] text-black" style={{ boxShadow: "inset -1px -1px 0 rgba(0,0,0,0.35)" }}>
+                  <IconCheck size={16} stroke={3.5} />
+                </span>
+              )}
+              {streak && streak.streak >= 2 && (
+                <span
+                  className="absolute -bottom-2.5 -left-2.5 flex h-6 min-w-6 items-center justify-center px-1 font-mono text-[11px] font-black leading-none text-black"
+                  style={{ backgroundColor: streak.tier?.color ?? "#fb923c", boxShadow: "inset -1px -1px 0 rgba(0,0,0,0.35)" }}
+                >
+                  ×{streak.streak}
+                </span>
+              )}
+            </span>
+
+            <span className={cn("line-clamp-2 min-h-[2.5em] w-full text-sm font-bold leading-tight", done && "line-through opacity-70")}>{t.name}</span>
+            <span className="w-full truncate font-mono text-[10px] opacity-70" style={{ color: overdue ? "#f87171" : undefined }}>
+              {when}
             </span>
           </button>
         </TooltipTrigger>
@@ -312,23 +329,30 @@ function Slot({ t, index, now, textTheme, theme, onOpen, onToggle }) {
             {routine ? `${FREQ[t.frequency].label} · ` : ""}
             {when}
           </div>
+          {subs.length > 0 && <div className="text-[10px] opacity-70">Subtareas {subsDone}/{subs.length}</div>}
+          {streak && streak.streak > 0 && (
+            <div className="text-[10px] font-bold" style={{ color: streak.tier?.color ?? "#fb923c" }}>
+              Racha: {streak.text}
+              {streak.tier ? ` · ${streak.tier.label}` : ""}
+            </div>
+          )}
         </TooltipContent>
       </Tooltip>
 
-      <span className={cn("line-clamp-2 w-full text-center text-[11px] font-semibold leading-tight", done && "line-through")} style={SHADOW}>
-        {t.name}
+      {/* barra de "durabilidad" = tiempo restante */}
+      <span aria-hidden className="h-[3px] w-full bg-white/10">
+        <span className="block h-full origin-left" style={{ backgroundColor: barColor, transform: `scaleX(${Math.max(left, 0.04)})` }} />
       </span>
 
-      {/* Completar rápido */}
+      {/* Completar rápido: siempre visible, dentro de la tarjeta */}
       <button
         type="button"
         onClick={() => onToggle(t)}
         aria-label={done ? `Marcar “${t.name}” como pendiente` : `Completar “${t.name}”`}
-        title={done ? "Marcar como pendiente" : "Completar"}
-        style={{ color: theme, backgroundColor: done ? "#4ade80" : textTheme }}
-        className="-mt-0.5 flex h-5 items-center gap-1 rounded-[3px] px-1.5 font-mono text-[9px] font-bold uppercase opacity-100 transition-[opacity,transform] duration-150 active:scale-90 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+        style={done ? { color: "#000", backgroundColor: "#4ade80" } : { color: theme, backgroundColor: textTheme }}
+        className="flex h-9 w-full items-center justify-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.97]"
       >
-        <IconCheck size={11} stroke={3} /> {done ? "Deshacer" : "Hecho"}
+        <IconCheck size={15} stroke={3} /> {done ? "Deshacer" : "Hecho"}
       </button>
     </motion.div>
   );

@@ -143,6 +143,7 @@ export function parseBackup(text, { mode, current }) {
       content: str(n.content),
       color1: HEX.test(n.color1) ? n.color1 : "",
       color2: HEX.test(n.color2) ? n.color2 : "#FAFAFA",
+      ...(str(n.folder, 60) && { folder: str(n.folder, 60) }),
     }),
     () => ({ title: "", content: "", color1: "", color2: "#FAFAFA" })
   );
@@ -192,6 +193,76 @@ export function parseBackup(text, { mode, current }) {
   }
   for (const key of ["api", "socketApi"]) {
     if (typeof src[key] === "string") data[key] = str(src[key], 2000);
+  }
+
+  if (Array.isArray(src.noteFolders)) {
+    data.noteFolders = [...new Set(src.noteFolders.map((f) => str(f, 60)).filter(Boolean))].slice(0, 50);
+  }
+  if (Number.isFinite(src.restMinutes)) data.restMinutes = Math.max(0, Math.min(120, src.restMinutes));
+
+  // Probador de API: colecciones de peticiones y entornos
+  if (Array.isArray(src.apiCollections)) {
+    data.apiCollections = src.apiCollections
+      .filter(isObj)
+      .slice(0, 50)
+      .map((c) => ({
+        id: str(c.id, 60) || crypto.randomUUID(),
+        name: str(c.name, 80) || "Colección",
+        requests: (Array.isArray(c.requests) ? c.requests : [])
+          .filter(isObj)
+          .slice(0, 200)
+          .map((r) => ({
+            id: str(r.id, 60) || crypto.randomUUID(),
+            name: str(r.name, 120),
+            method: str(r.method, 10) || "GET",
+            url: str(r.url, 4000),
+            headers: str(r.headers, 20000),
+            body: str(r.body, 100000),
+          })),
+      }));
+    summary.push(plural(data.apiCollections.length, "colección", "colecciones"));
+  }
+  if (isObj(src.apiEnv) && Array.isArray(src.apiEnv.envs)) {
+    const envs = src.apiEnv.envs
+      .filter(isObj)
+      .slice(0, 20)
+      .map((e) => ({
+        name: str(e.name, 60) || "Entorno",
+        vars: (Array.isArray(e.vars) ? e.vars : [])
+          .filter(isObj)
+          .slice(0, 100)
+          .map((v) => ({ key: str(v.key, 100), value: str(v.value, 5000) })),
+      }));
+    if (envs.length) {
+      const active = Number.isInteger(src.apiEnv.active) ? src.apiEnv.active : 0;
+      data.apiEnv = { active: Math.min(Math.max(0, active), envs.length - 1), envs };
+    }
+  }
+
+  // Baúl de contraseñas (solo cuentas): se copia tal cual, ya va cifrado
+  if (mode === "user" && isObj(src.vault) && ["salt", "iv", "data"].every((k) => typeof src.vault[k] === "string" && src.vault[k].length < 2_000_000)) {
+    data.vault = {
+      v: 1,
+      salt: src.vault.salt,
+      iv: src.vault.iv,
+      data: src.vault.data,
+      iter: Number.isInteger(src.vault.iter) ? src.vault.iter : 310000,
+    };
+    summary.push("baúl de contraseñas (cifrado)");
+  }
+
+  // Rotación de fondos (solo cuentas)
+  if (mode === "user" && isObj(src.rotation)) {
+    const okUrl = (v) => typeof v === "string" && /^(https:\/\/|\/)[^\s]*$/.test(v);
+    data.rotation = {
+      enabled: !!src.rotation.enabled,
+      minutes: Number.isFinite(src.rotation.minutes) ? Math.max(1, Math.min(1440, src.rotation.minutes)) : 30,
+      source: ["all", "images", "videos"].includes(src.rotation.source) ? src.rotation.source : "all",
+      items: (Array.isArray(src.rotation.items) ? src.rotation.items : [])
+        .filter((i) => isObj(i) && okUrl(i.url))
+        .slice(0, 30)
+        .map((i) => ({ type: i.type === "video" ? "video" : "image", url: i.url })),
+    };
   }
 
   // Fondos: el modo visitante solo admite imágenes

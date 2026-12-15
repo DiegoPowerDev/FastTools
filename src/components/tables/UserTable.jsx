@@ -71,6 +71,14 @@ const componentMap = {
     ssr: false,
     loading: () => <ComponentSkeleton height="350px" />,
   }),
+  pdf: dynamic(() => import("@/components/pdf/PdfTools"), {
+    ssr: false,
+    loading: () => <ComponentSkeleton height="500px" />,
+  }),
+  vault: dynamic(() => import("@/components/vault/PasswordVault"), {
+    ssr: false,
+    loading: () => <ComponentSkeleton height="500px" />,
+  }),
 };
 export default function UserTable() {
   const {
@@ -96,6 +104,12 @@ export default function UserTable() {
     displayLinks,
     setDisplayColors,
     setDisplayLinks,
+    noteFolders,
+    setNoteFolders,
+    apiCollections,
+    setApiCollections,
+    apiEnv,
+    setApiEnv,
   } = useFireStore(
     useShallow((s) => ({
       colors: s.colors,
@@ -120,6 +134,12 @@ export default function UserTable() {
       displayLinks: s.displayLinks,
       setDisplayColors: s.setDisplayColors,
       setDisplayLinks: s.setDisplayLinks,
+      noteFolders: s.noteFolders,
+      setNoteFolders: s.setNoteFolders,
+      apiCollections: s.apiCollections,
+      setApiCollections: s.setApiCollections,
+      apiEnv: s.apiEnv,
+      setApiEnv: s.setApiEnv,
     }))
   );
 
@@ -153,7 +173,9 @@ export default function UserTable() {
               component.label === "apiTester" ||
               component.label === "jwt" ||
               component.label === "videoTrimmer" ||
-              component.label === "webanalyzer"
+              component.label === "webanalyzer" ||
+              component.label === "pdf" ||
+              component.label === "vault"
                 ? "h-[500px]"
                 : "h-[350px]"
             } ${
@@ -186,6 +208,12 @@ export default function UserTable() {
               displayLinks={displayLinks}
               setDisplayColors={setDisplayColors}
               setDisplayLinks={setDisplayLinks}
+              noteFolders={noteFolders}
+              setNoteFolders={setNoteFolders}
+              apiCollections={apiCollections}
+              setApiCollections={setApiCollections}
+              apiEnv={apiEnv}
+              setApiEnv={setApiEnv}
             />
             </ToolErrorBoundary>
           </motion.div>

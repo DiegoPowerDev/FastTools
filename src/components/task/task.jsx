@@ -34,7 +34,7 @@ import { useClock } from "@/hooks/useClock";
 import toast from "react-hot-toast";
 import { TimePicker } from "../ui/timePicker";
 import Linkified from "../Linkified";
-import { FREQ, downloadFile, fmtDate, relative, taskStatus } from "./taskUtils";
+import { FREQ, STREAK_TIERS, downloadFile, fmtDate, relative, streakInfo, taskStatus } from "./taskUtils";
 
 const POSTPONE = [
   { label: "+1 h", ms: 36e5 },
@@ -46,7 +46,7 @@ const safeName = (s) => (s || "imagen").replace(/[\\/:*?"<>|]/g, "_");
 
 /* ---------- detalle ---------- */
 export default function TaskDialog({ task, open, setOpen }) {
-  const { theme, textTheme, deleteTask, addNote, deleteNote, completeTask, restoreTask, updateEndDateTask, updateTask } = useFireStore();
+  const { theme, textTheme, deleteTask, addNote, deleteNote, completeTask, restoreTask, updateEndDateTask, updateTask, addSubtask, toggleSubtask, deleteSubtask } = useFireStore();
   const now = useClock(30000);
   const st = taskStatus(task, now);
   const done = st.key === "completed";
@@ -192,6 +192,20 @@ export default function TaskDialog({ task, open, setOpen }) {
                 </div>
               )}
             </div>
+
+            {/* Subtareas */}
+            <Subtasks
+              task={task}
+              add={(text) => addSubtask(task.id, text)}
+              toggle={(id) => toggleSubtask(task.id, id)}
+              remove={(id) => deleteSubtask(task.id, id)}
+              textTheme={textTheme}
+              theme={theme}
+              box={box}
+            />
+
+            {/* Racha (rutinas) */}
+            <Streak task={task} box={box} />
 
             {/* Tiempo */}
             <div className="flex flex-col gap-2 rounded-[6px] p-3" style={box}>
@@ -552,6 +566,114 @@ function NoteForm({ taskId, addNote, textTheme, theme }) {
           </div>
         </motion.div>
       )}
+    </div>
+  );
+}
+
+/* ---------- subtareas ---------- */
+function Subtasks({ task, add, toggle, remove, textTheme, theme, box }) {
+  const [text, setText] = useState("");
+  const subs = task.subtasks ?? [];
+  const doneCount = subs.filter((s) => s.done).length;
+  const submit = () => {
+    const t = text.trim();
+    if (!t) return;
+    add(t.slice(0, 200));
+    setText("");
+  };
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between">
+        <span className="ft-section-label !mb-0">Subtareas</span>
+        {subs.length > 0 && (
+          <span className="font-mono text-[11px] opacity-60">
+            {doneCount}/{subs.length}
+          </span>
+        )}
+      </div>
+      {subs.length > 0 && (
+        <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
+          <div className="h-full origin-left bg-[#4ade80] transition-transform duration-300" style={{ transform: `scaleX(${doneCount / subs.length})` }} />
+        </div>
+      )}
+      <ul className="flex flex-col gap-1">
+        {subs.map((s) => (
+          <li key={s.id} className="group flex items-center gap-2 rounded-[4px] px-2 py-1" style={box}>
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={!!s.done}
+              aria-label={s.done ? `Marcar “${s.text}” como pendiente` : `Completar “${s.text}”`}
+              onClick={() => toggle(s.id)}
+              style={{ borderColor: textTheme, backgroundColor: s.done ? "#4ade80" : "transparent" }}
+              className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border transition-transform active:scale-90"
+            >
+              {s.done && <IconCheck size={12} stroke={3.5} className="text-black" />}
+            </button>
+            <span className={cn("flex-1 break-words text-sm", s.done && "line-through opacity-50")}>{s.text}</span>
+            <button
+              type="button"
+              aria-label={`Quitar subtarea “${s.text}”`}
+              onClick={() => remove(s.id)}
+              className="opacity-0 transition-opacity group-hover:opacity-60 hover:!opacity-100 focus:opacity-100"
+            >
+              <IconX size={14} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="flex gap-1">
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && submit()}
+          maxLength={200}
+          placeholder="Agregar subtarea y pulsar Enter"
+          aria-label="Nueva subtarea"
+          style={{ color: textTheme, border: `1px solid ${textTheme}40` }}
+          className="h-8 flex-1 rounded-[4px] bg-black/30 px-2 text-sm outline-none placeholder:opacity-40"
+        />
+        <button type="button" onClick={submit} disabled={!text.trim()} style={{ color: theme, backgroundColor: textTheme }} className="h-8 rounded-[4px] px-3 text-xs font-bold disabled:opacity-40">
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- racha (estilo logro) ---------- */
+function Streak({ task, box }) {
+  const info = streakInfo(task);
+  if (!info) return null;
+  const color = info.tier?.color ?? "#fb923c";
+  return (
+    <div className="flex items-center gap-3 rounded-[6px] p-3" style={box}>
+      <span
+        className="flex h-12 w-12 shrink-0 -skew-x-6 items-center justify-center font-mono text-lg font-black text-black"
+        style={{ backgroundColor: info.streak ? color : "#3f3f46", boxShadow: "inset -2px -2px 0 rgba(0,0,0,0.35), inset 2px 2px 0 rgba(255,255,255,0.25)" }}
+      >
+        ×{info.streak}
+      </span>
+      <div className="min-w-0 flex-1 leading-tight">
+        <div className="text-sm font-extrabold uppercase" style={{ color: info.streak ? color : undefined }}>
+          {info.streak ? `Racha: ${info.text}` : "Sin racha todavía"}
+          {info.tier && <span className="ml-1 opacity-80">· {info.tier.label}</span>}
+        </div>
+        <div className="font-mono text-[10px] opacity-60">
+          Mejor: {info.best} {info.unit}
+          {info.next && ` · ${info.next.label} a los ${info.next.min}`}
+        </div>
+        <div className="mt-1 flex gap-1">
+          {[...STREAK_TIERS].reverse().map((t) => (
+            <span
+              key={t.label}
+              title={`${t.label}: ${t.min} ${info.unit} seguidas`}
+              className="h-1.5 flex-1 -skew-x-12"
+              style={{ backgroundColor: info.best >= t.min ? t.color : "#ffffff20" }}
+            />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

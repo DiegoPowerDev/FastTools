@@ -11,14 +11,17 @@ import UserBackgroundImage from "@/components/background/UserBackground";
 import { IconRocket } from "@tabler/icons-react";
 import UserToasterClient from "@/components/toast/UserToasterClient";
 import ScheduleTable from "@/components/tables/ScheduleTable";
+import RestMode from "@/components/RestMode";
+import TaskNotifier from "@/components/task/TaskNotifier";
 
 export default function Page() {
-  const { loadUserData, uid, mode, updateExpiredTasks } = useFireStore(
+  const { loadUserData, uid, mode, updateExpiredTasks, restMinutes } = useFireStore(
     useShallow((s) => ({
       loadUserData: s.loadUserData,
       uid: s.uid,
       mode: s.mode,
       updateExpiredTasks: s.updateExpiredTasks,
+      restMinutes: s.restMinutes,
     }))
   );
 
@@ -73,7 +76,11 @@ export default function Page() {
           </div>
         ) : (
           <>
-            <FireToolBar />
+            <RestMode minutes={restMinutes} />
+            <TaskNotifier />
+            <div className="ft-restable">
+              <FireToolBar />
+            </div>
 
             <div className="w-full flex-1 flex flex-col  items-center">
               <div className="w-screen h-screen fixed bg-black inset-0 flex justify-center items-center -z-10">
@@ -81,7 +88,7 @@ export default function Page() {
               </div>
 
               <div
-                className={`w-full h-full flex items-center justify-center ${
+                className={`ft-restable w-full h-full flex items-center justify-center ${
                   mode === "tools" ? "block" : "hidden"
                 }`}
               >
@@ -90,12 +97,14 @@ export default function Page() {
               {/* La agenda solo se monta cuando se usa: sus relojes y
                   animaciones no consumen CPU en modo herramientas */}
               {mode === "schedule" && (
-                <div className="w-full flex flex-col flex-1">
+                <div className="ft-restable w-full flex flex-col flex-1">
                   <ScheduleTable />
                 </div>
               )}
             </div>
-            <UserFooter />
+            <div className="ft-restable">
+              <UserFooter />
+            </div>
           </>
         )}
       </div>

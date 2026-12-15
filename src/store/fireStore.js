@@ -234,11 +234,27 @@ export const fireStore = createStore((set, get) => {
         ),
       }),
 
-    setNotes: (id, title, content, color1, color2) =>
+    // extra: campos opcionales (p. ej. { folder }); el resto se conserva
+    setNotes: (id, title, content, color1, color2, extra = {}) =>
       setAndSave({
         notes: get().notes.map((c, i) =>
-          i === id ? { ...c, title, content, color1, color2 } : c
+          i === id ? { ...c, title, content, color1, color2, ...extra } : c
         ),
+      }),
+    setNoteFolders: (noteFolders) => setAndSave({ noteFolders }),
+    // Recibe el baúl YA cifrado (src/lib/vaultCrypto.js)
+    setVault: (vault) => setAndSave({ vault }),
+    setRestMinutes: (restMinutes) => setAndSave({ restMinutes }),
+    setRotation: (patch) =>
+      setAndSave({ rotation: { ...get().rotation, ...patch } }),
+    setApiCollections: (updater) =>
+      setAndSave({
+        apiCollections:
+          typeof updater === "function" ? updater(get().apiCollections ?? []) : updater,
+      }),
+    setApiEnv: (updater) =>
+      setAndSave({
+        apiEnv: typeof updater === "function" ? updater(get().apiEnv) : updater,
       }),
 
     newTask: async (taskData) => {
@@ -263,6 +279,42 @@ export const fireStore = createStore((set, get) => {
       setAndSave({
         task: get().task.map((t) =>
           t.id === taskId ? { ...t, name, descrition } : t
+        ),
+      }),
+    // Subtareas: [{ id, text, done }]
+    addSubtask: (taskId, text) =>
+      setAndSave({
+        task: get().task.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                subtasks: [
+                  ...(t.subtasks ?? []),
+                  { id: crypto.randomUUID(), text, done: false },
+                ],
+              }
+            : t
+        ),
+      }),
+    toggleSubtask: (taskId, subId) =>
+      setAndSave({
+        task: get().task.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                subtasks: (t.subtasks ?? []).map((s) =>
+                  s.id === subId ? { ...s, done: !s.done } : s
+                ),
+              }
+            : t
+        ),
+      }),
+    deleteSubtask: (taskId, subId) =>
+      setAndSave({
+        task: get().task.map((t) =>
+          t.id === taskId
+            ? { ...t, subtasks: (t.subtasks ?? []).filter((s) => s.id !== subId) }
+            : t
         ),
       }),
     restoreTask: (taskId) =>
@@ -296,7 +348,6 @@ export const fireStore = createStore((set, get) => {
         const end = task.endDate.toDate?.() ?? new Date(task.endDate);
         if (now < end) return task;
 
-        hasChanges = true;
         let newStart = null;
         let newEnd = null;
 
@@ -323,10 +374,11 @@ export const fireStore = createStore((set, get) => {
             break;
           }
           case "monthly": {
+            // El mes en curso (antes saltaba al mes siguiente y dejaba
+            // el mes actual sin periodo)
             const today = new Date();
-            newStart = new Date(today.getFullYear(), today.getMonth() + 1, 1);
-            newStart.setHours(0, 0, 0, 0);
-            newEnd = new Date(today.getFullYear(), today.getMonth() + 2, 0);
+            newStart = new Date(today.getFullYear(), today.getMonth(), 1);
+            newEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
             newEnd.setHours(23, 59, 59, 999);
             break;
           }
@@ -334,7 +386,22 @@ export const fireStore = createStore((set, get) => {
             return task;
         }
 
-        return { ...task, startDate: newStart, endDate: newEnd, state: "attention" };
+        // Racha: periodos seguidos completados. Se rompe si este periodo
+        // no se completó o si pasó más de un periodo sin abrir la app.
+        // (los periodos encadenan sin hueco; 2 h de margen por el horario de verano)
+        const skipped = newStart.getTime() - end.getTime() > 2 * 60 * 60 * 1000;
+        const counted = task.state === "completed" ? (task.streak ?? 0) + 1 : 0;
+        const bestStreak = Math.max(task.bestStreak ?? 0, counted);
+
+        hasChanges = true;
+        return {
+          ...task,
+          startDate: newStart,
+          endDate: newEnd,
+          state: "attention",
+          streak: skipped ? 0 : counted,
+          bestStreak,
+        };
       });
 
       if (hasChanges) setAndSave({ task: updated });

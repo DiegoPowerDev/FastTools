@@ -10,6 +10,10 @@ export default function ApiTester({
   setApi,
   socketApi,
   setSocketApi,
+  apiCollections,
+  setApiCollections,
+  apiEnv,
+  setApiEnv,
 }) {
   const [modo, setModo] = useState("rest");
   return (
@@ -60,7 +64,16 @@ export default function ApiTester({
         </div>
       </div>
       {modo === "rest" ? (
-        <Rest theme={theme} textTheme={textTheme} api={api} setApi={setApi} />
+        <Rest
+          theme={theme}
+          textTheme={textTheme}
+          api={api}
+          setApi={setApi}
+          apiCollections={apiCollections}
+          setApiCollections={setApiCollections}
+          apiEnv={apiEnv}
+          setApiEnv={setApiEnv}
+        />
       ) : (
         <Websocket
           theme={theme}

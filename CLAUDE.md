@@ -41,4 +41,6 @@ Estas reglas no se rompen al hacer cambios.
 
 ## Notas técnicas
 - Dos modos con la misma interfaz: visitante (`/`, `src/store/PageStore.js`, localStorage) y con cuenta (`/welcome`, `src/store/fireStore.js`, Firestore). Un cambio de funcionalidad debe aplicarse a ambos cuando corresponda.
+- Campos nuevos que se guardan en la cuenta van en `PERSISTED_KEYS` (`src/store/defaults.js`), con valor por defecto en `createDefaultUserData` y validación en `src/lib/backup.js`. Herramientas nuevas: `migrateUserData` las agrega solas al header de usuarios antiguos.
+- La herramienta PDF (Adobe PDF Services, `ADOBE_CLIENT_ID`/`ADOBE_CLIENT_SECRET`) es solo para cuentas: sus rutas exigen `requireUser` para proteger la cuota (~500 operaciones/mes).
 - Nunca escribir credenciales en el código ni en archivos del repo; los secretos van en `.env.local` (ignorado por git).

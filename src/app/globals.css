@@ -512,3 +512,16 @@ html {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* === MODO DESCANSO ===
+   Solo opacity (barato junto al video de fondo). */
+.ft-restable {
+  transition: opacity 0.8s ease;
+}
+html[data-ft-rest] .ft-restable {
+  opacity: 0;
+  pointer-events: none;
+}
+html[data-ft-rest] body {
+  cursor: none;
+}

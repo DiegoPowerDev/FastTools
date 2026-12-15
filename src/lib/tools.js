@@ -13,4 +13,6 @@ export const TOOL_NAMES = {
   jwt: "JWT",
   videoTrimmer: "Recortador de video",
   webanalyzer: "Analizador web",
+  pdf: "PDF",
+  vault: "Baúl de contraseñas",
 };

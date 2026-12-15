@@ -26,7 +26,29 @@ export const PERSISTED_KEYS = [
   "headerArea",
   "api",
   "socketApi",
+  "noteFolders",
+  "restMinutes",
+  "rotation",
+  "apiCollections",
+  "apiEnv",
+  "vault",
 ];
+
+// Valores iniciales de las funciones nuevas (los usuarios antiguos no tienen
+// estos campos: se usan estos hasta que los cambien, sin migrar nada).
+export const DEFAULT_ROTATION = { enabled: false, minutes: 30, source: "all", items: [] };
+export const DEFAULT_API_ENV = {
+  active: 0,
+  envs: [
+    {
+      name: "Local",
+      vars: [
+        { key: "baseUrl", value: "http://localhost:3000" },
+        { key: "token", value: "" },
+      ],
+    },
+  ],
+};
 
 export const DEFAULT_TOOLBAR_AREA = [
   { id: 2, label: "calculator" },
@@ -45,6 +67,8 @@ export const DEFAULT_HEADER_AREA = [
   { id: 9, label: "jwt" },
   { id: 12, label: "videoTrimmer" },
   { id: 13, label: "webanalyzer" },
+  { id: 14, label: "pdf" },
+  { id: 15, label: "vault" },
 ];
 
 export function createDefaultUserData(uid) {
@@ -115,6 +139,13 @@ export function createDefaultUserData(uid) {
     headerArea: DEFAULT_HEADER_AREA,
     api: "http://localhost:3000",
     socketApi: "http://localhost:3000",
+    noteFolders: [],
+    restMinutes: 0,
+    rotation: DEFAULT_ROTATION,
+    apiCollections: [],
+    apiEnv: DEFAULT_API_ENV,
+    // Baúl de contraseñas: solo texto cifrado en el navegador (o null)
+    vault: null,
   };
 }
 
@@ -135,6 +166,25 @@ export function migrateUserData(data) {
   // El fondo por defecto apuntaba a un archivo inexistente
   for (const key of ["background", "mobileBackground"]) {
     if (data[key] === "/background.png") fixes[key] = "/background.webp";
+  }
+
+  // Herramientas nuevas: se agregan (desactivadas) al header de usuarios antiguos
+  const header = fixes.headerArea ?? data.headerArea;
+  const toolbar = fixes.toolbarArea ?? data.toolbarArea;
+  if (Array.isArray(header) && Array.isArray(toolbar)) {
+    const all = [...header, ...toolbar];
+    const labels = new Set(all.map((b) => b?.label));
+    const missing = [...DEFAULT_HEADER_AREA, ...DEFAULT_TOOLBAR_AREA].filter(
+      (b) => !labels.has(b.label)
+    );
+    if (missing.length) {
+      let nextId = Math.max(0, ...all.map((b) => Number(b?.id) || 0));
+      const ids = new Set(all.map((b) => b?.id));
+      fixes.headerArea = [
+        ...header,
+        ...missing.map((b) => ({ ...b, id: ids.has(b.id) ? ++nextId : b.id })),
+      ];
+    }
   }
 
   return fixes;

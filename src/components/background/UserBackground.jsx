@@ -2,7 +2,7 @@
 
 import { useFireStore } from "@/store/fireStore";
 import { useShallow } from "zustand/react/shallow";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 
 // Detecta móvil con matchMedia: solo notifica al cruzar el umbral,
 // no en cada píxel de redimensionado como hacía el listener de "resize".
@@ -72,15 +72,63 @@ function BackgroundVideo({ src }) {
   );
 }
 
+// Índice del fondo que toca según la hora (mismo en todos los dispositivos).
+// Solo re-renderiza este componente pequeño al cambiar de turno.
+function useRotationSlot(minutes, count) {
+  const period = Math.max(1, Number(minutes) || 30) * 60 * 1000;
+  const [slot, setSlot] = useState(() => Math.floor(Date.now() / period));
+  useEffect(() => {
+    if (count < 2) return;
+    let timer;
+    const arm = () => {
+      const wait = period - (Date.now() % period) + 50;
+      timer = setTimeout(() => {
+        setSlot(Math.floor(Date.now() / period));
+        arm();
+      }, wait);
+    };
+    setSlot(Math.floor(Date.now() / period));
+    arm();
+    return () => clearTimeout(timer);
+  }, [period, count]);
+  return count ? slot % count : 0;
+}
+
 export default function UserBackgroundImage() {
-  const { background, mobileBackground, backgroundType } = useFireStore(
+  const { background, mobileBackground, backgroundType, rotation } = useFireStore(
     useShallow((s) => ({
       background: s.background,
       mobileBackground: s.mobileBackground,
       backgroundType: s.backgroundType,
+      rotation: s.rotation,
     }))
   );
   const isMobile = useIsMobile();
+
+  // Rotación: en móvil solo imágenes
+  const items = useMemo(() => {
+    if (!rotation?.enabled) return [];
+    const list = Array.isArray(rotation.items) ? rotation.items : [];
+    return isMobile ? list.filter((i) => i.type === "image") : list;
+  }, [rotation, isMobile]);
+  const index = useRotationSlot(rotation?.minutes, items.length);
+  const rotated = items.length >= 2 ? items[index] : null;
+
+  if (rotated) {
+    if (rotated.type === "video") {
+      return <BackgroundVideo src={getOptimizedVideoUrl(rotated.url, false)} />;
+    }
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        key={rotated.url}
+        src={rotated.url}
+        alt=""
+        decoding="async"
+        className="fixed inset-0 w-full max-w-screen h-full object-cover -z-10 select-none pointer-events-none"
+      />
+    );
+  }
 
   // 1. Video de fondo (solo escritorio; en móvil se usa la imagen)
   if (backgroundType === "video" && background && !isMobile) {

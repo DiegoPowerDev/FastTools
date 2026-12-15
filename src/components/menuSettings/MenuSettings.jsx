@@ -17,6 +17,9 @@ import ColorGrillMobile from "./colorGrillMobile";
 import ThemePresets from "./ThemePresets";
 import DataBackup from "./DataBackup";
 import { fireStore } from "@/store/fireStore";
+import { RestModeSetting } from "../RestMode";
+import VideoOptimizer from "../background/VideoOptimizer";
+import WallpaperRotation from "../background/WallpaperRotation";
 
 export default function MenuSettings() {
   const {
@@ -28,6 +31,8 @@ export default function MenuSettings() {
     setMobileBackground,
     colors,
     setBackgroundType,
+    restMinutes,
+    setRestMinutes,
   } = useFireStore();
   const [video, setVideo] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -284,6 +289,13 @@ export default function MenuSettings() {
             </div>
           )}
         </div>
+        <WallpaperRotation uid={uid} images={images} theme={theme} textTheme={textTheme} />
+        <RestModeSetting
+          value={restMinutes}
+          onChange={setRestMinutes}
+          theme={theme}
+          textTheme={textTheme}
+        />
         <DataBackup store={fireStore} mode="user" />
       </div>
     </div>
@@ -383,10 +395,8 @@ function SimpleVideo({
 }) {
   const videoRef = useRef(null);
   const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState(null); // video a optimizar antes de subir
   const fileInputRef = useRef(null);
-
-  // 🔥 Límite de tamaño: 50MB en bytes
-  const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
   const uploadTemp = async (file) => {
     setLoading(true);
@@ -444,15 +454,9 @@ function SimpleVideo({
       return;
     }
 
-    // 🔥 Validar tamaño de archivo
-    if (file.size > MAX_FILE_SIZE) {
-      const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
-      toast.error(`Video demasiado grande (${sizeMB} MB). El máximo es 50 MB.`);
-      e.target.value = null;
-      return;
-    }
-
-    await uploadTemp(file);
+    // Antes de subir se ofrece optimizarlo (recortar, bajar resolución,
+    // quitar audio). Así también caben gameplays de más de 50 MB.
+    setPending(file);
     e.target.value = null; // Limpiar input
   };
 
@@ -525,6 +529,16 @@ function SimpleVideo({
         onChange={handleFileSelect}
         className="hidden"
         id={`video-upload-${id}`}
+      />
+      <VideoOptimizer
+        file={pending}
+        theme={theme}
+        textTheme={textTheme}
+        onCancel={() => setPending(null)}
+        onDone={(f) => {
+          setPending(null);
+          uploadTemp(f);
+        }}
       />
     </>
   );

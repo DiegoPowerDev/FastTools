@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 import ColorGrill from "./colorGrill";
 import ThemePresets from "./ThemePresets";
 import DataBackup from "./DataBackup";
-import { pageStore } from "@/store/PageStore";
+import { pageStore, usePageStore } from "@/store/PageStore";
+import { RestModeSetting } from "../RestMode";
 
 export default function MenuSettingsBasic({
   colors,
@@ -24,6 +25,8 @@ export default function MenuSettingsBasic({
   const [newMobileBackground, setNewMobileBackground] =
     useState("/background.webp");
   const [mode, setMode] = useState("Text");
+  const restMinutes = usePageStore((s) => s.restMinutes);
+  const setRestMinutes = usePageStore((s) => s.setRestMinutes);
   const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
@@ -195,6 +198,7 @@ export default function MenuSettingsBasic({
             </div>
           </div>
         )}
+        <RestModeSetting value={restMinutes} onChange={setRestMinutes} theme={theme} textTheme={textTheme} />
         <DataBackup store={pageStore} mode="guest" />
       </div>
     </div>
