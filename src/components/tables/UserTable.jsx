@@ -1,13 +1,18 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import dynamic from "next/dynamic";
+import ThemeVars from "@/components/ThemeVars";
+import ToolErrorBoundary from "@/components/ToolErrorBoundary";
+import EmptyBoard from "@/components/onboarding/EmptyBoard";
+import { TOOL_NAMES } from "@/lib/tools";
 
 import { useFireStore } from "@/store/fireStore";
+import { useShallow } from "zustand/react/shallow";
 function ComponentSkeleton({ height }) {
   return (
     <div
       style={{ height }}
-      className="rounded-xl overflow-hidden bg-gray-900/20 animate-pulse"
+      className="rounded-[4px] overflow-hidden bg-gray-900/20 animate-pulse"
     />
   );
 }
@@ -92,7 +97,32 @@ export default function UserTable() {
     displayLinks,
     setDisplayColors,
     setDisplayLinks,
-  } = useFireStore();
+  } = useFireStore(
+    useShallow((s) => ({
+      colors: s.colors,
+      links: s.links,
+      api: s.api,
+      toolbarArea: s.toolbarArea,
+      setApi: s.setApi,
+      socketApi: s.socketApi,
+      setSocketApi: s.setSocketApi,
+      setColors: s.setColors,
+      setLinks: s.setLinks,
+      notes: s.notes,
+      setNotes: s.setNotes,
+      theme: s.theme,
+      setTheme: s.setTheme,
+      setTextTheme: s.setTextTheme,
+      textTheme: s.textTheme,
+      moveColor: s.moveColor,
+      moveLink: s.moveLink,
+      moveNotes: s.moveNotes,
+      displayColors: s.displayColors,
+      displayLinks: s.displayLinks,
+      setDisplayColors: s.setDisplayColors,
+      setDisplayLinks: s.setDisplayLinks,
+    }))
+  );
 
   const componentsArray = toolbarArea.map((item) => ({
     id: item.id,
@@ -102,26 +132,26 @@ export default function UserTable() {
   return (
     <motion.div
       layout
-      className="2xl:w-9/12 w-full py-4 overflow-hidden grid grid-cols-1 md:grid-cols-2 items-center justify-center gap-y-4 md:gap-5 p-4 "
+      className="2xl:w-9/12 w-full py-4 overflow-hidden grid grid-cols-1 md:grid-cols-2 items-start justify-center gap-y-4 md:gap-5 p-4 "
     >
+      <ThemeVars theme={theme} textTheme={textTheme} />
       <AnimatePresence mode="popLayout">
+        {componentsArray.length === 0 && <EmptyBoard key="empty-board" />}
         {componentsArray.map((component, i) => (
           <motion.div
             key={component.label}
             layout
-            style={{
-              boxShadow: `0 0 5px 1px ${textTheme}`,
-              color: textTheme,
-            }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            style={{ color: textTheme }}
+            initial={{ opacity: 0, y: 14, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
             transition={{
               layout: { type: "spring", stiffness: 300, damping: 25 },
-              duration: 0.4,
-              ease: "easeInOut",
+              duration: 0.35,
+              ease: [0.2, 0.8, 0.2, 1],
+              delay: Math.min(i * 0.04, 0.3),
             }}
-            className={`rounded-xl w-full overflow-hidden ${
+            className={`ft-card w-full overflow-hidden ${
               component.label === "apiTester" ||
               component.label === "jwt" ||
               component.label === "videoTrimmer" ||
@@ -135,6 +165,7 @@ export default function UserTable() {
                 : ""
             }`}
           >
+            <ToolErrorBoundary name={TOOL_NAMES[component.label] ?? component.label}>
             <component.Component
               theme={theme}
               setTheme={setTheme}
@@ -158,6 +189,7 @@ export default function UserTable() {
               setDisplayColors={setDisplayColors}
               setDisplayLinks={setDisplayLinks}
             />
+            </ToolErrorBoundary>
           </motion.div>
         ))}
       </AnimatePresence>

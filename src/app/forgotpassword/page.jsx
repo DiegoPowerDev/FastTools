@@ -28,7 +28,6 @@ export default function Page() {
       toast.error("ERROR SENDING PASSWORD RESET EMAIL");
       console.error(res);
     });
-    console.log(email);
   };
 
   return (

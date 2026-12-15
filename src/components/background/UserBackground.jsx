@@ -1,72 +1,93 @@
 "use client";
 
 import { useFireStore } from "@/store/fireStore";
-import { useState, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { useState, useEffect, useRef } from "react";
 
-export default function UserBackgroundImage() {
-  const { background, mobileBackground, backgroundType } = useFireStore();
+// Detecta móvil con matchMedia: solo notifica al cruzar el umbral,
+// no en cada píxel de redimensionado como hacía el listener de "resize".
+function useIsMobile(query = "(max-width: 768px)") {
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, [query]);
+  return isMobile;
+}
+
+// Optimiza URLs de Cloudinary (los videos de R2 se sirven tal cual)
+function getOptimizedVideoUrl(url, isMobile) {
+  if (!url || !url.includes("cloudinary.com")) return url;
+  const transformations = isMobile
+    ? "q_auto:low,w_800,c_scale,f_auto"
+    : "q_auto:eco,w_1920,c_scale,f_auto";
+  return url.replace("/upload/", `/upload/${transformations}/`);
+}
+
+function BackgroundVideo({ src }) {
+  const videoRef = useRef(null);
   const [isVideoLoaded, setIsVideoLoaded] = useState(false);
 
-  // Detectar si es móvil
-  const [isMobile, setIsMobile] = useState(false);
-
+  // Pausa el video cuando la pestaña no se ve (otra pestaña, ventana
+  // minimizada): deja de decodificar fotogramas y libera CPU/GPU.
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth <= 768);
+    const video = videoRef.current;
+    if (!video) return;
+    const onVisibility = () => {
+      if (document.hidden) video.pause();
+      else video.play().catch(() => {});
     };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [src]);
 
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
+  return (
+    <div className="fixed inset-0 -z-10 pointer-events-none select-none overflow-hidden bg-black">
+      <video
+        ref={videoRef}
+        key={src}
+        src={src}
+        // Sin filtros CSS (antes saturate-200): un filtro sobre un video a
+        // pantalla completa se recalcula en la GPU en cada fotograma.
+        className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${
+          isVideoLoaded ? "opacity-100" : "opacity-0"
+        }`}
+        autoPlay
+        loop
+        muted
+        playsInline
+        disablePictureInPicture
+        disableRemotePlayback
+        preload="auto"
+        onLoadedData={() => setIsVideoLoaded(true)}
+        onError={(e) => {
+          console.error("Video load error:", e);
+          setIsVideoLoaded(true);
+        }}
+      />
+    </div>
+  );
+}
 
-  // Función para optimizar URL de Cloudinary
-  const getOptimizedVideoUrl = (url) => {
-    if (!url || !url.includes("cloudinary.com")) return url;
+export default function UserBackgroundImage() {
+  const { background, mobileBackground, backgroundType } = useFireStore(
+    useShallow((s) => ({
+      background: s.background,
+      mobileBackground: s.mobileBackground,
+      backgroundType: s.backgroundType,
+    }))
+  );
+  const isMobile = useIsMobile();
 
-    // Parámetros de optimización para Cloudinary
-    const transformations = isMobile
-      ? "q_auto:low,w_800,c_scale,f_auto" // Móvil: menor calidad y resolución
-      : "q_auto:eco,w_1920,c_scale,f_auto"; // Desktop: calidad económica
-
-    // Insertar transformaciones en la URL de Cloudinary
-    return url.replace("/upload/", `/upload/${transformations}/`);
-  };
-
-  // 1. Video de Fondo Optimizado
+  // 1. Video de fondo (solo escritorio; en móvil se usa la imagen)
   if (backgroundType === "video" && background && !isMobile) {
-    const optimizedUrl = getOptimizedVideoUrl(background);
-
-    return (
-      <div className="fixed inset-0 -z-10 pointer-events-none select-none overflow-hidden">
-        {/* Placeholder mientras carga */}
-        {!isVideoLoaded && (
-          <div className="fixed inset-0 w-full h-full bg-gradient-to-br from-gray-900 to-gray-800 animate-pulse" />
-        )}
-
-        <video
-          src={optimizedUrl}
-          className={`fixed inset-0 w-full h-full object-cover saturate-200 transition-opacity duration-500 ${
-            isVideoLoaded ? "opacity-100" : "opacity-0"
-          }`}
-          autoPlay
-          loop
-          muted
-          playsInline
-          preload="metadata"
-          onLoadedData={() => setIsVideoLoaded(true)}
-          onError={(e) => {
-            console.error("Video load error:", e);
-            setIsVideoLoaded(true);
-          }}
-        >
-          Tu navegador no soporta la reproducción de video.
-        </video>
-      </div>
-    );
+    return <BackgroundVideo src={getOptimizedVideoUrl(background, false)} />;
   }
 
-  // 2. Imagen de Fondo
+  // 2. Imagen de fondo
   if (backgroundType === "image" || isMobile) {
     return (
       <picture className="fixed inset-0 -z-10 pointer-events-none select-none">
@@ -74,9 +95,9 @@ export default function UserBackgroundImage() {
         <source media="(min-width: 768px)" srcSet={background} />
         <img
           src={background}
-          alt="Background"
-          className="fixed inset-0 w-full max-w-screen h-full object-cover
-                   -z-10 select-none pointer-events-none"
+          alt=""
+          decoding="async"
+          className="fixed inset-0 w-full max-w-screen h-full object-cover -z-10 select-none pointer-events-none"
           fetchPriority="high"
         />
       </picture>

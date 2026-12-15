@@ -1,4 +1,5 @@
 "use client";
+import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
 import {
   Tooltip,
   TooltipContent,
@@ -357,21 +358,7 @@ export default function Links({
     setIsValid(true);
   }, [icono]);
 
-  useEffect(() => {
-    const scrollContainer = scrollRef.current;
-    if (!scrollContainer) return;
-
-    const handleWheel = (e) => {
-      if (scrollContainer.scrollWidth > scrollContainer.clientWidth) {
-        e.preventDefault();
-        const scrollSpeed = 3.1;
-        scrollContainer.scrollLeft += e.deltaY * scrollSpeed;
-      }
-    };
-
-    scrollContainer.addEventListener("wheel", handleWheel, { passive: false });
-    return () => scrollContainer.removeEventListener("wheel", handleWheel);
-  }, []);
+  useHorizontalWheel(scrollRef);
 
   useEffect(() => {
     if (!editForm) {
@@ -396,7 +383,7 @@ export default function Links({
         >
           {!displayLinks ? <IconEyeClosed size={40} /> : <IconEye size={40} />}
         </div>
-        <div className=" text-xl  w-full font-bold flex justify-center items-center">
+        <div className="ft-title  text-xl  w-full font-bold flex justify-center items-center">
           LINKS
         </div>
         <button

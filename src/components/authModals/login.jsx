@@ -102,7 +102,7 @@ export default function Login({ theme, textTheme }) {
             <Button
               onClick={() => {
                 setVerify(false);
-                resendEmailVerification((e) => console.log(e));
+                resendEmailVerification((e) => console.error(e));
               }}
               type="button"
               style={{

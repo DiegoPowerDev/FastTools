@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/serverAuth";
 import { NextResponse } from "next/server";
 import { v2 as cloudinary } from "cloudinary";
 
@@ -14,14 +15,10 @@ async function waitForCloudinaryProcessing(url, maxAttempts = 15) {
       const response = await fetch(url, { method: "HEAD" });
 
       if (response.status === 200) {
-        console.log(`✅ Video ready after ${i + 1} attempt(s)`);
         return true;
       }
 
       if (response.status === 423) {
-        console.log(
-          `⏳ Video still processing (attempt ${i + 1}/${maxAttempts})...`
-        );
         await new Promise((resolve) => setTimeout(resolve, 3000));
         continue;
       }
@@ -30,9 +27,6 @@ async function waitForCloudinaryProcessing(url, maxAttempts = 15) {
         if (i === 0) {
           throw new Error("VIDEO_NOT_FOUND");
         }
-        console.log(
-          `⏳ 404 detected, video might be processing (attempt ${i + 1})...`
-        );
         await new Promise((resolve) => setTimeout(resolve, 3000));
         continue;
       }
@@ -54,7 +48,6 @@ async function waitForCloudinaryProcessing(url, maxAttempts = 15) {
         console.error("❌ Max attempts reached");
         throw error;
       }
-      console.log(`⚠️ Attempt ${i + 1} failed, retrying...`);
       await new Promise((resolve) => setTimeout(resolve, 3000));
     }
   }
@@ -72,26 +65,17 @@ export async function POST(req) {
         { status: 400 }
       );
     }
+    const { error: authError } = await requireUser(req, uid);
+    if (authError) return authError;
 
     const publicId = `fasttools/${uid}/temp/video`;
 
-    console.log("Processing video download:", {
-      publicId,
-      cutStart,
-      cutEnd,
-      format,
-    });
 
     // Verificar que el video existe y obtener info
     let videoInfo;
     try {
       videoInfo = await cloudinary.api.resource(publicId, {
         resource_type: "video",
-      });
-      console.log("✅ Video exists:", {
-        public_id: videoInfo.public_id,
-        format: videoInfo.format,
-        duration: videoInfo.duration,
       });
     } catch (error) {
       console.error("❌ Video not found in Cloudinary:", publicId);
@@ -148,7 +132,6 @@ export async function POST(req) {
       },
     ];
 
-    console.log("Transformation config:", transformationArray[0]);
 
     // Generar URL sin firma primero para probar
     const downloadUrl = cloudinary.url(publicId, {
@@ -158,7 +141,6 @@ export async function POST(req) {
       secure: true,
     });
 
-    console.log("Generated download URL:", downloadUrl);
 
     // Esperar a que Cloudinary termine de procesar
     try {
@@ -196,7 +178,6 @@ export async function POST(req) {
       );
     }
 
-    console.log("✅ Video ready for download");
 
     return NextResponse.json({
       success: true,

@@ -1,8 +1,9 @@
+import { safeFetch } from "@/lib/safeUrl";
 import { NextResponse } from "next/server";
 import * as cheerio from "cheerio";
 
 async function extractWithCheerio(url) {
-  const response = await fetch(url);
+  const response = await safeFetch(url);
   const html = await response.text();
   const $ = cheerio.load(html);
 
@@ -94,12 +95,10 @@ export async function POST(request) {
       return NextResponse.json({ error: "URL is required" }, { status: 400 });
     }
 
-    console.log("Starting extraction for:", url);
 
     let allResources = [];
 
     allResources = await extractWithCheerio(url);
-    console.log(`Found ${allResources.length} resources with Cheerio`);
 
     const uniqueResources = Array.from(
       new Map(allResources.map((r) => [r.url, r])).values()

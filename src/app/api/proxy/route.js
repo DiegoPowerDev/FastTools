@@ -1,3 +1,4 @@
+import { safeFetch } from "@/lib/safeUrl";
 import { NextResponse } from "next/server";
 
 export async function POST(request) {
@@ -16,7 +17,7 @@ export async function POST(request) {
       }
     }
 
-    const response = await fetch(url, options);
+    const response = await safeFetch(url, options);
     const contentType = response.headers.get("content-type");
 
     const data = contentType?.includes("application/json")

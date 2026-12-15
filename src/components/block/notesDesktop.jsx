@@ -1,4 +1,5 @@
 "use client";
+import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
 import {
   DndContext,
   closestCenter,
@@ -246,21 +247,7 @@ export default function NotesDesktop({
     link.click();
   };
 
-  useEffect(() => {
-    const scrollContainer = scrollRef.current;
-    if (!scrollContainer) return;
-
-    const handleWheel = (e) => {
-      if (scrollContainer.scrollWidth > scrollContainer.clientWidth) {
-        e.preventDefault();
-        const scrollSpeed = 6.2;
-        scrollContainer.scrollLeft += e.deltaY * scrollSpeed;
-      }
-    };
-
-    scrollContainer.addEventListener("wheel", handleWheel, { passive: false });
-    return () => scrollContainer.removeEventListener("wheel", handleWheel);
-  }, []);
+  useHorizontalWheel(scrollRef);
 
   useEffect(() => {
     if (!editForm) {
@@ -284,7 +271,7 @@ export default function NotesDesktop({
         className={`relative flex h-14 items-center justify-center px-2  w-full`}
       >
         <div className="w-12 p-2"></div>
-        <div className=" text-xl  w-full font-bold uppercase flex justify-center items-center">
+        <div className="ft-title  text-xl  w-full font-bold uppercase flex justify-center items-center">
           Notes
         </div>
         <button

@@ -4,6 +4,11 @@
 
 html {
   background-color: black;
+  color-scheme: dark;
+  /* Valores por defecto; ThemeVars los reemplaza con el tema del usuario */
+  --ft-theme: #000000;
+  --ft-text: #b91c1c;
+  --ft-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 @layer utilities {
   .font-panton {
@@ -123,5 +128,371 @@ html {
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* =====================================================================
+   FASTTOOLS · SISTEMA DE DISEÑO HUD (gamer / programador / diseñador)
+   - Todo sigue al tema del usuario vía --ft-theme y --ft-text.
+   - Rendimiento: solo se animan transform/opacity, o propiedades
+     que repintan en hover. Nada de backdrop-filter ni filtros sobre
+     el fondo de video (se recalcularían en cada fotograma).
+   ===================================================================== */
+
+@property --ft-corner {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 14px;
+}
+
+@layer base {
+  ::selection {
+    background: var(--ft-text);
+    color: var(--ft-theme);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ft-text) 65%, transparent)
+      transparent;
+  }
+  input,
+  textarea,
+  select {
+    caret-color: var(--ft-text);
+  }
+  input,
+  textarea {
+    font-family: var(--font-mono), ui-monospace, monospace;
+  }
+  :focus-visible {
+    outline: 1px solid var(--ft-text);
+    outline-offset: 2px;
+  }
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer components {
+  /* ---------- Tarjetas de herramientas y paneles ---------- */
+  .ft-card,
+  .ft-panel {
+    position: relative;
+    border-radius: 4px;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--ft-text) 35%, transparent),
+      0 0 22px -6px color-mix(in srgb, var(--ft-text) 70%, transparent);
+    transition: box-shadow 0.3s var(--ft-ease);
+  }
+  .ft-card > * {
+    border-radius: inherit !important;
+  }
+  .ft-card:hover {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--ft-text) 85%, transparent),
+      0 0 30px -4px var(--ft-text);
+  }
+
+  /* Esquinas tipo mira / HUD */
+  .ft-card::after,
+  .ft-panel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+    border-radius: inherit;
+    --c: var(--ft-corner);
+    --t: 2px;
+    background:
+      linear-gradient(var(--ft-text) 0 0) top left / var(--c) var(--t),
+      linear-gradient(var(--ft-text) 0 0) top left / var(--t) var(--c),
+      linear-gradient(var(--ft-text) 0 0) top right / var(--c) var(--t),
+      linear-gradient(var(--ft-text) 0 0) top right / var(--t) var(--c),
+      linear-gradient(var(--ft-text) 0 0) bottom left / var(--c) var(--t),
+      linear-gradient(var(--ft-text) 0 0) bottom left / var(--t) var(--c),
+      linear-gradient(var(--ft-text) 0 0) bottom right / var(--c) var(--t),
+      linear-gradient(var(--ft-text) 0 0) bottom right / var(--t) var(--c);
+    background-repeat: no-repeat;
+    transition: --ft-corner 0.35s var(--ft-ease);
+  }
+  .ft-card:hover::after {
+    --ft-corner: 30px;
+  }
+
+  /* Título de cada herramienta: estilo comentario de código */
+  .ft-title {
+    font-family: var(--font-display), sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    letter-spacing: 0.08em;
+  }
+  @media (min-width: 768px) {
+    .ft-title {
+      letter-spacing: 0.14em;
+    }
+  }
+  .ft-title::before {
+    content: "//";
+    font-family: var(--font-mono), monospace;
+    font-weight: 500;
+    letter-spacing: 0;
+    opacity: 0.5;
+    margin-right: 0.6em;
+  }
+
+  /* ---------- Botones de herramientas (arrastrables) ---------- */
+  .ft-tool {
+    border-radius: 4px;
+    border: 1px solid color-mix(in srgb, var(--ft-text) 40%, transparent);
+    box-shadow:
+      0 0 14px -4px var(--ft-text),
+      inset 0 0 12px -6px var(--ft-text);
+    transition:
+      transform 0.2s var(--ft-ease),
+      box-shadow 0.2s var(--ft-ease),
+      border-color 0.2s;
+  }
+  .ft-tool svg {
+    transition: transform 0.2s var(--ft-ease);
+  }
+  @media (hover: hover) {
+    .ft-tool:hover {
+      transform: translateY(-3px);
+      border-color: var(--ft-text);
+      box-shadow:
+        0 0 22px -2px var(--ft-text),
+        inset 0 0 14px -4px var(--ft-text);
+    }
+    .ft-tool:hover svg {
+      transform: scale(1.1);
+    }
+  }
+  .ft-tool:active {
+    transform: scale(0.94);
+  }
+  /* Botón "levantado" mientras se arrastra */
+  .ft-tool-lifted {
+    transform: rotate(-6deg) scale(1.12);
+    border-color: var(--ft-text);
+    box-shadow:
+      0 0 0 1px var(--ft-text),
+      0 0 32px 0 var(--ft-text);
+  }
+
+  /* Zona donde se suelta un botón */
+  .ft-drop {
+    transition:
+      background-color 0.2s,
+      outline-color 0.2s;
+    outline: 1px dashed transparent;
+    outline-offset: -2px;
+  }
+  .ft-drop[data-over="true"] {
+    outline-color: var(--ft-text);
+  }
+
+  /* ---------- Logo con glitch al pasar el mouse ---------- */
+  .ft-logo {
+    position: relative;
+    display: inline-block;
+    letter-spacing: -0.02em;
+    font-weight: 800;
+    font-family: var(--font-display), sans-serif;
+  }
+  .ft-logo::before,
+  .ft-logo::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    text-shadow: none;
+  }
+  .ft-logo::before {
+    color: #00f0ff;
+    clip-path: inset(0 0 55% 0);
+  }
+  .ft-logo::after {
+    color: #ff2bd6;
+    clip-path: inset(45% 0 0 0);
+  }
+  @media (hover: hover) {
+    .ft-logo:hover::before {
+      animation: ft-glitch 0.4s steps(3) 2;
+    }
+    .ft-logo:hover::after {
+      animation: ft-glitch 0.4s steps(3) 2 reverse;
+    }
+  }
+}
+
+/* ---------- Estados vacíos, tiles de acción y onboarding ---------- */
+@layer components {
+  .ft-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    height: 100%;
+    padding: 1rem;
+    text-align: center;
+    color: var(--ft-text);
+    border: 1px dashed color-mix(in srgb, var(--ft-text) 35%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, black 45%, transparent);
+    transition:
+      border-color 0.2s,
+      background-color 0.2s;
+  }
+  .ft-empty:hover,
+  .ft-empty[data-active="true"] {
+    border-color: var(--ft-text);
+    background: color-mix(in srgb, var(--ft-text) 8%, rgb(0 0 0 / 0.55));
+  }
+  .ft-empty-title {
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    font-size: 1rem;
+  }
+  .ft-empty-hint {
+    font-family: var(--font-mono), monospace;
+    font-size: 0.72rem;
+    color: rgb(255 255 255 / 0.6);
+  }
+  .ft-kbd {
+    display: inline-block;
+    padding: 0 0.35em;
+    border: 1px solid color-mix(in srgb, var(--ft-text) 45%, transparent);
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    color: rgb(255 255 255 / 0.85);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.7rem;
+    line-height: 1.5;
+  }
+
+  .ft-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    width: 100%;
+    height: 100%;
+    color: var(--ft-text);
+    border: 1px solid color-mix(in srgb, var(--ft-text) 35%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, black 45%, transparent);
+    transition:
+      transform 0.2s var(--ft-ease),
+      border-color 0.2s,
+      box-shadow 0.2s;
+  }
+  @media (hover: hover) {
+    .ft-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--ft-text);
+      box-shadow: 0 0 22px -6px var(--ft-text);
+    }
+  }
+  .ft-tile:active {
+    transform: scale(0.98);
+  }
+  .ft-tile[data-active="true"] {
+    border-color: var(--ft-text);
+    box-shadow:
+      0 0 0 1px var(--ft-text),
+      0 0 24px -4px var(--ft-text);
+  }
+
+  /* Etiqueta de sección dentro de paneles: "PRESETS ───────" */
+  .ft-section-label {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.6rem;
+    font-family: var(--font-mono), monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgb(255 255 255 / 0.55);
+  }
+  .ft-section-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: color-mix(in srgb, var(--ft-text) 35%, transparent);
+  }
+
+  /* Panel de bienvenida */
+  .ft-welcome {
+    color: var(--ft-text);
+    background: color-mix(in srgb, black 72%, transparent);
+  }
+  .ft-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid color-mix(in srgb, var(--ft-text) 40%, transparent);
+    border-radius: 999px;
+    color: rgb(255 255 255 / 0.8);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  /* Pista: los botones del header "llaman" a ser arrastrados (solo 1ª visita) */
+  .ft-hint-pulse .ft-tool {
+    animation: ft-nudge 2.4s var(--ft-ease) infinite;
+  }
+  .ft-hint-pulse > :nth-child(2n) .ft-tool {
+    animation-delay: 0.15s;
+  }
+  .ft-hint-pulse > :nth-child(3n) .ft-tool {
+    animation-delay: 0.3s;
+  }
+}
+
+@keyframes ft-nudge {
+  0%,
+  70%,
+  100% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(4px);
+  }
+  90% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes ft-glitch {
+  0% {
+    opacity: 0.9;
+    transform: translate(-4px, 1px);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translate(4px, -1px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+}
+
+/* Accesibilidad + ahorro de recursos: respeta "reducir movimiento" del sistema */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

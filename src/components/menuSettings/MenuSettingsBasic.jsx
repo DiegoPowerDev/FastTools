@@ -5,6 +5,9 @@ import { Input } from "../ui/input";
 import ColorGrillMobile from "./colorGrillMobile";
 import { cn } from "@/lib/utils";
 import ColorGrill from "./colorGrill";
+import ThemePresets from "./ThemePresets";
+import DataBackup from "./DataBackup";
+import { pageStore } from "@/store/PageStore";
 
 export default function MenuSettingsBasic({
   colors,
@@ -38,6 +41,13 @@ export default function MenuSettingsBasic({
     <div className="flex flex-col w-full h-full items-center justify-center">
       <div className="w-full flex flex-col gap-8 items-center justify-center">
         <div className="w-full h-full flex flex-col items-center justify-center gap-4">
+          <ThemePresets
+            theme={theme}
+            textTheme={textTheme}
+            setTheme={setTheme}
+            setTextTheme={setTextTheme}
+          />
+          <div className="ft-section-label w-full !mb-0">Custom</div>
           <div className="flex w-full h-full gap-2 items-center">
             <Button
               style={{
@@ -185,6 +195,7 @@ export default function MenuSettingsBasic({
             </div>
           </div>
         )}
+        <DataBackup store={pageStore} mode="guest" />
       </div>
     </div>
   );

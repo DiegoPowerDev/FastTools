@@ -301,15 +301,16 @@ export const pageStore = createStore(
           color2: "#FAFAFA",
         },
       ],
+      // Primera impresión: herramientas que muestran algo útil al instante
       toolbarArea: [
+        { id: 11, label: "qr" },
+        { id: 2, label: "calculator" },
         { id: 4, label: "colorpicker" },
         { id: 5, label: "conversor" },
       ],
       headerArea: [
         { id: 7, label: "colors" },
         { id: 10, label: "editor" },
-        { id: 11, label: "qr" },
-        { id: 2, label: "calculator" },
         { id: 3, label: "recorder" },
         { id: 1, label: "notes" },
         { id: 6, label: "links" },
@@ -317,6 +318,11 @@ export const pageStore = createStore(
         { id: 9, label: "jwt" },
         { id: 12, label: "webanalyzer" },
       ],
+      // Bienvenida de la primera visita
+      onboarded: false,
+      setOnboarded: () => set({ onboarded: true }),
+      // Aplica un backup ya validado (lib/backup.js)
+      importData: (partial) => set(partial),
       setHeaderArea: (updater) => {
         set((state) => ({
           headerArea:
@@ -349,6 +355,8 @@ export const pageStore = createStore(
         set({
           [from]: source.filter((b) => b.id !== id),
           [to]: [...target, item], // Simplemente se agrega al final del nuevo contenedor
+          // Arrastrar la primera herramienta cuenta como "ya entendí"
+          ...(to === "toolbarArea" ? { onboarded: true } : {}),
         });
       },
 
@@ -363,9 +371,12 @@ export const pageStore = createStore(
       setSocketApi: (socketApi) => {
         set({ socketApi });
       },
-      setAuthenticate: () =>
+      // Abre/cierra el modal de login. Recibe el valor (también lo usa
+      // onOpenChange del Dialog); sin argumento alterna.
+      setAuthenticate: (value) =>
         set((state) => ({
-          authenticate: !state.authenticate,
+          authenticate:
+            typeof value === "boolean" ? value : !state.authenticate,
         })),
       setText: (text) => set({ text: text }),
       setTitle: (title) => set({ title: title }),
@@ -411,6 +422,13 @@ export const pageStore = createStore(
     }),
     {
       name: "pagestorage",
+      // El estado del modal de login no se guarda: nunca debe reabrirse solo
+      partialize: ({ authenticate, ...rest }) => rest,
+      merge: (persisted, current) => ({
+        ...current,
+        ...persisted,
+        authenticate: false,
+      }),
     }
   )
 );

@@ -1,9 +1,12 @@
 "use client";
 import { useFireStore } from "@/store/fireStore";
+import { useShallow } from "zustand/react/shallow";
 import { motion } from "framer-motion";
 
 export default function UserFooter() {
-  const { tabs, textTheme } = useFireStore();
+  const { tabs, textTheme } = useFireStore(
+    useShallow((s) => ({ tabs: s.tabs, textTheme: s.textTheme }))
+  );
 
   if (!tabs.header) return null;
 

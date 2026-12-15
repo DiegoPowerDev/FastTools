@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/serverAuth";
 import { v2 as cloudinary } from "cloudinary";
 
 cloudinary.config({
@@ -13,6 +14,8 @@ export async function POST(req) {
     if (!uid) {
       return Response.json({ error: "uid required" }, { status: 400 });
     }
+    const { error: authError } = await requireUser(req, uid);
+    if (authError) return authError;
 
     const publicId = `fasttools/${uid}/temp/video`;
 

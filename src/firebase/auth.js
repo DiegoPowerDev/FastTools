@@ -12,96 +12,13 @@ import {
 } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, db } from "@/firebase/config";
+import { createDefaultUserData } from "@/store/defaults";
 
 const googleProvider = new GoogleAuthProvider();
 const githubProvider = new GithubAuthProvider();
 
-// 🔥 Configuración inicial del store (debe coincidir con initialState de tu store)
-const getInitialStoreData = (uid) => ({
-  uid,
-  backgroundType: "image",
-  background: "/background.png",
-  mobileBackground: "/background.webp",
-  theme: "#b91c1c",
-  textTheme: "#fafafa",
-  displayColors: true,
-  displayLinks: true,
-  period: "all",
-  completed: true,
-  images: [],
-  task: [],
-  mode: "tools",
-  lastTaskId: 0,
-  colors: Array.from({ length: 48 }, (_, i) => {
-    if (i === 0) return { id: 1, nombre: "theme", color: "b91c1c" };
-    if (i === 1) return { id: 2, nombre: "text", color: "fafafa" };
-    return { id: i + 1, nombre: "", color: "" };
-  }),
-  links: Array.from({ length: 48 }, (_, i) => {
-    if (i === 0) {
-      return {
-        id: 1,
-        nombre: "Fasttools",
-        link: "https://fasttools.vercel.app",
-        icono: "https://fasttools.vercel.app/icono.png",
-      };
-    }
-    return { id: i + 1, nombre: "", link: "", icono: "" };
-  }),
-  text: "",
-  title: "",
-  tabs: {
-    header: true,
-    calculator: false,
-    recorder: false,
-    notes: false,
-    conversor: false,
-    links: false,
-    colors: false,
-    apiTester: false,
-    jwt: false,
-    editor: false,
-    qr: false,
-    colorpicker: false,
-  },
-  notes: Array.from({ length: 32 }, (_, i) => {
-    if (i === 0) {
-      return {
-        id: 1,
-        title: "Example",
-        content: "Write a note here",
-        color1: "#b91c1c",
-        color2: "#FAFAFA",
-      };
-    }
-    return {
-      id: i + 1,
-      title: "",
-      content: "",
-      color1: i === 1 ? "#000000" : "",
-      color2: "#FAFAFA",
-    };
-  }),
-  toolbarArea: [
-    { id: 2, label: "calculator" },
-    { id: 3, label: "recorder" },
-    { id: 4, label: "colorpicker" },
-    { id: 5, label: "conversor" },
-    { id: 7, label: "colors" },
-    { id: 10, label: "editor" },
-    { id: 11, label: "qr" },
-  ],
-  headerArea: [
-    { id: 1, label: "notes" },
-    { id: 6, label: "links" },
-    { id: 8, label: "apiTester" },
-    { id: 9, label: "jwt" },
-    { id: 12, label: "videoTrimmer" },
-    { id: 13, label: "webanalyler" },
-  ],
-  api: "http://localhost:3000",
-  socketApi: "http://localhost:3000",
-});
+// Datos iniciales de un usuario nuevo: fuente única en store/defaults.js
+const getInitialStoreData = (uid) => createDefaultUserData(uid);
 
 export const login = async (email, password, callback) => {
   try {
@@ -137,7 +54,6 @@ export const register = async (email, password) => {
     const storeData = getInitialStoreData(uid);
 
     await setDoc(storeRef, storeData);
-    console.log("✅ Store inicial creado para nuevo usuario:", uid);
 
     await sendEmailVerification(userCredential.user);
     return { success: true };
@@ -173,7 +89,6 @@ export const loginWithGoogle = async (callback) => {
     if (!storeExists) {
       const storeData = getInitialStoreData(user.uid);
       await setDoc(storeDocRef, storeData);
-      console.log("✅ Store inicial creado para usuario de Google:", user.uid);
     }
 
     callback({ success: true, user });
@@ -222,7 +137,6 @@ export const loginWithGithub = async (callback) => {
     if (!storeExists) {
       const storeData = getInitialStoreData(user.uid);
       await setDoc(storeDocRef, storeData);
-      console.log("✅ Store inicial creado para usuario de GitHub:", user.uid);
     }
 
     callback({ success: true, user });

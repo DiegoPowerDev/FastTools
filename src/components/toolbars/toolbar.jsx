@@ -33,6 +33,7 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { IconPuzzle } from "@tabler/icons-react";
 import {
   IconLayoutNavbar,
   IconCalculator,
@@ -85,13 +86,12 @@ function SortableButton({ id, label, theme, textTheme }) {
     isDragging,
   } = useSortable({ id });
   const [open, setOpen] = useState(false);
-  const Icon = iconMap[label];
+  const Icon = iconMap[label] ?? IconPuzzle; // respaldo si la etiqueta no existe
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
     backgroundColor: theme,
     color: textTheme,
-    boxShadow: `0px 0px 15px 2px ${theme}`,
     opacity: isDragging ? 0.5 : 1,
   };
 
@@ -111,7 +111,7 @@ function SortableButton({ id, label, theme, textTheme }) {
               {...listeners}
               {...attributes}
               aria-label={label}
-              className={`relative h-14 w-14 p-2 border-2 border-black rounded flex justify-center items-center cursor-grab active:cursor-grabbing touch-none ${
+              className={`ft-tool relative h-14 w-14 p-2 flex justify-center items-center cursor-grab active:cursor-grabbing touch-none ${
                 label === "recorder" || label === "colorpicker"
                   ? "sm:block hidden"
                   : ""
@@ -132,26 +132,22 @@ function SortableButton({ id, label, theme, textTheme }) {
 
 // === Button Overlay (para DragOverlay) ===
 function ButtonOverlay({ label, theme, textTheme }) {
-  const Icon = iconMap[label];
+  const Icon = iconMap[label] ?? IconPuzzle; // respaldo si la etiqueta no existe
   return (
     <div
       style={{
         backgroundColor: theme,
         color: textTheme,
-        boxShadow: `0px 0px 10px 2px ${theme}`,
       }}
-      className="relative h-14 w-14 p-2 border-2 border-black rounded flex justify-center items-center cursor-grabbing"
+      className="ft-tool ft-tool-lifted relative h-14 w-14 p-2 flex justify-center items-center cursor-grabbing"
     >
-      <Icon
-        style={{ boxShadow: `0 0 15px 2px ${textTheme}`, color: textTheme }}
-        size={40}
-      />
+      <Icon size={40} />
     </div>
   );
 }
 
 // === Droppable Area ===
-function DroppableArea({ id, items, theme, textTheme }) {
+function DroppableArea({ id, items, theme, textTheme, hint = false }) {
   const { setNodeRef, isOver } = useDroppable({
     id,
     data: {
@@ -163,7 +159,8 @@ function DroppableArea({ id, items, theme, textTheme }) {
   return (
     <div
       ref={setNodeRef}
-      className="flex flex-wrap gap-2 justify-center items-center min-h-[60px] transition-colors px-4 py-2"
+      data-over={isOver}
+      className={`ft-drop ${hint ? "ft-hint-pulse" : ""} flex flex-wrap gap-2 justify-center items-center min-h-[60px] transition-colors px-4 py-2`}
       style={{
         borderRadius: "8px",
         width: "100%",
@@ -211,6 +208,7 @@ export default function Toolbar() {
     mobileBackground,
     setMobileBackground,
     background,
+    onboarded,
   } = usePageStore();
 
   const sensors = useSensors(
@@ -275,7 +273,6 @@ export default function Toolbar() {
   };
 
   const handleDragStart = (event) => {
-    console.log("Drag started", event);
     setActiveId(event.active.id);
   };
 
@@ -372,7 +369,7 @@ export default function Toolbar() {
                   </DialogTrigger>
                   <DialogContent
                     style={{ color: textTheme }}
-                    className="w-full bg-black border-white border-2 overflow-hidden"
+                    className="w-full bg-black border-white border-2 max-h-[90dvh] overflow-y-auto overscroll-contain"
                   >
                     <DialogHeader>
                       <DialogTitle className="flex justify-center items-center font-bold">
@@ -408,7 +405,8 @@ export default function Toolbar() {
               >
                 <span
                   style={{ textShadow: `0 0 15px  ${textTheme}` }}
-                  className="text-5xl font-bold text-center"
+                  data-text="FAST TOOLS"
+                  className="ft-logo text-5xl font-bold text-center"
                 >
                   FAST TOOLS
                 </span>
@@ -418,6 +416,7 @@ export default function Toolbar() {
                   items={headerArea}
                   theme={theme}
                   textTheme={textTheme}
+                  hint={!onboarded}
                 />
               </motion.div>{" "}
               <div className="w-24 flex h-full items-center justify-center p-2"></div>
@@ -455,9 +454,24 @@ export default function Toolbar() {
           onClick={() => {
             setAuthenticate(true);
           }}
-          className="hover:scale-125 duration-300 flex justify-end pr-4 cursor-pointer"
+          role="button"
+          tabIndex={0}
+          aria-label="Sign in to sync"
+          title="Sign in to sync across devices"
+          onKeyDown={(e) => e.key === "Enter" && setAuthenticate(true)}
+          className="group flex items-center gap-2 pr-4 cursor-pointer"
         >
-          <IconCloud color={textTheme} size={40} />
+          <span
+            style={{ color: textTheme }}
+            className="hidden lg:inline font-mono text-xs uppercase tracking-widest opacity-0 -translate-x-1 group-hover:opacity-80 group-hover:translate-x-0 transition-all duration-300"
+          >
+            Sign in
+          </span>
+          <IconCloud
+            color={textTheme}
+            size={40}
+            className="group-hover:scale-110 transition-transform duration-300"
+          />
         </div>
       </div>
 

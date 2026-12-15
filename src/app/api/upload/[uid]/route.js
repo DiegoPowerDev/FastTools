@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/serverAuth";
 import {
   S3Client,
   PutObjectCommand,
@@ -15,11 +16,16 @@ const s3Client = new S3Client({
 
 export async function POST(req, { params }) {
   const { uid } = await params;
+  const { error: authError } = await requireUser(req, uid);
+  if (authError) return authError;
 
   try {
     const formData = await req.formData();
     const file = formData.get("file");
     const slot = formData.get("slot");
+    if (!/^\d{1,2}$/.test(String(slot))) {
+      return Response.json({ error: "Invalid slot" }, { status: 400 });
+    }
 
     if (!file) {
       return Response.json({ error: "File missing" }, { status: 400 });
@@ -53,6 +59,8 @@ export async function POST(req, { params }) {
 export async function GET(req, { params }) {
   try {
     const { uid } = await params;
+    const { error: authError } = await requireUser(req, uid);
+    if (authError) return authError;
     const prefix = `fasttools/${uid}/`;
 
     const command = new ListObjectsV2Command({
@@ -83,7 +91,6 @@ export async function GET(req, { params }) {
       return getNumber(a.public_id) - getNumber(b.public_id);
     });
 
-    console.log(`Imágenes encontradas en R2: ${resources.length}`);
 
     return Response.json(resources, { status: 200 });
   } catch (error) {

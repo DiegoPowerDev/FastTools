@@ -123,7 +123,7 @@ export default function WebAnalyzer({ theme, textTheme }) {
         }}
         className="h-14 items-center justify-center flex w-full"
       >
-        <div className="text-xl font-bold uppercase">WEB ANALYZER</div>
+        <div className="ft-title text-xl font-bold uppercase">WEB ANALYZER</div>
       </div>
 
       <div className="flex gap-4 p-4">

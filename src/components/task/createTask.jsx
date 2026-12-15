@@ -1,3 +1,4 @@
+import { authFetch } from "@/lib/authFetch";
 import { useEffect, useRef, useState } from "react";
 import {
   Select,
@@ -41,7 +42,7 @@ export default function CreateTask({ open, setOpen }) {
     // Puedes enviar otros datos si los necesitas
     formData.append("taskId", taskId);
 
-    const res = await fetch(`/api/task/${uid}/${taskId}`, {
+    const res = await authFetch(`/api/task/${uid}/${taskId}`, {
       method: "POST",
       body: formData,
     });
@@ -101,7 +102,6 @@ export default function CreateTask({ open, setOpen }) {
     if (period === "special" || period === "all") {
       finalFrequency = "special";
       finalEndDate = endDate;
-      console.log(finalEndDate);
     }
     if (period === "daily") {
       const now = new Date();

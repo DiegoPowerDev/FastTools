@@ -1,6 +1,5 @@
 .scrollContainer {
   overflow-x: auto;
-  scroll-behavior: smooth;
   scrollbar-width: thin;
   scrollbar-color: var(--theme) transparent;
 }

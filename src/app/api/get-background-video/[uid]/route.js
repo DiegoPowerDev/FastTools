@@ -1,8 +1,5 @@
-import {
-  S3Client,
-  PutObjectCommand,
-  ListObjectsV2Command,
-} from "@aws-sdk/client-s3";
+import { requireUser } from "@/lib/serverAuth";
+import { S3Client, ListObjectsV2Command } from "@aws-sdk/client-s3";
 
 const s3Client = new S3Client({
   region: "auto",
@@ -13,41 +10,11 @@ const s3Client = new S3Client({
   },
 });
 
-export async function POST(req) {
-  try {
-    const { uid, id, file } = await req.json();
-
-    if (!uid || !id || !file) {
-      return Response.json(
-        { error: "uid, id and file are required" },
-        { status: 400 }
-      );
-    }
-    const publicId = `fasttools/${uid}/video${id}`;
-
-    const uploadResult = await cloudinary.uploader.upload(file, {
-      resource_type: "video",
-      public_id: publicId,
-      overwrite: true, // 🔁 reemplazo explícito
-      invalidate: true, // ♻️ limpia CDN
-    });
-
-    return Response.json(
-      {
-        success: true,
-        publicId: uploadResult.public_id,
-        url: uploadResult.secure_url,
-      },
-      { status: 200 }
-    );
-  } catch (error) {
-    console.error("Error uploading video:", error);
-    return Response.json({ error: "Error uploading video" }, { status: 500 });
-  }
-}
 export async function GET(req, { params }) {
   try {
     const { uid } = await params;
+    const { error: authError } = await requireUser(req, uid);
+    if (authError) return authError;
     const command = new ListObjectsV2Command({
       Bucket: process.env.R2_BUCKET_NAME,
       Prefix: `fasttools/${uid}/video`, // Filtramos por el prefijo video

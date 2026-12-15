@@ -1,4 +1,5 @@
 "use client";
+import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -51,21 +52,7 @@ export default function NotesMobile({ notes, setNotes, theme, textTheme }) {
     link.download = `${title === "" ? "untitled" : title}.txt`;
     link.click();
   };
-  useEffect(() => {
-    const scrollContainer = scrollRef.current;
-    if (!scrollContainer) return;
-
-    const handleWheel = (e) => {
-      if (scrollContainer.scrollWidth > scrollContainer.clientWidth) {
-        e.preventDefault();
-        const scrollSpeed = 5.5;
-        scrollContainer.scrollLeft += e.deltaY * scrollSpeed;
-      }
-    };
-
-    scrollContainer.addEventListener("wheel", handleWheel, { passive: false });
-    return () => scrollContainer.removeEventListener("wheel", handleWheel);
-  }, []);
+  useHorizontalWheel(scrollRef);
   useEffect(() => {
     if (!editForm) {
       setId(null);
@@ -82,7 +69,7 @@ export default function NotesMobile({ notes, setNotes, theme, textTheme }) {
         }}
         className={`relative  h-14 items-center justify-center grid grid-cols-6 grid-rows-1 w-full`}
       >
-        <div className="col-start-1 col-end-6 text-xl  w-full font-bold uppercase flex justify-center items-center">
+        <div className="ft-title col-start-1 col-end-6 text-xl  w-full font-bold uppercase flex justify-center items-center">
           Notes
         </div>
         <button

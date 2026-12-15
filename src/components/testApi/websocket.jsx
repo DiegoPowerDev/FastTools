@@ -47,9 +47,8 @@ export default function Websocket({
       });
 
       s.on("connect_error", (err) => {
-        console.log("Connection error:", err);
         addLog(`❌ Connection error: ${err.message}`);
-        addLog(`💡 Verifica que el servidor esté corriendo en ${socketApi}`);
+        addLog(`💡 Check that the server is running at ${socketApi}`);
         if (!s.active) {
           setIsConnecting(false);
         }

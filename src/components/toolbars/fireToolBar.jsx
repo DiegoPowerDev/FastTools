@@ -33,6 +33,7 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { IconPuzzle } from "@tabler/icons-react";
 import {
   IconLayoutNavbar,
   IconCalculator,
@@ -86,6 +87,17 @@ const iconMap = {
   webanalyzer: HatGlasses,
 };
 
+// === Reloj (aislado para que solo este texto se actualice cada segundo) ===
+function HudClock() {
+  const time = useClock(1000);
+  const pad = (v) => String(v).padStart(2, "0");
+  return (
+    <span className="font-mono tabular-nums">
+      {pad(time.getHours())}:{pad(time.getMinutes())}:{pad(time.getSeconds())}
+    </span>
+  );
+}
+
 // === Sortable Button ===
 function SortableButton({ id, label, theme, textTheme }) {
   const {
@@ -97,12 +109,10 @@ function SortableButton({ id, label, theme, textTheme }) {
     isDragging,
   } = useSortable({ id });
   const [open, setOpen] = useState(false);
-  const Icon = iconMap[label];
+  const Icon = iconMap[label] ?? IconPuzzle; // respaldo si la etiqueta no existe
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-    boxShadow: `0 0 15px 5px ${textTheme}`,
-    color: textTheme,
     backgroundColor: theme,
     color: textTheme,
     opacity: isDragging ? 0 : 1,
@@ -124,7 +134,7 @@ function SortableButton({ id, label, theme, textTheme }) {
               aria-label={label}
               {...listeners}
               {...attributes}
-              className={`relative h-14 w-14 p-2  rounded flex justify-center items-center cursor-grab active:cursor-grabbing touch-none ${
+              className={`ft-tool relative h-14 w-14 p-2 flex justify-center items-center cursor-grab active:cursor-grabbing touch-none ${
                 label === "recorder" || label === "colorpicker"
                   ? "sm:block hidden"
                   : ""
@@ -145,15 +155,14 @@ function SortableButton({ id, label, theme, textTheme }) {
 
 // === Button Overlay (para DragOverlay) ===
 function ButtonOverlay({ label, theme, textTheme }) {
-  const Icon = iconMap[label];
+  const Icon = iconMap[label] ?? IconPuzzle; // respaldo si la etiqueta no existe
   return (
     <div
       style={{
-        boxShadow: `0 0 15px 2px ${textTheme}`,
         color: textTheme,
         backgroundColor: theme,
       }}
-      className="relative h-14 w-14 rounded flex justify-center items-center cursor-grabbing"
+      className="ft-tool ft-tool-lifted relative h-14 w-14 flex justify-center items-center cursor-grabbing"
     >
       <Icon size={40} />
     </div>
@@ -173,7 +182,8 @@ function DroppableArea({ id, items, theme, textTheme }) {
   return (
     <div
       ref={setNodeRef}
-      className="flex flex-wrap gap-2 justify-center items-center min-h-[60px] transition-colors px-4 py-2"
+      data-over={isOver}
+      className="ft-drop flex flex-wrap gap-2 justify-center items-center min-h-[60px] transition-colors px-4 py-2"
       style={{
         borderRadius: "8px",
         width: "100%",
@@ -229,7 +239,6 @@ export default function FireToolBar() {
     setPeriod,
     task,
   } = useFireStore();
-  const time = useClock();
   const router = useRouter();
   const getOut = () => {
     // fireStore.getState().resetStore(); NO SE PORQUE LO PUSE INICIALMENTE, VERIFICAR!
@@ -356,11 +365,6 @@ export default function FireToolBar() {
   const handleDragCancel = () => {
     setActiveId(null);
   };
-  function format(value) {
-    if (value < 10) return `0${value}`;
-    else return value;
-  }
-
   return (
     <DndContext
       onDragStart={handleDragStart}
@@ -384,7 +388,7 @@ export default function FireToolBar() {
           >
             <div className="w-24 flex h-full items-center justify-center p-2">
               <Dialog>
-                <DialogTrigger aria-label="Abrir menú">
+                <DialogTrigger aria-label="Settings">
                   <motion.div
                     whileHover={{
                       rotate: [0, 360],
@@ -405,7 +409,7 @@ export default function FireToolBar() {
                     border: `1px solid ${textTheme}`,
                     backgroundColor: theme,
                   }}
-                  className="w-full bg-black border-white border-2 p-2 md:p-4 overflow-hidden"
+                  className="w-full bg-black border-white border-2 p-2 md:p-4 max-h-[90dvh] overflow-y-auto overscroll-contain"
                 >
                   <DialogHeader>
                     <DialogTitle className="flex justify-center items-center font-bold">
@@ -434,7 +438,8 @@ export default function FireToolBar() {
             >
               <span
                 style={{ textShadow: `0 0 20px ${textTheme}` }}
-                className="text-5xl font-bold text-center"
+                data-text="FAST TOOLS"
+                className="ft-logo text-5xl font-bold text-center"
               >
                 FAST TOOLS
               </span>
@@ -589,8 +594,7 @@ export default function FireToolBar() {
                 }}
                 className="p-2 w-60 rounded inline-flex items-center justify-center text-5xl font-bold"
               >
-                {format(time.getHours())}:{format(time.getMinutes())}:
-                {format(time.getSeconds())}
+                <HudClock />
               </span>
             </div>
             <div className="w-full"></div>

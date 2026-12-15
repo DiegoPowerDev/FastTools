@@ -24,17 +24,17 @@ export default function AuthenticateForm() {
   const handleGoogleLogin = () => {
     loginWithGoogle((res) => {
       if (res.success) {
-        toast.success("Sesión iniciada con Google");
+        toast.success("Signed in with Google");
         setAuthenticate(false);
       } else {
-        console.log(res.error.message);
+        console.error(res.error?.message ?? res.error);
       }
     });
   };
   const handleGithubLogin = () => {
     loginWithGithub((res) => {
       if (res.success) {
-        toast.success("Sesión iniciada con Github");
+        toast.success("Signed in with GitHub");
         setAuthenticate(false);
         return;
       }
@@ -43,8 +43,9 @@ export default function AuthenticateForm() {
         setAuthenticate(false);
         setPendingCred(res.pendingCred);
         setEmailToLink(res.email);
+        return;
       }
-      console.log(res.error.message);
+      console.error(res.error?.message ?? res.error);
     });
   };
 
@@ -119,7 +120,7 @@ export default function AuthenticateForm() {
 
                 <Input
                   type="password"
-                  placeholder="Tu contraseña"
+                  placeholder="Your password"
                   value={passwordToLink}
                   onChange={(e) => setPasswordToLink(e.target.value)}
                 />
@@ -136,7 +137,7 @@ export default function AuthenticateForm() {
                           toast.success("Cuenta vinculada exitosamente");
                           setNeedLink(false);
                         } else {
-                          console.log(res.error.message);
+                          console.error(res.error?.message ?? res.error);
                         }
                       }
                     );

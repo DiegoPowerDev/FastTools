@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { BrushCleaningIcon, ImageUp } from "lucide-react";
+import EmptyState from "@/components/ui/emptyState";
 import toast from "react-hot-toast";
 import { IconClipboard, IconDeviceFloppy } from "@tabler/icons-react";
 import { Button } from "../ui/button";
@@ -107,7 +108,7 @@ const generateDataURL = async () => {
       await navigator.clipboard.writeText(data);
       toast.success("Data URL copiada al clipboard");
     } catch (err) {
-      toast.error("Error al copiar");
+      toast.error("Could not copy");
     }
   };
   // Drag & Drop handlers con contador
@@ -293,7 +294,7 @@ const generateDataURL = async () => {
         className="relative h-14 items-center justify-center flex px-2 w-full"
       >
         <div className="w-12 p-2"></div>
-        <div className=" text-xl w-full font-bold uppercase flex justify-center items-center">
+        <div className="ft-title  text-xl w-full font-bold uppercase flex justify-center items-center">
           CONVERT IMAGE
         </div>
         <button
@@ -344,23 +345,13 @@ const generateDataURL = async () => {
                     />
                   </div>
                 ) : (
-                  <div className="h-full w-full flex flex-col items-center justify-center">
-                    {isDragging ? (
-                      <div className="w-28">
-                        <ImageUp
-                          size={48}
-                          style={{ color: textTheme }}
-                          className="animate-bounce"
-                        />
-                      </div>
-                    ) : (
-                      <div
-                        style={{ color: textTheme }}
-                        className="font-bold select-none opacity-60 text-xl"
-                      >
-                        SELECT OR DRAG IMAGE
-                      </div>
-                    )}
+                  <div className="h-full w-full p-4">
+                    <EmptyState
+                      icon={ImageUp}
+                      active={isDragging}
+                      title={isDragging ? "Drop it!" : "Drop an image or click to browse"}
+                      hint="Convert to WEBP · JPEG · PNG · AVIF · ICO · Data URL"
+                    />
                   </div>
                 )}
               </div>

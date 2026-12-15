@@ -1,4 +1,5 @@
 "use client";
+import { authFetch } from "@/lib/authFetch";
 import {
   Select,
   SelectTrigger,
@@ -44,7 +45,7 @@ export default function VideoTrimmer({ theme, textTheme }) {
 
   async function load() {
     try {
-      const res = await fetch("/api/get-temp-video", {
+      const res = await authFetch("/api/get-temp-video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ uid }),
@@ -167,7 +168,7 @@ export default function VideoTrimmer({ theme, textTheme }) {
 
     try {
       // 1. Obtener firma del servidor
-      const sigResponse = await fetch("/api/get-upload-signature", {
+      const sigResponse = await authFetch("/api/get-upload-signature", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ uid }),
@@ -204,7 +205,6 @@ export default function VideoTrimmer({ theme, textTheme }) {
 
       const data = await uploadResponse.json();
 
-      console.log("Upload response:", data);
 
       if (data.secure_url) {
         setVideoUrl(data.secure_url);
@@ -226,7 +226,7 @@ export default function VideoTrimmer({ theme, textTheme }) {
 
   const deleteTemp = async () => {
     try {
-      await fetch("/api/delete-temp-video", {
+      await authFetch("/api/delete-temp-video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ uid }),
@@ -257,7 +257,7 @@ export default function VideoTrimmer({ theme, textTheme }) {
       toast.loading("Preparing your video...", { id: "download" });
 
       // 1. Obtener URL de descarga
-      const response = await fetch("/api/get-download-url", {
+      const response = await authFetch("/api/get-download-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -287,7 +287,6 @@ export default function VideoTrimmer({ theme, textTheme }) {
 
       const { downloadUrl } = await response.json();
 
-      console.log("Download URL:", downloadUrl);
 
       // 2. Descargar el video
       toast.loading("Downloading video...", { id: "download" });
@@ -302,7 +301,6 @@ export default function VideoTrimmer({ theme, textTheme }) {
 
       // Mostrar tamaño del archivo
       const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
-      console.log(`Downloaded ${format.toUpperCase()}: ${sizeMB} MB`);
 
       // 3. Crear descarga
       const blobUrl = window.URL.createObjectURL(blob);
@@ -402,7 +400,7 @@ export default function VideoTrimmer({ theme, textTheme }) {
         style={{ backgroundColor: theme }}
         className="relative h-14 items-center flex justify-between w-full px-4"
       >
-        <div className="col-end-6 text-xl w-full font-bold uppercase flex justify-center items-center">
+        <div className="ft-title col-end-6 text-xl w-full font-bold uppercase flex justify-center items-center">
           VIDEO TRIMMER
         </div>
         {videoUrl && (

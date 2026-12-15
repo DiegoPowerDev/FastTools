@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/serverAuth";
 import {
   S3Client,
   PutObjectCommand,
@@ -16,6 +17,8 @@ const s3Client = new S3Client({
 // --- SUBIR IMAGEN DE NOTA ---
 export async function POST(req, { params }) {
   const { uid, taskId, noteId } = await params;
+  const { error: authError } = await requireUser(req, uid);
+  if (authError) return authError;
 
   try {
     const formData = await req.formData();
@@ -59,6 +62,8 @@ export async function POST(req, { params }) {
 export async function DELETE(req, { params }) {
   // Nota: Es mejor sacar los params directamente de la URL si tu estructura de archivos lo permite
   const { uid, taskId, noteId } = await params;
+  const { error: authError } = await requireUser(req, uid);
+  if (authError) return authError;
 
   // El Key debe coincidir exactamente con el que usamos en el POST
   const fileName = `fasttools/${uid}/task${taskId}/note${noteId}/image`;

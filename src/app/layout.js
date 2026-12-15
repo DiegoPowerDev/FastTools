@@ -4,6 +4,20 @@ import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import content from "@/content/content.json";
 
+// Tipografía principal: moderna y limpia (interfaz)
+const geist = Geist({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+// Tipografía para inputs, código y datos
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
 const panton = localFont({
   src: [
     { path: "../../public/fonts/PantonRegular.woff", weight: "400" },
@@ -33,7 +47,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${panton.variable} ${tommy.variable}`}>
+    <html lang="en" className={`${panton.variable} ${tommy.variable} ${geist.variable} ${geistMono.variable}`}>
       <head>
         <meta
           name="google-site-verification"
@@ -41,7 +55,7 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body
-        className={`min-h-screen antialiased relative bg-transparent font-tommy`}
+        className={`min-h-screen antialiased relative bg-transparent font-display`}
       >
         {children}
         <Analytics />

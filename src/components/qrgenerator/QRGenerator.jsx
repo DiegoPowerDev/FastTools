@@ -110,7 +110,6 @@ export default function QRGenerator({ theme, textTheme }) {
         ctx.drawImage(logoImg, logoX, logoY, logoWidth, logoHeight);
       }
     } catch {
-      console.log("Text or URL is required");
     }
   };
 
@@ -190,7 +189,7 @@ export default function QRGenerator({ theme, textTheme }) {
 
       setSvgData(patchedSVG);
     } catch (err) {
-      console.log("SVG generation failed", err);
+      console.error("SVG generation failed", err);
     }
   };
 
@@ -223,7 +222,7 @@ export default function QRGenerator({ theme, textTheme }) {
         className={`relative flex h-14 items-center justify-center px-2  w-full`}
       >
         <div className="w-12 p-2"></div>
-        <div className="text-xl  w-full font-bold uppercase flex justify-center items-center">
+        <div className="ft-title text-xl  w-full font-bold uppercase flex justify-center items-center">
           QR GENERATOR
         </div>
         <button

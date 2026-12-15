@@ -14,7 +14,8 @@ import {
   SelectItem,
   SelectValue,
 } from "@/components/ui/select";
-import { BrushCleaningIcon } from "lucide-react";
+import { BrushCleaningIcon, ClipboardPaste } from "lucide-react";
+import EmptyState from "@/components/ui/emptyState";
 export default function ImageColorPicker({ theme, textTheme }) {
   const canvasRef = useRef(null);
   const zoomCanvasRef = useRef(null);
@@ -199,7 +200,7 @@ export default function ImageColorPicker({ theme, textTheme }) {
         className={`relative  h-14 items-center justify-center flex px-2 w-full`}
       >
         <div className="w-12 p-2"></div>
-        <div className="text-xl  w-full font-bold uppercase flex justify-center items-center">
+        <div className="ft-title text-xl  w-full font-bold uppercase flex justify-center items-center">
           COLOR PICKER
         </div>
         <button
@@ -357,11 +358,17 @@ export default function ImageColorPicker({ theme, textTheme }) {
             </div>
           </div>
         ) : (
-          <div
-            className="font-bold select-none text-xl opacity-60"
-            style={{ color: textTheme }}
-          >
-            PASTE AN IMAGE HERE!
+          <div className="w-full h-full p-4">
+            <EmptyState
+              icon={ClipboardPaste}
+              title="Paste an image to pick colors"
+              hint={
+                <>
+                  Copy any image, then press <span className="ft-kbd">⌘ V</span> /{" "}
+                  <span className="ft-kbd">Ctrl V</span>
+                </>
+              }
+            />
           </div>
         )}
       </div>

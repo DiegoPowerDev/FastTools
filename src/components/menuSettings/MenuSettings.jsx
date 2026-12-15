@@ -1,3 +1,4 @@
+import { authFetch } from "@/lib/authFetch";
 import React, { useEffect, useRef, useState } from "react";
 import styles from "../style.module.css";
 import { Button } from "../ui/button";
@@ -13,6 +14,9 @@ import toast from "react-hot-toast";
 import ColorGrill from "./colorGrill";
 import { cn } from "@/lib/utils";
 import ColorGrillMobile from "./colorGrillMobile";
+import ThemePresets from "./ThemePresets";
+import DataBackup from "./DataBackup";
+import { fireStore } from "@/store/fireStore";
 
 export default function MenuSettings() {
   const {
@@ -35,7 +39,7 @@ export default function MenuSettings() {
   const uid = auth.currentUser?.uid;
   async function loadImages() {
     try {
-      const res = await fetch(`/api/upload/${uid}`);
+      const res = await authFetch(`/api/upload/${uid}`);
       if (!res.ok) {
         throw new Error(`Error fetching images: ${res.status}`);
       }
@@ -52,7 +56,6 @@ export default function MenuSettings() {
           list[index] = e.secure_url;
         }
       });
-      console.log(list);
       setImages(list);
     } catch (error) {
       console.error("Error loading images", error);
@@ -76,6 +79,13 @@ export default function MenuSettings() {
     <div className="flex flex-col w-full h-full items-center justify-center md:pb-8">
       <div className="w-full flex flex-col gap-2 md:gap-4 items-center justify-center">
         <div className="w-full h-full flex flex-col items-center justify-center gap-4">
+          <ThemePresets
+            theme={theme}
+            textTheme={textTheme}
+            setTheme={setTheme}
+            setTextTheme={setTextTheme}
+          />
+          <div className="ft-section-label w-full !mb-0">Custom</div>
           <div className="flex w-full h-full gap-2 items-center">
             <Button
               style={{
@@ -274,6 +284,7 @@ export default function MenuSettings() {
             </div>
           )}
         </div>
+        <DataBackup store={fireStore} mode="user" />
       </div>
     </div>
   );
@@ -295,7 +306,7 @@ function BackgroundVideo({
     }
 
     try {
-      const res = await fetch(`/api/get-background-video/${uid}`);
+      const res = await authFetch(`/api/get-background-video/${uid}`);
 
       const data = await res.json();
 
@@ -311,7 +322,6 @@ function BackgroundVideo({
           list[index] = e.secure_url;
         }
       });
-      console.log(data);
       setVideoUrl(list);
     } catch (error) {
       console.error("Error loading video:", error);
@@ -382,7 +392,7 @@ function SimpleVideo({
     setLoading(true);
     try {
       // 1. Obtener la URL de subida firmada desde nuestro servidor
-      const sigResponse = await fetch("/api/get-background-signature", {
+      const sigResponse = await authFetch("/api/get-background-signature", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ uid, id, contentType: file.type }),
@@ -484,14 +494,20 @@ function SimpleVideo({
           className="w-full h-full flex items-center justify-center"
         >
           {videoUrl[id - 1] ? (
+            // Vista previa ligera: solo descarga los metadatos y muestra un
+            // fotograma (#t=1). Se reproduce únicamente al pasar el mouse,
+            // en lugar de tener todos los gameplays sonando a la vez.
             <video
               ref={videoRef}
-              src={videoUrl[id - 1]}
-              autoPlay
+              src={`${videoUrl[id - 1]}#t=1`}
+              preload="metadata"
               loop
               muted
               playsInline
+              disablePictureInPicture
               crossOrigin="anonymous"
+              onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
+              onMouseLeave={(e) => e.currentTarget.pause()}
               className="w-full h-full object-cover"
             />
           ) : (
@@ -536,7 +552,7 @@ function BackgroundImage({
       formData.append("file", file);
       formData.append("slot", slot);
 
-      const res = await fetch(`/api/upload/${uid}`, {
+      const res = await authFetch(`/api/upload/${uid}`, {
         method: "POST",
         body: formData,
       });
@@ -544,7 +560,6 @@ function BackgroundImage({
       if (!res.ok) throw new Error(`Error: ${res.status}`);
 
       const data = await res.json();
-      console.log("✅ Imagen reemplazada:", data);
 
       if (data.secure_url) {
         const url = data.secure_url;

@@ -1,36 +1,158 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+<div align="center">
 
-## Getting Started
+# FastTools
 
-First, run the development server:
+**A customizable developer toolkit — your dev tools, one drag away.**
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+QR codes, JWTs, API requests, color picking, image conversion and more, in one drag-and-drop workspace that syncs across devices.
+
+[**Live demo →**](https://fasttools.vercel.app)
+
+![Next.js](https://img.shields.io/badge/Next.js-16-000?logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-149eca?logo=react)
+![Firebase](https://img.shields.io/badge/Firebase-Auth%20%2B%20Firestore-ffca28?logo=firebase&logoColor=black)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-3-38bdf8?logo=tailwindcss)
+![Cloudflare R2](https://img.shields.io/badge/Cloudflare-R2-f38020?logo=cloudflare&logoColor=white)
+
+![Dragging tools into the workspace](docs/screenshots/demo.gif)
+
+</div>
+
+## Why
+
+Developers jump between a dozen single-purpose websites every day: one to decode a JWT, another for a QR code, another to grab a color from a screenshot. FastTools puts them in a single workspace that you arrange yourself, and keeps your notes, links and palettes with you on every device.
+
+## Features
+
+### Tools
+
+| Tool | What it does |
+| --- | --- |
+| **QR Generator** | Custom colors and size, optional center logo, PNG and SVG export |
+| **JWT** | Encode and decode tokens with HMAC and RSA algorithms, optional expiry |
+| **API Tester** | HTTP requests (any method, headers, JSON body) and WebSocket sessions |
+| **Color Picker** | Paste a screenshot and pick colors with a pixel-level zoom lens |
+| **Image Converter** | Convert to WEBP, JPEG, PNG, AVIF, ICO or a Data URL |
+| **Image Cropper** | Crop to any ratio and export |
+| **Screen Recorder** | Record the screen, with or without system audio |
+| **Video Trimmer** | Trim clips and export MP4, WEBM or GIF *(signed-in users)* |
+| **Web Analyzer** | List and download the images, videos and fonts of any public page |
+| **Notes · Links · Colors** | Personal boards with drag-to-reorder |
+| **Calculator** | With operator precedence and parentheses |
+
+### Workspace
+
+- **Drag and drop** tools between the header and your board, and reorder them ([dnd-kit](https://dndkit.com)).
+- **Two modes, one UI:** guests keep everything in the browser; signed-in users sync through Firestore in real time.
+- **Image and video wallpapers**, with separate desktop and mobile backgrounds. Built to run gameplay-style video backgrounds without hogging the CPU.
+- **Themes:** every border, glow, scrollbar and focus ring follows the theme and accent colors you choose.
+- **Schedule mode** for daily, weekly, monthly and one-off tasks that renew automatically, with notes and images.
+- **Responsive:** two columns on desktop, one on mobile.
+
+| First visit | Workspace | Mobile |
+| --- | --- | --- |
+| ![Welcome screen](docs/screenshots/welcome.png) | ![Workspace with several tools](docs/screenshots/workspace.png) | ![Mobile layout](docs/screenshots/mobile.png) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client["Browser · Next.js + React 19"]
+        UI["Tools & workspace"] --> Store["Zustand stores"]
+    end
+
+    Store -- "guest" --> LS[("localStorage")]
+    Store -- "signed in · partial, debounced writes" --> FS[("Cloud Firestore<br/>stores/{uid}")]
+    UI -- "Firebase ID token" --> API["Next.js Route Handlers"]
+    API -- "verify token<br/>(jose + Google JWKS)" --> API
+    API --> R2[("Cloudflare R2<br/>images · wallpapers")]
+    API --> CL[("Cloudinary<br/>video trimming")]
+    UI -- "presigned upload" --> R2
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Engineering decisions
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+**Conflict-free sync.** The first version rewrote the whole user document on every change, even on each keystroke. With two devices open, the last write could silently overwrite the other device's notes. The store now:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- writes only the fields that changed;
+- batches keystrokes into a single debounced write;
+- never lets an incoming snapshot overwrite a field the user is still editing;
+- flushes pending changes when the tab is hidden.
 
-## Learn More
+**API auth without a service account.** Route handlers verify the Firebase ID token against Google's public keys with [`jose`](https://github.com/panva/jose). No Admin SDK and no secret service-account key are needed. Every user-scoped route checks that the token owner matches the `uid` it touches (`401` without a valid token, `403` for someone else's data).
 
-To learn more about Next.js, take a look at the following resources:
+**SSRF protection.** The public proxy (API Tester) and the Web Analyzer resolve DNS and reject private, loopback and link-local addresses. They validate **every redirect hop**, so a public URL can't bounce the server into its own network.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**Firestore security rules.** Each user can read and write only their own documents ([`firestore.rules`](firestore.rules)).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**Performance with video wallpapers.** Profiled with Chrome DevTools on a 1280×1024 H.264 background:
 
-## Deploy on Vercel
+| Scenario | Before | After |
+| --- | --- | --- |
+| Main thread, idle | 3.3% | **0.3%** |
+| Whole browser, settings gallery open | 34% CPU | **18% CPU** |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+How:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Clocks:** 16 one-second intervals were re-rendering the toolbar and every task. Clocks are now isolated components, and the schedule only mounts when it's used.
+- **Video:** removed a full-screen CSS filter that the GPU recomputed on every frame. The wallpaper pauses when the tab is hidden.
+- **Gallery previews:** they load only metadata and play on hover, instead of auto-playing six videos at once.
+
+**Resilience.** Each tool card is wrapped in an error boundary, so one tool crashing shows a retry card instead of taking down the workspace.
+
+**Design system.** A small CSS layer (`ft-card`, `ft-tool`, `ft-title`…) driven by CSS variables gives the whole app a consistent HUD look:
+
+- it follows the user's theme;
+- animates only `transform` and `opacity`;
+- avoids `backdrop-filter` over video;
+- respects `prefers-reduced-motion`.
+
+**Input that feels native.** Horizontal boards tell a trackpad from a mouse wheel: trackpad gestures keep native momentum and scroll 1:1, while mouse wheels get smooth, larger steps.
+
+## Tech stack
+
+- **Framework:** Next.js 16 (App Router, Turbopack), React 19
+- **State:** Zustand (persisted locally for guests, synced with Firestore for users)
+- **Auth & data:** Firebase Authentication (email with verification, Google, GitHub) and Cloud Firestore
+- **Storage & media:** Cloudflare R2 (S3 API, presigned uploads) and Cloudinary
+- **UI:** Tailwind CSS, Radix UI primitives, Framer Motion, dnd-kit, Tabler and Lucide icons, Geist fonts
+
+## Getting started
+
+```bash
+git clone https://github.com/DiegoPowerDev/FastTools.git
+cd FastTools
+npm install
+cp .env.example .env.local   # then fill in your keys
+npm run dev
+```
+
+Open <http://localhost:3000>. Guest mode works with only the Firebase variables; uploads need R2 and the video trimmer needs Cloudinary.
+
+| Variable | Used for |
+| --- | --- |
+| `NEXT_PUBLIC_FIREBASE_*` | Firebase Auth and Firestore (client config) |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | Image and wallpaper storage |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Video trimming |
+
+Deploy the security rules with the Firebase console, or with `firebase deploy --only firestore:rules`.
+
+## Project structure
+
+```text
+src/
+├── app/                 # Next.js routes: / (guest), /welcome (signed in), /api/*
+├── components/
+│   ├── <tool>/          # one folder per tool
+│   ├── tables/          # the workspace grid (guest & user)
+│   ├── toolbars/        # header + toolbar with drag and drop
+│   ├── onboarding/      # first-visit welcome and empty states
+│   └── ui/              # shared primitives (button, input, dialog…)
+├── store/               # Zustand stores, defaults and data migrations
+├── lib/                 # authFetch, server auth, SSRF-safe fetch
+└── hooks/               # useClock, useHorizontalWheel
+```
+
+## Author
+
+Designed and developed by **Diego Torres** — [portfolio](https://diegotorres-portfoliodev.vercel.app) · [GitHub](https://github.com/DiegoPowerDev)

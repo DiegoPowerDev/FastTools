@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/serverAuth";
 import {
   S3Client,
   PutObjectCommand,
@@ -17,6 +18,8 @@ const s3Client = new S3Client({
 // --- SUBIR IMAGEN DE TAREA ---
 export async function POST(req, { params }) {
   const { uid, taskId } = await params;
+  const { error: authError } = await requireUser(req, uid);
+  if (authError) return authError;
 
   try {
     const formData = await req.formData();
@@ -57,6 +60,8 @@ export async function POST(req, { params }) {
 // --- BORRAR TODO LO RELACIONADO A UNA TAREA ---
 export async function DELETE(req, { params }) {
   const { uid, taskId } = await params;
+  const { error: authError } = await requireUser(req, uid);
+  if (authError) return authError;
   const folderPath = `fasttools/${uid}/task${taskId}/`;
 
   try {

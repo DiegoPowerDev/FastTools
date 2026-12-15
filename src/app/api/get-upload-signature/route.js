@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/serverAuth";
 import { NextResponse } from "next/server";
 import { v2 as cloudinary } from "cloudinary";
 
@@ -14,15 +15,16 @@ export async function POST(req) {
     if (!uid) {
       return NextResponse.json({ error: "Missing uid" }, { status: 400 });
     }
+    const { error: authError } = await requireUser(req, uid);
+    if (authError) return authError;
 
     // Primero, eliminar videos previos
     try {
       await cloudinary.api.delete_resources_by_prefix(`fasttools/${uid}/temp`, {
         resource_type: "video",
       });
-      console.log("✅ Previous videos deleted");
-    } catch (deleteError) {
-      console.log("No previous files to delete or error:", deleteError.message);
+    } catch {
+      // No había videos previos: no es un error
     }
 
     // Generar timestamp y firma
@@ -39,7 +41,6 @@ export async function POST(req) {
       process.env.CLOUDINARY_API_SECRET
     );
 
-    console.log("Generated signature for:", `${folder}/${publicId}`);
 
     return NextResponse.json({
       signature,

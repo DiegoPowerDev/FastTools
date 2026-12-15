@@ -48,7 +48,7 @@ export default function Task({ task }) {
     restoreTask,
     updateEndDateTask,
   } = useFireStore();
-  const time = useClock();
+  const time = useClock(30000);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [newEndDate, setNewEndDate] = useState("");
@@ -275,7 +275,7 @@ export default function Task({ task }) {
                                 onClick={() =>
                                   downloadImage(
                                     task.image,
-                                    task.name ?? "imagen"
+                                    task.name ?? "image"
                                   )
                                 }
                                 variant="ghost"
@@ -556,7 +556,7 @@ export default function Task({ task }) {
                                         onClick={() =>
                                           downloadImage(
                                             note.imageUrl,
-                                            note.title ?? "imagen"
+                                            note.title ?? "image"
                                           )
                                         }
                                         variant="ghost"
@@ -684,7 +684,6 @@ export default function Task({ task }) {
                           style={{ color: theme, backgroundColor: textTheme }}
                           className="w-full h-10 font-bold active:opacity-50 duration-300 rounded"
                           onClick={async () => {
-                            console.log(task.id);
                             setOpenForm(false);
                             await addNote(task.id, {
                               text: comment,

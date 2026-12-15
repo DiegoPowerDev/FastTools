@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/serverAuth";
 import { NextResponse } from "next/server";
 import { v2 as cloudinary } from "cloudinary";
 
@@ -14,6 +15,8 @@ export async function POST(req) {
     if (!uid) {
       return NextResponse.json({ error: "Missing uid" }, { status: 400 });
     }
+    const { error: authError } = await requireUser(req, uid);
+    if (authError) return authError;
 
     const list = await cloudinary.search
       .expression(`folder:fasttools/${uid}/temp AND resource_type:video`)
@@ -22,11 +25,9 @@ export async function POST(req) {
       .execute();
 
     if (list.resources.length === 0) {
-      console.log("No video found for uid:", uid);
       return NextResponse.json({ exists: false });
     }
 
-    console.log("✅ Video found:", list.resources[0].public_id);
 
     return NextResponse.json({
       exists: true,

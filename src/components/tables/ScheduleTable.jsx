@@ -9,16 +9,11 @@ import { useClock } from "@/hooks/useClock";
 
 export default function ScheduleTable() {
   const { task, updateExpiredTasks, period, completed } = useFireStore();
-  const time = useClock();
+  const time = useClock(30000);
   const [open, setOpen] = useState(false);
   const { theme, textTheme } = useFireStore();
-  useEffect(() => {
-    updateExpiredTasks();
-    const interval = setInterval(() => {
-      updateExpiredTasks();
-    }, 60 * 1000);
-    return () => clearInterval(interval);
-  }, [updateExpiredTasks]);
+  // La renovación de tareas vencidas vive en app/welcome/page.jsx para que
+  // funcione aunque esta tabla no esté montada (modo herramientas).
 
   const taskList = () => {
     if (period === "all") {

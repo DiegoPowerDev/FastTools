@@ -157,17 +157,23 @@ const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
   return (
     <div
       style={{ border: `2px solid ${theme}`, color: textTheme }}
-      className=" h-full rounded-xl overflow-hidden shadow-2xl"
+      className="h-full rounded-xl overflow-hidden shadow-2xl flex flex-col"
     >
-      <div className="h-full  grid grid-cols-1 md:grid-cols-2 grid-rows-[1fr_3fr] md:grid-rows-1">
+      <div
+        style={{ backgroundColor: theme }}
+        className="h-14 shrink-0 flex items-center justify-center px-2 w-full"
+      >
+        <div className="ft-title text-xl font-bold uppercase">Calculator</div>
+      </div>
+      <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 grid-rows-[1fr_3fr] md:grid-rows-1">
         <div
           style={{
             backgroundColor: "black",
           }}
           className="  h-full grid grid-rows-[auto,1fr]"
         >
-          <div className="flex w-full md:p-4 text-sm md:text-xl items-center justify-center font-semibold tracking-wider">
-            RESULT
+          <div className="flex w-full px-4 pt-2 md:pt-3 font-mono text-[11px] uppercase tracking-widest text-white/40">
+            result
           </div>
           <div className="flex flex-col items-center justify-center md:pb-12">
             {result ? (

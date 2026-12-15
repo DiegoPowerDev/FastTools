@@ -1,6 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { useFireStore } from "@/store/fireStore";
+import { useShallow } from "zustand/react/shallow";
 import { getAuth, onAuthStateChanged } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import UserFooter from "@/components/footer/UserFooter";
@@ -12,7 +13,14 @@ import UserToasterClient from "@/components/toast/UserToasterClient";
 import ScheduleTable from "@/components/tables/ScheduleTable";
 
 export default function Page() {
-  const { loadUserData, uid, mode } = useFireStore();
+  const { loadUserData, uid, mode, updateExpiredTasks } = useFireStore(
+    useShallow((s) => ({
+      loadUserData: s.loadUserData,
+      uid: s.uid,
+      mode: s.mode,
+      updateExpiredTasks: s.updateExpiredTasks,
+    }))
+  );
 
   const router = useRouter();
 
@@ -23,7 +31,6 @@ export default function Page() {
         const unsubFirestore = loadUserData();
         window.__UNSUB_FIRESTORE__ = unsubFirestore;
       } else {
-        console.log("No hay usuario autenticado");
 
         if (window.__UNSUB_FIRESTORE__) {
           window.__UNSUB_FIRESTORE__();
@@ -41,6 +48,15 @@ export default function Page() {
       }
     };
   }, [router, loadUserData]);
+
+  // Renueva tareas vencidas (diarias/semanales/mensuales) cada minuto,
+  // esté o no abierta la agenda.
+  useEffect(() => {
+    if (!uid) return;
+    updateExpiredTasks();
+    const interval = setInterval(updateExpiredTasks, 60 * 1000);
+    return () => clearInterval(interval);
+  }, [uid, updateExpiredTasks]);
 
   return (
     <>
@@ -71,13 +87,13 @@ export default function Page() {
               >
                 <UserTable />
               </div>
-              <div
-                className={`w-full  ${
-                  mode === "schedule" ? "flex flex-col flex-1" : "hidden"
-                }`}
-              >
-                <ScheduleTable />
-              </div>
+              {/* La agenda solo se monta cuando se usa: sus relojes y
+                  animaciones no consumen CPU en modo herramientas */}
+              {mode === "schedule" && (
+                <div className="w-full flex flex-col flex-1">
+                  <ScheduleTable />
+                </div>
+              )}
             </div>
             <UserFooter />
           </>

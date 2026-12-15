@@ -1,4 +1,5 @@
 "use client";
+import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
 import {
   Dialog,
   DialogContent,
@@ -26,21 +27,7 @@ export default function LinksMobile({ links, setLinks, theme, textTheme }) {
     setIsValid(true);
   }, [icono]);
 
-  useEffect(() => {
-    const scrollContainer = scrollRef.current;
-    if (!scrollContainer) return;
-
-    const handleWheel = (e) => {
-      if (scrollContainer.scrollWidth > scrollContainer.clientWidth) {
-        e.preventDefault();
-        const scrollSpeed = 5.5;
-        scrollContainer.scrollLeft += e.deltaY * scrollSpeed;
-      }
-    };
-
-    scrollContainer.addEventListener("wheel", handleWheel, { passive: false });
-    return () => scrollContainer.removeEventListener("wheel", handleWheel);
-  }, []);
+  useHorizontalWheel(scrollRef);
 
   useEffect(() => {
     if (!editForm) {
@@ -59,7 +46,7 @@ export default function LinksMobile({ links, setLinks, theme, textTheme }) {
         }}
         className={`relative  h-14 items-center justify-center grid grid-cols-6 grid-rows-1 w-full`}
       >
-        <div className="col-start-1 col-end-6 text-xl  w-full font-bold uppercase flex justify-center items-center">
+        <div className="ft-title col-start-1 col-end-6 text-xl  w-full font-bold uppercase flex justify-center items-center">
           LINKS
         </div>
         <button

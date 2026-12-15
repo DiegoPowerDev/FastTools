@@ -4,7 +4,8 @@ import ReactCrop from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import { useDropzone } from "react-dropzone";
 import { Button } from "@/components/ui/button";
-import { BrushCleaningIcon, ImageUpscale } from "lucide-react";
+import { BrushCleaningIcon, Crop, ImageUpscale } from "lucide-react";
+import EmptyState from "@/components/ui/emptyState";
 import { IconDeviceFloppy } from "@tabler/icons-react";
 import toast from "react-hot-toast";
 
@@ -200,7 +201,7 @@ export default function ImageCropper({ theme, textTheme }) {
         className={`relative  h-14 items-center justify-center flex px-2  w-full`}
       >
         <div className="w-12 p-2"></div>
-        <div className="text-xl  w-full font-bold uppercase flex justify-center items-center">
+        <div className="ft-title text-xl  w-full font-bold uppercase flex justify-center items-center">
           IMAGE CROPPER
         </div>
         <button
@@ -223,23 +224,13 @@ export default function ImageCropper({ theme, textTheme }) {
           {...getRootProps()}
           className="h-full  cursor-pointer w-full flex gap-4 items-center justify-center"
         >
-          <div className="h-full w-full flex flex-col items-center justify-center font-bold">
-            {isDragActive ? (
-              <div className="w-28">
-                <ImageUpscale
-                  size={48}
-                  style={{ color: textTheme }}
-                  className="animate-bounce"
-                />
-              </div>
-            ) : (
-              <div
-                style={{ color: textTheme }}
-                className="font-bold select-none opacity-60 text-xl"
-              >
-                SELECT OR DRAG IMAGE
-              </div>
-            )}
+          <div className="h-full w-full p-4">
+            <EmptyState
+              icon={isDragActive ? ImageUpscale : Crop}
+              active={isDragActive}
+              title={isDragActive ? "Drop it!" : "Drop an image or click to browse"}
+              hint="Crop to any ratio and export"
+            />
           </div>
         </div>
       ) : (
@@ -287,7 +278,7 @@ export default function ImageCropper({ theme, textTheme }) {
                     await navigator.clipboard.writeText(base64);
                     toast("Base64 copied!");
                   } catch {
-                    console.log("Could not copy. Base64 generated.");
+                    toast.error("Could not copy to clipboard");
                   }
                 }}
               >

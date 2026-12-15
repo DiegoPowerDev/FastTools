@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/serverAuth";
 // /api/get-background-signature.js
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -17,6 +18,11 @@ export async function POST(req) {
 
     if (!uid || !id) {
       return Response.json({ error: "Missing uid or id" }, { status: 400 });
+    }
+    const { error: authError } = await requireUser(req, uid);
+    if (authError) return authError;
+    if (!/^\d{1,2}$/.test(String(id))) {
+      return Response.json({ error: "Invalid id" }, { status: 400 });
     }
 
     const fileName = `fasttools/${uid}/video${id}`;

@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/serverAuth";
 import { v2 as cloudinary } from "cloudinary";
 
 cloudinary.config({
@@ -15,6 +16,8 @@ export async function POST(req) {
     if (!file || !uid) {
       return Response.json({ error: "Missing parameters" }, { status: 400 });
     }
+    const { error: authError } = await requireUser(req, uid);
+    if (authError) return authError;
 
     const buffer = Buffer.from(await file.arrayBuffer());
 
@@ -43,7 +46,7 @@ export async function POST(req) {
       url: upload.secure_url,
     });
   } catch (error) {
-    console.log(error);
+    console.error(error);
     return Response.json({ error: String(error) }, { status: 500 });
   }
 }

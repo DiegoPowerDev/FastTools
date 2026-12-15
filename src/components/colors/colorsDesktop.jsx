@@ -1,4 +1,5 @@
 "use client";
+import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
 
 import {
   Tooltip,
@@ -351,21 +352,7 @@ export default function ColorsDesktop({
     return colorStr;
   };
 
-  useEffect(() => {
-    const scrollContainer = scrollRef.current;
-    if (!scrollContainer) return;
-
-    const handleWheel = (e) => {
-      if (scrollContainer.scrollWidth > scrollContainer.clientWidth) {
-        e.preventDefault();
-        const scrollSpeed = 4.0;
-        scrollContainer.scrollLeft += e.deltaY * scrollSpeed;
-      }
-    };
-
-    scrollContainer.addEventListener("wheel", handleWheel, { passive: false });
-    return () => scrollContainer.removeEventListener("wheel", handleWheel);
-  }, []);
+  useHorizontalWheel(scrollRef);
 
   useEffect(() => {
     if (!editForm) {
@@ -390,7 +377,7 @@ export default function ColorsDesktop({
         >
           {!displayColors ? <IconEyeClosed size={40} /> : <IconEye size={40} />}
         </div>
-        <div className=" text-xl  w-full font-bold uppercase flex justify-center items-center">
+        <div className="ft-title  text-xl  w-full font-bold uppercase flex justify-center items-center">
           Colors
         </div>
         <button

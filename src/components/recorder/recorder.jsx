@@ -123,71 +123,57 @@ export default function Recorder({ theme, textTheme }) {
           }}
           className="h-14 items-center justify-center flex w-full"
         >
-          <div className="text-xl font-bold uppercase">Screen Recorder</div>
+          <div className="ft-title text-xl font-bold uppercase">Screen Recorder</div>
         </div>
 
         <div className="h-full p-4 grid grid-cols-2 md:gap-x-5 gap-x-4">
           <div className="flex items-center justify-center">
             <button
-              style={{
-                backgroundColor: theme,
-              }}
               onClick={videoRecorder}
-              className={`flex h-full flex-col w-full items-center justify-center transform duration-300 bg-red-800 rounded-lg font-bold hover:scale-105  hover:text-white text-black hover:opacity-90 ${grabando}`}
+              data-active={!!grabando}
+              className="ft-tile p-3"
             >
-              <div className="bg-white rounded-full p-2">
-                <IconScreenShare
-                  className="h-10 w-10"
-                  color="black"
-                  stroke={2}
-                />
-              </div>
-              {grabando && (
-                <div className="text-center" style={{ color: textTheme }}>
-                  Recording
-                  <motion.span
-                    key={dotCount}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.3 }}
-                  >
-                    {".".repeat(dotCount)}
-                  </motion.span>
-                </div>
-              )}
+              <IconScreenShare className="h-10 w-10" stroke={1.5} />
+              <span className="font-semibold tracking-wide">Screen</span>
+              <span className="font-mono text-[11px] text-white/60">
+                {grabando ? (
+                  <>
+                    Recording
+                    <motion.span key={dotCount} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                      {".".repeat(dotCount)}
+                    </motion.span>
+                  </>
+                ) : (
+                  "Video only"
+                )}
+              </span>
             </button>
           </div>
 
           <div className="flex items-center justify-center">
             <button
-              style={{
-                backgroundColor: theme,
-              }}
               onClick={videoAndAudioRecorder}
-              className={`flex h-full flex-col w-full items-center justify-center transform duration-300 bg-red-800 rounded-lg font-bold hover:scale-105  hover:text-white hover:opacity-90 text-black ${filmando}`}
+              data-active={!!filmando}
+              className="ft-tile p-3"
             >
-              <div className="flex items-center gap-2 bg-white rounded-full p-2">
-                <IconScreenShare
-                  className="h-10 w-10"
-                  color="black"
-                  stroke={2}
-                />
-                <div className="text-black text-3xl">+</div>
-                <IconVolume className="h-10 w-10" color="black" stroke={2} />
-              </div>
-              {filmando && (
-                <div className="text-center" style={{ color: textTheme }}>
-                  Recording{" "}
-                  <motion.span
-                    key={dotCount}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.3 }}
-                  >
-                    {".".repeat(dotCount)}
-                  </motion.span>
-                </div>
-              )}
+              <span className="flex items-center gap-1">
+                <IconScreenShare className="h-10 w-10" stroke={1.5} />
+                <span className="text-2xl opacity-60">+</span>
+                <IconVolume className="h-10 w-10" stroke={1.5} />
+              </span>
+              <span className="font-semibold tracking-wide">Screen + audio</span>
+              <span className="font-mono text-[11px] text-white/60">
+                {filmando ? (
+                  <>
+                    Recording
+                    <motion.span key={dotCount} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                      {".".repeat(dotCount)}
+                    </motion.span>
+                  </>
+                ) : (
+                  "Video with system audio"
+                )}
+              </span>
             </button>
           </div>
         </div>
@@ -199,7 +185,7 @@ export default function Recorder({ theme, textTheme }) {
               style={{ backgroundColor: theme, color: textTheme }}
               className="px-6 py-2 rounded-lg flex items-center gap-2 transform duration-300 hover:opacity-70"
             >
-              <IconPlayerStop className="w-6 h-6" /> Detener grabación
+              <IconPlayerStop className="w-6 h-6" /> Stop recording
             </button>
           </div>
         )}

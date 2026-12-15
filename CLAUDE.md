@@ -1,0 +1,39 @@
+# FastTools — reglas fijas del proyecto
+
+Panel personal de herramientas para desarrolladores (Next.js 16 + React 19 + Tailwind + Zustand + Firebase).
+Estas reglas no se rompen al hacer cambios.
+
+## 1. Datos del usuario: intocables
+- Las **notas, colores, links, tareas (schedule) e imágenes/videos subidos** del usuario deben conservarse siempre.
+- Nunca resetear, sobrescribir con valores por defecto ni borrar estos datos, ni en Firestore (`stores/{uid}`) ni en `localStorage` (`pagestorage`).
+- Si cambia la forma de los datos (nuevos campos, renombres), hacer una migración que conserve lo existente.
+- Al probar con la cuenta real: se pueden **activar/desactivar herramientas** (moverlas entre áreas), pero no editar ni borrar datos.
+
+## 2. Diseño: estilo gamer / programador / diseñador
+- Estética HUD oscura con acentos neón: esquinas tipo mira, títulos `// TÍTULO`, botones con esquinas recortadas.
+- Tipografías: Geist (`font-display`, interfaz) y Geist Mono (`font-mono`, inputs y datos). Modernas, no retro.
+- Sistema de diseño en `src/app/globals.css` (clases `ft-card`, `ft-panel`, `ft-title`, `ft-tool`, `ft-drop`, `ft-logo`).
+- Todo componente nuevo debe respetar el tema activo: usar `var(--ft-theme)` / `var(--ft-text)` (los publica `ThemeVars`), no colores fijos.
+
+## 2b. Rendimiento (fondos de video)
+- Nada de `filter`, `backdrop-filter` ni animaciones infinitas sobre o junto al video de fondo.
+- Animar solo `transform`/`opacity`; efectos costosos solo en hover.
+- Nada de relojes/intervalos que re-rendericen componentes grandes: aislar en componentes pequeños (`useClock(intervalMs)`).
+- Previews de video: `preload="metadata"`, sin autoplay.
+
+## 3. Arrastre entre áreas
+- Las herramientas se activan arrastrando su botón del **header** (`headerArea`) a la **barra** (`toolbarArea`) y viceversa, con dnd-kit. También se reordenan dentro de cada área.
+- Cada herramienta en `toolbarArea` se muestra como tarjeta. Esta mecánica se mantiene.
+
+## 4. Layout
+- Tarjetas en **2 columnas en escritorio** (`md:` y superior) y **1 columna en móvil**.
+
+## 5. Fondos de pantalla
+- Se mantiene el soporte de fondo como **imagen** y como **video** (`backgroundType`), con fondo separado para escritorio y móvil.
+
+## 6. Temas de color
+- El usuario puede cambiar el color de tema (`theme`) y de texto (`textTheme`); toda la interfaz responde a ellos.
+
+## Notas técnicas
+- Dos modos con la misma interfaz: visitante (`/`, `src/store/PageStore.js`, localStorage) y con cuenta (`/welcome`, `src/store/fireStore.js`, Firestore). Un cambio de funcionalidad debe aplicarse a ambos cuando corresponda.
+- Nunca escribir credenciales en el código ni en archivos del repo; los secretos van en `.env.local` (ignorado por git).

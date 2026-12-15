@@ -1,10 +1,11 @@
+import { safeFetch } from "@/lib/safeUrl";
 import { NextResponse } from "next/server";
 
 export async function POST(request) {
   try {
     const { url } = await request.json();
 
-    const response = await fetch(url);
+    const response = await safeFetch(url);
     const blob = await response.blob();
     const buffer = await blob.arrayBuffer();
 
@@ -12,7 +13,9 @@ export async function POST(request) {
       headers: {
         "Content-Type":
           response.headers.get("content-type") || "application/octet-stream",
-        "Content-Disposition": `attachment; filename="${url.split("/").pop()}"`,
+        "Content-Disposition": `attachment; filename="${
+          (new URL(url).pathname.split("/").pop() || "file").replace(/[^\w.\-]/g, "_")
+        }"`,
       },
     });
   } catch (error) {
