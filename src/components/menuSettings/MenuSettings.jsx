@@ -29,6 +29,7 @@ export default function MenuSettings() {
     setTextTheme,
     setBackground,
     setMobileBackground,
+    mobileBackground,
     colors,
     setBackgroundType,
     restMinutes,
@@ -194,7 +195,10 @@ export default function MenuSettings() {
             style={{ backgroundColor: theme, color: textTheme }}
           >
             <div></div>
-            <div className="font-bold">FONDO DE PANTALLA</div>
+            <div className="font-bold">
+              <span className="hidden md:inline">FONDO DE PANTALLA</span>
+              <span className="md:hidden">FONDO DEL MÓVIL</span>
+            </div>
             <button className="bg-white text-black rounded h-10 w-10 items-center justify-center flex">
               <IconPencil
                 onClick={() => setEditable(!editable)}
@@ -239,6 +243,10 @@ export default function MenuSettings() {
             </Button>
           </div>
 
+          <p className="md:hidden w-full font-mono text-[11px] text-white/60">
+            En el móvil el fondo es una imagen: elige una vertical. No cambia el
+            fondo del escritorio.
+          </p>
           {video ? (
             <BackgroundVideo
               uid={uid}
@@ -254,7 +262,7 @@ export default function MenuSettings() {
                 backgroundColor: theme,
                 color: textTheme,
               }}
-              className="w-full h-40 flex  overflow-hidden items-center justify-center"
+              className="w-full md:h-40 min-h-40 flex  overflow-hidden items-center justify-center"
             >
               {loading ? (
                 <div
@@ -262,7 +270,7 @@ export default function MenuSettings() {
                   className="animate-spin rounded-full h-6 w-6"
                 ></div>
               ) : (
-                <div className="w-full h-full grid md:grid-cols-4 md:grid-rows-3 grid-cols-2 place-content-center md:gap-1">
+                <div className="w-full h-full grid md:grid-cols-4 md:grid-rows-3 grid-cols-4 gap-1.5 p-1.5 md:p-0 place-content-center md:gap-1">
                   {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((e, i) => (
                     <div
                       key={i}
@@ -280,6 +288,7 @@ export default function MenuSettings() {
                           slot={e}
                           setBackground={setBackground}
                           setMobileBackground={setMobileBackground}
+                          mobileBackground={mobileBackground}
                         />
                       </div>
                     </div>
@@ -552,10 +561,14 @@ function BackgroundImage({
   setBackground,
   setBackgroundType,
   setMobileBackground,
+  mobileBackground,
   setImages,
   slot,
   uid,
 }) {
+  const url = image[slot - 1];
+  const base = (u) => (u || "").split("?")[0];
+  const isMobileCurrent = !!url && base(url) === base(mobileBackground);
   const [uploading, setUploading] = useState(false);
 
   async function replaceImage(file) {
@@ -698,7 +711,7 @@ function BackgroundImage({
         onClick={
           !modo && image[slot - 1]
             ? () => {
-                setBackgroundType("image");
+                // Solo el fondo del móvil: el tipo (imagen/video) es del escritorio
                 setMobileBackground(image[slot - 1]);
                 toast((t) => (
                   <span className="flex items-center justify-center gap-4">
@@ -728,19 +741,25 @@ function BackgroundImage({
 
         <label
           htmlFor={modo ? `image-mobile-${slot}` : undefined}
-          className={`w-full h-12 flex items-center justify-center ${
+          aria-label={
+            modo ? `Subir imagen ${slot}` : `Usar imagen ${slot} de fondo en el móvil`
+          }
+          className={`relative w-full aspect-[9/16] flex items-center justify-center overflow-hidden rounded-[3px] ${
             modo ? "cursor-pointer" : ""
           }`}
+          style={{
+            outline: isMobileCurrent
+              ? `2px solid ${textTheme}`
+              : `1px solid ${textTheme}${modo ? "" : "55"}`,
+            boxShadow: isMobileCurrent ? `0 0 14px -2px ${textTheme}` : undefined,
+          }}
         >
           {image[slot - 1] ? (
             <img
-              style={{
-                border: `${!modo ? "1" : "2"}px solid ${textTheme}`,
-                opacity: uploading ? 0.5 : 1,
-              }}
+              style={{ opacity: uploading ? 0.5 : 1 }}
               src={image[slot - 1]}
               alt={`Imagen ${slot}`}
-              className="object-contain h-full w-full"
+              className="object-cover h-full w-full"
             />
           ) : (
             <div

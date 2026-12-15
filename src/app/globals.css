@@ -461,6 +461,134 @@ html {
     white-space: nowrap;
   }
 
+  /* ---------- MÓVIL: barras fijas, navegación inferior y panel ----------
+     Fondos opacos (sin backdrop-filter) y solo transform/opacity. */
+  .ft-mbar {
+    color: var(--ft-text);
+    background: color-mix(in srgb, var(--ft-theme) 92%, black);
+    box-shadow:
+      0 1px 0 color-mix(in srgb, var(--ft-text) 45%, transparent),
+      0 10px 24px -14px var(--ft-text);
+  }
+  .ft-mbar-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow:
+      0 -1px 0 color-mix(in srgb, var(--ft-text) 45%, transparent),
+      0 -10px 24px -14px var(--ft-text);
+  }
+  .ft-mbtn {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    color: var(--ft-text);
+    border: 1px solid color-mix(in srgb, var(--ft-text) 40%, transparent);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--ft-text) 8%, transparent);
+    transition: transform 0.15s var(--ft-ease);
+  }
+  .ft-mbtn:active {
+    transform: scale(0.92);
+  }
+  .ft-mnav-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    color: var(--ft-text);
+    opacity: 0.55;
+    font-family: var(--font-mono), monospace;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    transition: opacity 0.2s var(--ft-ease);
+  }
+  .ft-mnav-item[data-active="true"] {
+    opacity: 1;
+  }
+  /* Barra inclinada sobre la pestaña activa */
+  .ft-mnav-item[data-active="true"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 2.25rem;
+    height: 3px;
+    background: var(--ft-text);
+    box-shadow: 0 0 10px var(--ft-text);
+    transform: translateX(-50%) skewX(-30deg);
+  }
+  .ft-mnav-main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    width: 6.75rem;
+    height: 4.25rem;
+    margin-top: -1.1rem;
+    color: var(--ft-text);
+    background: var(--ft-theme);
+    border: 1px solid var(--ft-text);
+    clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+    box-shadow: inset 0 0 18px -6px var(--ft-text);
+    transition: transform 0.15s var(--ft-ease);
+  }
+  .ft-mnav-main:active {
+    transform: scale(0.95);
+  }
+  .ft-mnav-hint {
+    animation: ft-nudge 2.4s var(--ft-ease) 4;
+  }
+  .ft-mbadge {
+    position: absolute;
+    top: -0.35rem;
+    right: -0.6rem;
+    min-width: 1.1rem;
+    height: 1.1rem;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    background: var(--ft-text);
+    color: var(--ft-theme);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .ft-mnav-main .ft-mbadge {
+    top: 0.3rem;
+    right: 0.6rem;
+  }
+  .ft-mchip {
+    color: var(--ft-text);
+    background: color-mix(in srgb, var(--ft-text) 8%, transparent);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 0.3rem 0.65rem;
+  }
+  .ft-mchip:active {
+    transform: scale(0.95);
+  }
+  .ft-sheet {
+    color: var(--ft-text);
+    background: color-mix(in srgb, var(--ft-theme) 94%, black);
+    border-radius: 0;
+  }
+  .ft-noscrollbar {
+    scrollbar-width: none;
+  }
+  .ft-noscrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   /* Pista: los botones del header "llaman" a ser arrastrados (solo 1ª visita) */
   .ft-hint-pulse .ft-tool {
     animation: ft-nudge 2.4s var(--ft-ease) infinite;

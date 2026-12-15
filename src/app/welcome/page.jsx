@@ -97,7 +97,7 @@ export default function Page() {
               {/* La agenda solo se monta cuando se usa: sus relojes y
                   animaciones no consumen CPU en modo herramientas */}
               {mode === "schedule" && (
-                <div className="ft-restable w-full flex flex-col flex-1">
+                <div className="ft-restable w-full flex flex-col flex-1 max-md:pb-24">
                   <ScheduleTable />
                 </div>
               )}

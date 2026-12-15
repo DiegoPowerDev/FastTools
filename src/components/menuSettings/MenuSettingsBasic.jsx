@@ -178,6 +178,8 @@ export default function MenuSettingsBasic({
 
             <div className="w-5/6">
               <Input
+                aria-label="URL del fondo del móvil"
+                placeholder="URL de una imagen vertical"
                 value={newMobileBackground}
                 onChange={(e) => setNewMobileBackground(e.target.value)}
               />
@@ -185,7 +187,7 @@ export default function MenuSettingsBasic({
                 style={{ backgroundColor: theme, color: textTheme }}
                 className="text-white w-full bg-black border-2 border-white flex  items-center justify-center gap-2"
                 onClick={() => {
-                  if (newBackground === "") {
+                  if (newMobileBackground === "") {
                     setMobileBackground("/icono.png");
                   } else {
                     setMobileBackground(newMobileBackground);

@@ -53,6 +53,13 @@ import {
   CalendarClock,
 } from "lucide-react";
 import { Button } from "../ui/button";
+import MobileShell from "./MobileShell";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import {
+  SquaresFourIcon,
+  CalendarCheckIcon,
+  SignOutIcon,
+} from "@phosphor-icons/react";
 
 // === Reloj (aislado para que solo este texto se actualice cada segundo) ===
 function HudClock() {
@@ -66,7 +73,7 @@ function HudClock() {
 }
 
 // === Sortable Button ===
-function SortableButton({ id, label, theme, textTheme, area, onToggle }) {
+function SortableButton({ id, label, theme, textTheme, area, onToggle, big = false }) {
   const {
     attributes,
     listeners,
@@ -84,6 +91,34 @@ function SortableButton({ id, label, theme, textTheme, area, onToggle }) {
     opacity: isDragging ? 0 : 1,
   };
 
+  const button = (
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...listeners}
+      {...attributes}
+      aria-label={`${area === "headerArea" ? "Agregar" : "Ocultar"} ${TOOL_NAMES[label] ?? label}`}
+      title=""
+      onClick={onToggle}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onToggle?.();
+        }
+      }}
+      className={`ft-tool relative ${big ? "h-[62px] w-[62px]" : "h-14 w-14"} p-1 flex justify-center items-center cursor-grab active:cursor-grabbing touch-none ${
+        label === "recorder" || label === "colorpicker"
+          ? big ? "hidden" : "sm:flex hidden"
+          : ""
+      }`}
+    >
+      <ToolGlyph label={label} />
+    </div>
+  );
+
+  // En el panel móvil no hay tooltip: en táctil se quedaría abierto
+  if (big) return button;
+
   return (
     <TooltipProvider delayDuration={1}>
       <Tooltip open={open} onOpenChange={(v) => setOpen(v)}>
@@ -94,28 +129,7 @@ function SortableButton({ id, label, theme, textTheme, area, onToggle }) {
               setTimeout(() => setOpen(false), 0);
             }}
           >
-            <div
-              ref={setNodeRef}
-              style={style}
-              {...listeners}
-              {...attributes}
-              aria-label={`${area === "headerArea" ? "Agregar" : "Ocultar"} ${TOOL_NAMES[label] ?? label}`}
-              title=""
-              onClick={onToggle}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onToggle?.();
-                }
-              }}
-              className={`ft-tool relative h-14 w-14 p-1 flex justify-center items-center cursor-grab active:cursor-grabbing touch-none ${
-                label === "recorder" || label === "colorpicker"
-                  ? "sm:flex hidden"
-                  : ""
-              }`}
-            >
-              <ToolGlyph label={label} />
-            </div>
+            {button}
           </div>
         </TooltipTrigger>
 
@@ -146,7 +160,7 @@ function ButtonOverlay({ label, theme, textTheme }) {
 }
 
 // === Droppable Area ===
-function DroppableArea({ id, items, theme, textTheme, onToggle }) {
+function DroppableArea({ id, items, theme, textTheme, onToggle, big = false }) {
   const { setNodeRef, isOver } = useDroppable({
     id,
     data: {
@@ -159,7 +173,7 @@ function DroppableArea({ id, items, theme, textTheme, onToggle }) {
     <div
       ref={setNodeRef}
       data-over={isOver}
-      className="ft-drop flex flex-wrap gap-2 justify-center items-center min-h-[60px] transition-colors px-4 py-2"
+      className={`ft-drop flex flex-wrap gap-2 justify-center items-center min-h-[60px] transition-colors ${big ? "px-1" : "px-4"} py-2`}
       style={{
         borderRadius: "8px",
         width: "100%",
@@ -181,6 +195,7 @@ function DroppableArea({ id, items, theme, textTheme, onToggle }) {
             {...t}
             area={id}
             onToggle={() => onToggle?.(t.id, id)}
+            big={big}
             theme={theme}
             textTheme={textTheme}
           />
@@ -234,6 +249,7 @@ export default function FireToolBar() {
   );
   const [mounted, setMounted] = useState(false);
   const [activeId, setActiveId] = useState(null);
+  const isMobile = useIsMobile();
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
 
@@ -343,6 +359,37 @@ export default function FireToolBar() {
   const handleDragCancel = () => {
     setActiveId(null);
   };
+  // Contenido del diálogo de configuración (mismo en escritorio y móvil)
+  const settingsContent = (
+    <DialogContent
+      style={{
+        color: textTheme,
+        border: `1px solid ${textTheme}`,
+        backgroundColor: theme,
+      }}
+      className="w-full bg-black border-white border-2 p-2 md:p-4 max-h-[90dvh] overflow-y-auto overscroll-contain"
+    >
+      <DialogHeader>
+        <DialogTitle className="flex justify-center items-center font-bold">
+          CONFIGURACIÓN
+        </DialogTitle>
+        <DialogDescription></DialogDescription>
+      </DialogHeader>
+      <MenuSettings
+        setBackground={setBackground}
+        background={background}
+        textTheme={textTheme}
+        theme={theme}
+        setTheme={setTheme}
+        setTextTheme={setTextTheme}
+        mobileBackground={mobileBackground}
+        setMobileBackground={setMobileBackground}
+        images={images}
+        setImages={setImages}
+      />
+    </DialogContent>
+  );
+
   return (
     <DndContext
       onDragStart={handleDragStart}
@@ -351,179 +398,197 @@ export default function FireToolBar() {
       sensors={sensors}
       collisionDetection={customCollisionDetection}
     >
-      {/* HEADER AREA */}
-      {tabs.header && (
-        <div
-          style={{
-            backgroundColor: theme,
-            color: textTheme,
-          }}
-          className="w-screen flex h-full items-center justify-center "
-        >
-          <div
-            className="w-full h-full flex items-center justify-between"
-            key="headerBar"
-          >
-            <div className="w-24 flex h-full items-center justify-center p-2">
-              <Dialog>
-                <DialogTrigger aria-label="Configuración">
-                  <motion.div
-                    whileHover={{
-                      rotate: [0, 360],
-                    }}
-                    transition={{
-                      duration: 1.5,
-                      ease: "linear",
-                      repeat: Infinity,
-                      repeatType: "loop",
-                    }}
-                  >
-                    <IconSettings size={60} />
-                  </motion.div>
-                </DialogTrigger>
-                <DialogContent
-                  style={{
-                    color: textTheme,
-                    border: `1px solid ${textTheme}`,
-                    backgroundColor: theme,
-                  }}
-                  className="w-full bg-black border-white border-2 p-2 md:p-4 max-h-[90dvh] overflow-y-auto overscroll-contain"
-                >
-                  <DialogHeader>
-                    <DialogTitle className="flex justify-center items-center font-bold">
-                      CONFIGURACIÓN
-                    </DialogTitle>
-                    <DialogDescription></DialogDescription>
-                  </DialogHeader>
-                  <MenuSettings
-                    setBackground={setBackground}
-                    background={background}
-                    textTheme={textTheme}
-                    theme={theme}
-                    setTheme={setTheme}
-                    setTextTheme={setTextTheme}
-                    mobileBackground={mobileBackground}
-                    setMobileBackground={setMobileBackground}
-                    images={images}
-                    setImages={setImages}
-                  />
-                </DialogContent>
-              </Dialog>
-            </div>
-            <div
-              initial={{ opacity: 0, scale: 0.9 }}
-              className="w-full flex flex-col items-center justify-center "
-            >
-              <span
-                style={{ textShadow: `0 0 20px ${textTheme}` }}
-                data-text="FAST TOOLS"
-                className="ft-logo text-5xl font-bold text-center"
-              >
-                FAST TOOLS
-              </span>
-              {mode === "tools" && (
-                <DroppableArea
-                  id="headerArea"
-                  items={headerArea}
-                  theme={theme}
-                  textTheme={textTheme}
-                  onToggle={toggleTool}
-                />
-              )}
-            </div>
-
-            <div
-              className=" flex items-center justify-center h-full hover:scale-125 duration-300 p-8"
-              onClick={() => {
-                getOut();
-              }}
-            >
-              <IconDoor color={textTheme} size={40} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TOOLBAR AREA */}
-      <div
-        className={cn(
-          "",
-          `w-screen flex flex-row justify-between items-center gap-2 min-h-20 px-4 md:px-8`,
-        )}
-      >
-        <div className={cn("flex  justify-end  gap-4")}>
-          <div
-            style={{
-              boxShadow: `0 0 15px 5px ${textTheme}`,
-              backgroundColor: theme,
-              color: textTheme,
-            }}
-            onClick={() => {
-              setTabs("header");
-            }}
-            className={`h-14 cursor-pointer w-14 p-2 rounded flex-shrink-0   }`}
-          >
-            <IconRocket size={40} />
-          </div>
-        </div>
-
-        {mode === "tools" ? (
-          <DroppableArea
-            id="toolbarArea"
-            items={toolbarArea}
-            theme={theme}
-            textTheme={textTheme}
-            onToggle={toggleTool}
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <div className="flex items-center justify-center">
-              <span
-                style={{
-                  color: textTheme,
-                  backgroundColor: theme,
-                  boxShadow: `0 0 15px 5px ${textTheme}`,
-                }}
-                className="p-2 w-40 md:w-60 rounded inline-flex items-center justify-center text-3xl md:text-5xl font-bold"
-              >
+      {isMobile ? (
+        <MobileShell
+          toolbarArea={toolbarArea}
+          headerArea={headerArea}
+          showRail={mode === "tools"}
+          onOpenTools={() => setMode("tools")}
+          renderArea={(id) => (
+            <DroppableArea
+              id={id}
+              items={id === "headerArea" ? headerArea : toolbarArea}
+              theme={theme}
+              textTheme={textTheme}
+              onToggle={toggleTool}
+              big
+            />
+          )}
+          settings={settingsContent}
+          topAction={{ label: "Cerrar sesión", icon: SignOutIcon, onClick: getOut }}
+          center={
+            mode === "schedule" && (
+              <span className="font-mono text-sm font-bold tabular-nums">
                 <HudClock />
               </span>
+            )
+          }
+          navItems={[
+            {
+              label: "Panel",
+              icon: SquaresFourIcon,
+              active: mode === "tools",
+              onClick: () => setMode("tools"),
+            },
+            {
+              label: "Agenda",
+              icon: CalendarCheckIcon,
+              active: mode === "schedule",
+              onClick: () => setMode("schedule"),
+            },
+          ]}
+        />
+      ) : (
+        <>
+        {/* HEADER AREA */}
+        {tabs.header && (
+          <div
+            style={{
+              backgroundColor: theme,
+              color: textTheme,
+            }}
+            className="w-screen flex h-full items-center justify-center "
+          >
+            <div
+              className="w-full h-full flex items-center justify-between"
+              key="headerBar"
+            >
+              <div className="w-24 flex h-full items-center justify-center p-2">
+                <Dialog>
+                  <DialogTrigger aria-label="Configuración">
+                    <motion.div
+                      whileHover={{
+                        rotate: [0, 360],
+                      }}
+                      transition={{
+                        duration: 1.5,
+                        ease: "linear",
+                        repeat: Infinity,
+                        repeatType: "loop",
+                      }}
+                    >
+                      <IconSettings size={60} />
+                    </motion.div>
+                  </DialogTrigger>
+                  {settingsContent}
+                </Dialog>
+              </div>
+              <div
+                initial={{ opacity: 0, scale: 0.9 }}
+                className="w-full flex flex-col items-center justify-center "
+              >
+                <span
+                  style={{ textShadow: `0 0 20px ${textTheme}` }}
+                  data-text="FAST TOOLS"
+                  className="ft-logo text-5xl font-bold text-center"
+                >
+                  FAST TOOLS
+                </span>
+                {mode === "tools" && (
+                  <DroppableArea
+                    id="headerArea"
+                    items={headerArea}
+                    theme={theme}
+                    textTheme={textTheme}
+                    onToggle={toggleTool}
+                  />
+                )}
+              </div>
+
+              <div
+                className=" flex items-center justify-center h-full hover:scale-125 duration-300 p-8"
+                onClick={() => {
+                  getOut();
+                }}
+              >
+                <IconDoor color={textTheme} size={40} />
+              </div>
             </div>
           </div>
         )}
 
+        {/* TOOLBAR AREA */}
         <div
           className={cn(
-            mode === "tools" && "flex-col md:flex-row",
-            "flex  justify-end cursor-pointer gap-2 md:gap-4",
+            "",
+            `w-screen flex flex-row justify-between items-center gap-2 min-h-20 px-4 md:px-8`,
           )}
         >
-          <div
-            onClick={() => setMode("tools")}
-            title="Herramientas"
-            style={{
-              boxShadow: mode === "tools" && `0 0 15px 5px ${textTheme}`,
-              backgroundColor: theme,
-              color: textTheme,
-            }}
-            className={`h-14 w-14 p-2 rounded flex-shrink-0}`}
-          >
-            <IconTools color={textTheme} size={40} />
+          <div className={cn("flex  justify-end  gap-4")}>
+            <div
+              style={{
+                boxShadow: `0 0 15px 5px ${textTheme}`,
+                backgroundColor: theme,
+                color: textTheme,
+              }}
+              onClick={() => {
+                setTabs("header");
+              }}
+              className={`h-14 cursor-pointer w-14 p-2 rounded flex-shrink-0   }`}
+            >
+              <IconRocket size={40} />
+            </div>
           </div>
+
+          {mode === "tools" ? (
+            <DroppableArea
+              id="toolbarArea"
+              items={toolbarArea}
+              theme={theme}
+              textTheme={textTheme}
+              onToggle={toggleTool}
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center">
+              <div className="flex items-center justify-center">
+                <span
+                  style={{
+                    color: textTheme,
+                    backgroundColor: theme,
+                    boxShadow: `0 0 15px 5px ${textTheme}`,
+                  }}
+                  className="p-2 w-40 md:w-60 rounded inline-flex items-center justify-center text-3xl md:text-5xl font-bold"
+                >
+                  <HudClock />
+                </span>
+              </div>
+            </div>
+          )}
+
           <div
-            onClick={() => setMode("schedule")}
-            title="Agenda de tareas"
-            style={{
-              boxShadow: mode === "schedule" && `0 0 15px 5px ${textTheme}`,
-              backgroundColor: theme,
-              color: textTheme,
-            }}
-            className={`h-14 w-14 p-2 rounded flex-shrink-0}`}
+            className={cn(
+              mode === "tools" && "flex-col md:flex-row",
+              "flex  justify-end cursor-pointer gap-2 md:gap-4",
+            )}
           >
-            <CalendarClock color={textTheme} size={40} />
+            <div
+              onClick={() => setMode("tools")}
+              title="Herramientas"
+              style={{
+                boxShadow: mode === "tools" && `0 0 15px 5px ${textTheme}`,
+                backgroundColor: theme,
+                color: textTheme,
+              }}
+              className={`h-14 w-14 p-2 rounded flex-shrink-0}`}
+            >
+              <IconTools color={textTheme} size={40} />
+            </div>
+            <div
+              onClick={() => setMode("schedule")}
+              title="Agenda de tareas"
+              style={{
+                boxShadow: mode === "schedule" && `0 0 15px 5px ${textTheme}`,
+                backgroundColor: theme,
+                color: textTheme,
+              }}
+              className={`h-14 w-14 p-2 rounded flex-shrink-0}`}
+            >
+              <CalendarClock color={textTheme} size={40} />
+            </div>
           </div>
         </div>
-      </div>
+        </>
+      )}
 
       {/* DragOverlay para mostrar el botón mientras se arrastra */}
       <DragOverlay>

@@ -3,20 +3,7 @@
 import { useFireStore } from "@/store/fireStore";
 import { useShallow } from "zustand/react/shallow";
 import { useState, useEffect, useMemo, useRef } from "react";
-
-// Detecta móvil con matchMedia: solo notifica al cruzar el umbral,
-// no en cada píxel de redimensionado como hacía el listener de "resize".
-function useIsMobile(query = "(max-width: 768px)") {
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const update = () => setIsMobile(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, [query]);
-  return isMobile;
-}
+import { useIsMobile } from "@/hooks/useIsMobile";
 
 // Optimiza URLs de Cloudinary (los videos de R2 se sirven tal cual)
 function getOptimizedVideoUrl(url, isMobile) {
@@ -135,8 +122,25 @@ export default function UserBackgroundImage() {
     return <BackgroundVideo src={getOptimizedVideoUrl(background, false)} />;
   }
 
-  // 2. Imagen de fondo
-  if (backgroundType === "image" || isMobile) {
+  // 2. Imagen de fondo. En móvil siempre imagen (vertical): no se descarga
+  //    ningún video aunque el escritorio use uno.
+  if (isMobile) {
+    const src =
+      mobileBackground ||
+      (backgroundType === "video" ? "/background.webp" : background);
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        key={src}
+        src={src}
+        alt=""
+        decoding="async"
+        fetchPriority="high"
+        className="fixed inset-0 w-full max-w-screen h-full object-cover -z-10 select-none pointer-events-none"
+      />
+    );
+  }
+  if (backgroundType === "image") {
     return (
       <picture className="fixed inset-0 -z-10 pointer-events-none select-none">
         <source media="(max-width: 767px)" srcSet={mobileBackground} />

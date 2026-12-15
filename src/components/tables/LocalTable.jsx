@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import ThemeVars from "@/components/ThemeVars";
 import ToolErrorBoundary from "@/components/ToolErrorBoundary";
 import { TOOL_NAMES } from "@/lib/tools";
+import { toolAnchorId } from "@/components/toolbars/MobileShell";
 
 import { usePageStore } from "@/store/PageStore";
 import { useEffect, useState } from "react";
@@ -113,7 +114,7 @@ export default function LocalTable() {
   return (
     <motion.div
       layout
-      className="2xl:w-9/12 w-full py-4 overflow-hidden grid grid-cols-1 md:grid-cols-2 items-start justify-center gap-y-4 md:gap-5 p-4 "
+      className="2xl:w-9/12 w-full overflow-hidden grid grid-cols-1 md:grid-cols-2 items-start justify-center gap-y-4 md:gap-5 p-3 md:p-4 max-md:pb-28"
     >
       <ThemeVars theme={theme} textTheme={textTheme} />
       <AnimatePresence mode="popLayout">
@@ -127,6 +128,7 @@ export default function LocalTable() {
         {componentsArray.map((component, i) => (
           <motion.div
             key={component.label}
+            id={toolAnchorId(component.label)}
             layout
             style={{ color: textTheme }}
             initial={{ opacity: 0, y: 14, scale: 0.98 }}
@@ -138,7 +140,7 @@ export default function LocalTable() {
               ease: [0.2, 0.8, 0.2, 1],
               delay: Math.min(i * 0.04, 0.3),
             }}
-            className={`ft-card overflow-hidden ${
+            className={`ft-card w-full overflow-hidden scroll-mt-28 ${
               component.label === "apiTester" ||
               component.label === "jwt" ||
               component.label === "webanalyzer"

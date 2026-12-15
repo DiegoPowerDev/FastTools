@@ -16,7 +16,11 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { icon: IconArrowBigUpLines, text: "Haz clic en una herramienta del encabezado para agregarla; arrastra para reordenar" },
+  {
+    icon: IconArrowBigUpLines,
+    text: "Haz clic en una herramienta del encabezado para agregarla; arrastra para reordenar",
+    mobile: "Toca «Herramientas» abajo y elige las que quieras; mantén pulsado para reordenar",
+  },
   { icon: IconHandFinger, text: "Úsala: tus datos se quedan en este navegador" },
   { icon: IconCloud, text: "Inicia sesión para sincronizarlos en todos tus dispositivos" },
 ];
@@ -65,14 +69,21 @@ export default function WelcomePanel({ onDismiss, onSignIn }) {
       </ul>
 
       <ol className="mt-6 grid gap-3 md:grid-cols-3">
-        {STEPS.map(({ icon: Icon, text }, i) => (
+        {STEPS.map(({ icon: Icon, text, mobile }, i) => (
           <li key={text} className="flex items-start gap-3">
             <span className="ft-tool shrink-0 h-9 w-9 flex items-center justify-center font-mono text-sm">
               {i + 1}
             </span>
             <span className="flex items-center gap-2 text-sm text-white/80 pt-1.5">
               <Icon size={18} className="shrink-0 text-[color:var(--ft-text)]" />
-              {text}
+              {mobile ? (
+                <>
+                  <span className="hidden md:inline">{text}</span>
+                  <span className="md:hidden">{mobile}</span>
+                </>
+              ) : (
+                text
+              )}
             </span>
           </li>
         ))}

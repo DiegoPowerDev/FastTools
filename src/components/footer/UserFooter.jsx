@@ -16,7 +16,7 @@ export default function UserFooter() {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
       style={{ color: textTheme, background: "black" }}
-      className="flex font-bold justify-between items-center pr-20"
+      className="hidden md:flex font-bold justify-between items-center pr-20"
     >
       <div className="h-full w-full items-center flex justify-end">
         <a href="https://diegotorres-portfoliodev.vercel.app">
