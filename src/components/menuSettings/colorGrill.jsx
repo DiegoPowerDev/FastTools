@@ -9,8 +9,10 @@ import toast from "react-hot-toast";
 
 export default function ColorGrill({ colors, theme, setTheme, mode }) {
   return (
-    <div className="grid grid-rows-4 grid-flow-col gap-1">
-      {colors.map((e, i) => (
+    // Solo los colores guardados, en filas que se ajustan al ancho del modal
+    // (las casillas vacías no se muestran: antes ensanchaban el modal)
+    <div className="flex w-full flex-wrap content-start gap-1">
+      {colors.filter((e) => e?.color).map((e, i) => (
         <Color
           key={i}
           colors={e}
