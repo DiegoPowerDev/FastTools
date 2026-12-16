@@ -187,6 +187,49 @@ html {
   .ft-card > * {
     border-radius: inherit !important;
   }
+
+  /* Tarjetas sólidas (el fondo se disfruta en modo descanso): superficie del
+     tema con un brillo suave arriba a la derecha. Sin filtros. */
+  .ft-card {
+    --ft-surface: color-mix(in srgb, var(--ft-theme) 88%, #050507);
+    background:
+      radial-gradient(120% 55% at 100% 0%, color-mix(in srgb, var(--ft-text) 10%, transparent), transparent 62%),
+      linear-gradient(180deg, color-mix(in srgb, var(--ft-text) 5%, var(--ft-surface)), var(--ft-surface) 28%);
+  }
+
+  /* Mismo tamaño para todas. En escritorio llenan el alto visible bajo la
+     barra (pensado para 2 tarjetas a la vez); en móvil, alto fijo. */
+  .ft-card-size {
+    height: 560px;
+  }
+  @media (min-width: 768px) {
+    .ft-card-size {
+      height: clamp(520px, calc(100dvh - 14.5rem), 900px);
+    }
+  }
+
+  /* Destello que cruza la tarjeta una vez al pasar el ratón */
+  .ft-card-sheen {
+    position: absolute;
+    inset: 0;
+    z-index: 29;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .ft-card-sheen::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 35%;
+    background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--ft-text) 9%, transparent), transparent);
+    opacity: 0;
+    transform: translateX(-130%) skewX(-18deg);
+  }
+  @media (hover: hover) {
+    .ft-card:hover .ft-card-sheen::before {
+      animation: ft-sheen 1.1s var(--ft-ease) 1;
+    }
+  }
   .ft-card:hover {
     box-shadow:
       0 0 0 1px color-mix(in srgb, var(--ft-text) 85%, transparent),
@@ -613,6 +656,35 @@ html {
   90% {
     transform: translateY(0);
   }
+}
+
+@keyframes ft-sheen {
+  0% {
+    opacity: 0;
+    transform: translateX(-130%) skewX(-18deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(380%) skewX(-18deg);
+  }
+}
+
+/* Entrada escalonada de bloques dentro de las herramientas */
+@keyframes ft-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ft-rise {
+  animation: ft-rise 0.4s var(--ft-ease) both;
 }
 
 @keyframes ft-glitch {

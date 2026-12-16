@@ -225,7 +225,7 @@ export default function ImageCropper({ theme, textTheme }) {
       ) : (
         <div
           style={{ backgroundColor: `${theme}90` }}
-          className="flex-1 min-h-0 grid md:grid-cols-[3fr_1fr] grid-cols-1 gap-3 p-3"
+          className="flex-1 min-h-0 grid md:grid-cols-[minmax(0,1fr)_minmax(200px,34%)] grid-cols-1 gap-3 p-3"
         >
           <div className="flex flex-col gap-2 min-h-0 items-center justify-center">
             <ReactCrop
@@ -290,29 +290,31 @@ export default function ImageCropper({ theme, textTheme }) {
             </div>
 
             <div className="mt-auto flex flex-col gap-2">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-col gap-2">
                 <Button
                   disabled={!imageReady}
                   onClick={copyImage}
                   style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }}
-                  className="hover:opacity-80 font-bold text-xs"
+                  className="h-11 w-full justify-start gap-2 px-4 hover:opacity-80 font-bold text-sm"
+                  title="Copiar la imagen recortada al portapapeles"
                 >
-                  <IconCopy size={16} /> IMAGEN
+                  <IconCopy size={20} /> COPIAR IMAGEN
                 </Button>
                 <Button
                   disabled={!imageReady}
                   onClick={copyBase64}
                   style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }}
-                  className="hover:opacity-80 font-bold text-xs"
+                  className="h-11 w-full justify-start gap-2 px-4 hover:opacity-80 font-bold text-sm"
+                  title="Copiar la imagen recortada como Base64 (data URL)"
                 >
-                  <IconCode size={16} /> BASE64
+                  <IconCode size={20} /> COPIAR BASE64
                 </Button>
               </div>
               <Button
                 disabled={!imageReady}
                 onClick={download}
                 style={{ color: theme, backgroundColor: textTheme }}
-                className="hover:opacity-80 w-full font-bold"
+                className="h-11 hover:opacity-80 w-full font-bold"
               >
                 DESCARGAR <IconDeviceFloppy size={18} />
               </Button>

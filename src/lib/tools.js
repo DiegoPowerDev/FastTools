@@ -16,4 +16,5 @@ export const TOOL_NAMES = {
   pdf: "PDF",
   vault: "Baúl de contraseñas",
   currency: "Conversor de moneda",
+  gradients: "Degradados",
 };

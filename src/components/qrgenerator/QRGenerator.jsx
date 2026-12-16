@@ -19,6 +19,11 @@ const KINDS = [
 // Escapa los caracteres especiales del formato WIFI:
 const wifiEscape = (v) => v.replace(/([\\;,:"])/g, "\\$1");
 
+const RECENT_KEY = "ft-qr-recent";
+// Texto corto para identificar un QR en "Recientes"
+const describe = (kind, text, f) =>
+  kind === "wifi" ? `WiFi · ${f.ssid}` : kind === "email" ? `Correo · ${f.email}` : kind === "phone" ? `Tel · ${f.phone}` : text;
+
 function buildPayload(kind, text, f) {
   switch (kind) {
     case "wifi":
@@ -77,6 +82,35 @@ export default function QRGenerator({ theme, textTheme }) {
     setFields((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
 
   const payload = useMemo(() => buildPayload(kind, text, fields), [kind, text, fields]);
+
+  // QR recientes (se guardan al descargar o copiar; nunca la contraseña del WiFi)
+  const [recent, setRecent] = useState([]);
+  useEffect(() => {
+    try {
+      const r = JSON.parse(localStorage.getItem(RECENT_KEY));
+      if (Array.isArray(r)) setRecent(r);
+    } catch {}
+  }, []);
+  const storeRecent = (next) => {
+    setRecent(next);
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    } catch {}
+  };
+  const remember = () => {
+    if (!payload) return;
+    const safeFields = { ...fields, password: "" };
+    const entry = { kind, text, fields: safeFields, label: describe(kind, text, fields), fg: fgColor, bg: bgColor, at: Date.now() };
+    storeRecent([entry, ...recent.filter((r) => r.label !== entry.label)].slice(0, 8));
+  };
+  const restore = (r) => {
+    setKind(r.kind);
+    if (r.kind === "text") setText(r.text);
+    else setFields((f) => ({ ...f, ...r.fields }));
+    if (r.fg) setFgColor(r.fg);
+    if (r.bg) setBgColor(r.bg);
+    if (r.kind === "wifi") toast("Vuelve a escribir la contraseña del WiFi", { icon: "🔒" });
+  };
   const qrSize = Math.min(Math.max(size || 0, 64), 2000);
 
   const lf = luminance(fgColor);
@@ -187,6 +221,7 @@ export default function QRGenerator({ theme, textTheme }) {
   };
 
   const copyPNG = () => {
+    remember();
     canvasRef.current.toBlob(async (blob) => {
       try {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
@@ -198,6 +233,7 @@ export default function QRGenerator({ theme, textTheme }) {
   };
 
   const downloadPNG = () => {
+    remember();
     const url = canvasRef.current.toDataURL("image/png");
     const a = document.createElement("a");
     a.href = url;
@@ -280,6 +316,7 @@ export default function QRGenerator({ theme, textTheme }) {
   };
 
   const downloadSVG = () => {
+    remember();
     const blob = new Blob([svgData], { type: "image/svg+xml" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -436,6 +473,24 @@ export default function QRGenerator({ theme, textTheme }) {
               </div>
             </div>
           </div>
+          {recent.length > 0 && (
+            <div className="mt-1">
+              <div className="ft-section-label !mb-1.5">Recientes</div>
+              <div className="flex flex-col gap-1">
+                {recent.map((r, idx) => (
+                  <div key={r.label + r.at} style={{ animationDelay: `${idx * 35}ms`, border: `1px solid ${textTheme}25` }} className="ft-rise group flex items-center gap-2 rounded-[4px] bg-black/40 pr-1">
+                    <button type="button" onClick={() => restore(r)} title="Volver a cargar este QR" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1 text-left font-mono text-[11px]">
+                      <span className="h-3 w-3 shrink-0 rounded-[2px]" style={{ backgroundColor: r.fg, outline: `2px solid ${r.bg}` }} />
+                      <span className="truncate">{r.label}</span>
+                    </button>
+                    <button type="button" onClick={() => storeRecent(recent.filter((x) => x !== r))} aria-label={`Quitar ${r.label} de recientes`} className="shrink-0 rounded-[3px] px-1 text-xs opacity-0 transition-opacity hover:bg-white/10 group-hover:opacity-70">
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex min-h-0 w-[42%] shrink-0 flex-col items-center gap-2">

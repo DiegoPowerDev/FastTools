@@ -242,6 +242,8 @@ export const fireStore = createStore((set, get) => {
         ),
       }),
     setNoteFolders: (noteFolders) => setAndSave({ noteFolders }),
+    setFavoriteFolders: (favoriteFolders) => setAndSave({ favoriteFolders }),
+    setGradients: (gradients) => setAndSave({ gradients }),
     // Recibe el baúl YA cifrado (src/lib/vaultCrypto.js)
     setVault: (vault) => setAndSave({ vault }),
     setRestMinutes: (restMinutes) => setAndSave({ restMinutes }),

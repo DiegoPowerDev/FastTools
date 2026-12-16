@@ -1,19 +1,45 @@
 "use client";
-import React, { useCallback, useRef, useState } from "react";
-import { IconBackspace, IconCopy, IconEqual, IconKeyboard } from "@tabler/icons-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { IconBackspace, IconCopy, IconEqual, IconKeyboard, IconTrash } from "@tabler/icons-react";
 import toast from "react-hot-toast";
 import { evaluate, previewEvaluate, formatNumber } from "@/lib/calc";
 
-const OPERATORS = ["+", "-", "*", "/"];
+const OPERATORS = ["+", "-", "*", "/", "^"];
 const KEYS = ["7", "8", "9", "/", "4", "5", "6", "*", "1", "2", "3", "-", "(", "0", ")", "+"];
 const LABEL = { "*": "×", "/": "÷", "-": "−" };
 const pretty = (s) => s.replace(/[*/-]/g, (c) => LABEL[c]);
-const MAX_HISTORY = 6;
+const MAX_HISTORY = 30;
+const HISTORY_KEY = "ft-calc-history";
+// Fila científica: [etiqueta, texto que se añade, ayuda]
+const SCI = [
+  ["√", "√(", "Raíz cuadrada"],
+  ["x²", "^2", "Al cuadrado"],
+  ["xʸ", "^", "Potencia"],
+  ["π", "π", "Pi"],
+  ["e", "e", "Número e"],
+  ["log", "log(", "Logaritmo base 10"],
+  ["ln", "ln(", "Logaritmo natural"],
+];
 
 const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
   const [input, setInput] = useState("");
   const [error, setError] = useState(null);
   const [history, setHistory] = useState([]); // [{ expr, value }]
+  // El historial se guarda en este navegador
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(HISTORY_KEY));
+      if (Array.isArray(saved)) setHistory(saved.slice(0, MAX_HISTORY));
+    } catch {}
+  }, []);
+  const saveHistory = (updater) =>
+    setHistory((h) => {
+      const next = typeof updater === "function" ? updater(h) : updater;
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
   const [focused, setFocused] = useState(false);
   // Tras "=", escribir un número empieza una operación nueva; un operador continúa con el resultado
   const [justEvaluated, setJustEvaluated] = useState(false);
@@ -27,14 +53,14 @@ const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
     setInput((current) => {
       const prev = justEvaluated && /[0-9.(]/.test(value) ? "" : current;
       const last = prev.slice(-1);
-      if (prev === "" && ["*", "/", "%", ")"].includes(value)) return prev;
+      if (prev === "" && ["*", "/", "%", ")", "^"].includes(value)) return prev;
       // Operador tras operador: se reemplaza (permite "2*-3")
       if (OPERATORS.includes(last) && OPERATORS.includes(value)) {
         if (value === "-" && (last === "*" || last === "/")) return prev + value;
         return prev.replace(/[+\-*/]+$/, "") + value;
       }
       if (value === ".") {
-        const lastNumber = prev.split(/[+\-*/()%]/).pop();
+        const lastNumber = prev.split(/[+\-*/()%^]/).pop();
         if (lastNumber.includes(".")) return prev;
         if (lastNumber === "") return prev + "0.";
       }
@@ -64,7 +90,7 @@ const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
       const value = evaluate(input);
       if (value === null) return;
       if (String(value) !== input) {
-        setHistory((h) => [{ expr: input, value }, ...h].slice(0, MAX_HISTORY));
+        saveHistory((h) => [{ expr: input, value }, ...h].slice(0, MAX_HISTORY));
       }
       setError(null);
       setInput(String(value));
@@ -94,7 +120,7 @@ const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
       return;
     }
     const k = e.key;
-    if (/^[0-9]$/.test(k) || ["+", "-", "*", "/", "(", ")", ".", "%"].includes(k)) {
+    if (/^[0-9]$/.test(k) || ["+", "-", "*", "/", "(", ")", ".", "%", "^"].includes(k)) {
       append(k);
     } else if (k === ",") {
       append(".");
@@ -141,7 +167,7 @@ const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
         className="h-14 shrink-0 flex items-center justify-between px-3 w-full"
       >
         <span
-          title="Haz clic en la calculadora y escribe: 0-9 + - * / ( ) % · Enter · Retroceso · Esc"
+          title="Haz clic en la calculadora y escribe: 0-9 + - * / ( ) % ^ · Enter · Retroceso · Esc"
           className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-widest transition-opacity duration-200"
           style={{ opacity: focused ? 1 : 0.45 }}
         >
@@ -183,20 +209,30 @@ const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
 
           <div className="hidden md:flex flex-col gap-0.5 px-2 pb-2 mt-auto min-h-0 overflow-y-auto">
             {history.length > 0 && (
-              <div className="px-2 pb-1 font-mono text-[10px] uppercase tracking-widest text-white/30">
-                historial
+              <div className="flex items-center justify-between px-2 pb-1 font-mono text-[10px] uppercase tracking-widest text-white/30">
+                <span>historial · {history.length}</span>
+                <button
+                  type="button"
+                  onClick={() => saveHistory([])}
+                  aria-label="Borrar historial"
+                  title="Borrar historial"
+                  className="rounded-[3px] p-1 hover:bg-white/10 hover:text-white"
+                >
+                  <IconTrash size={13} />
+                </button>
               </div>
             )}
             {history.map((h, i) => (
               <button
                 key={i}
                 type="button"
+                style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}
                 onClick={() => {
                   setError(null);
                   setInput(String(h.value));
                 }}
                 title="Usar este resultado"
-                className="flex justify-between gap-3 rounded-[3px] px-2 py-1 font-mono text-xs text-white/50 hover:bg-white/5 hover:text-white"
+                className="ft-rise flex shrink-0 justify-between gap-3 rounded-[3px] px-2 py-1 font-mono text-xs text-white/50 hover:bg-white/5 hover:text-white"
               >
                 <span className="truncate">{pretty(h.expr)}</span>
                 <span style={{ color: textTheme }} className="shrink-0">
@@ -208,7 +244,7 @@ const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
         </div>
 
         {/* Teclado */}
-        <div className="grid grid-rows-[auto_1fr_auto] min-h-0">
+        <div className="grid grid-rows-[auto_1fr_auto] md:grid-rows-[auto_auto_1fr_auto] min-h-0">
           <div
             style={{ borderLeft: `1px solid ${textTheme}30` }}
             className="hidden md:flex items-center justify-end bg-black px-4 h-14 overflow-x-auto"
@@ -219,6 +255,22 @@ const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
             >
               {input ? pretty(input) : <span className="text-white/30">0</span>}
             </span>
+          </div>
+
+          <div className="grid grid-cols-7">
+            {SCI.map(([label, value, help]) => (
+              <button
+                key={label}
+                type="button"
+                title={help}
+                aria-label={help}
+                style={{ ...cell, backgroundColor: "black" }}
+                onClick={() => append(value)}
+                className="h-10 select-none font-mono text-sm font-semibold transition-[transform,opacity,filter] duration-100 hover:brightness-125 active:scale-95"
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           <div className="grid grid-cols-4">

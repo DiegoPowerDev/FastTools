@@ -24,6 +24,7 @@ import {
   IconFolders,
   IconDeviceFloppy,
   IconVariable,
+  IconArrowsMaximize,
 } from "@tabler/icons-react";
 import {
   CollectionsDialog,
@@ -155,7 +156,7 @@ export default function Rest({
       return toast.error("Primero corrige el JSON de las cabeceras o del cuerpo");
     }
 
-    setOpen(true);
+    // La respuesta se ve en la propia tarjeta; "Ampliar" abre el detalle
     setLoading(true);
     setResponse(null);
     setTab("body");
@@ -394,6 +395,51 @@ export default function Rest({
             <IconTerminal2 size={18} /> cURL
           </button>
         </div>
+      </div>
+
+      {/* Respuesta en la tarjeta */}
+      <div
+        style={{ border: `1px solid ${textTheme}35` }}
+        className="flex min-h-[150px] flex-1 flex-col overflow-hidden rounded-[4px] bg-black/40"
+      >
+        <div className="flex shrink-0 items-center gap-2 border-b border-white/10 px-2 py-1.5 font-mono text-[11px]">
+          <span className="uppercase tracking-widest text-white/40">Respuesta</span>
+          {response && !response.error && (
+            <>
+              <span className="ft-rise rounded-[3px] px-1.5 py-0.5 font-bold text-black" style={{ backgroundColor: statusColor(response.status) }}>
+                {response.status} {response.statusText}
+              </span>
+              {response.ms !== undefined && <span className="text-white/60">{response.ms} ms</span>}
+              {response.size !== undefined && <span className="text-white/60">{formatBytes(response.size)}</span>}
+            </>
+          )}
+          {response && (
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              title="Ver respuesta completa (cuerpo y cabeceras)"
+              style={{ color: textTheme }}
+              className="ml-auto flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 font-bold uppercase hover:bg-white/10"
+            >
+              <IconArrowsMaximize size={13} /> Ampliar
+            </button>
+          )}
+        </div>
+        {loading ? (
+          <div className="flex flex-1 items-center justify-center gap-2 font-mono text-xs text-white/60">
+            <IconLoader2 size={16} className="animate-spin" /> Esperando respuesta…
+          </div>
+        ) : response?.error ? (
+          <p className="ft-rise p-3 font-mono text-xs text-red-300">⚠ {response.error}</p>
+        ) : response ? (
+          <pre className={`ft-rise ${styles.scrollContainer} min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-all p-2 font-mono text-[11px] text-white/80`}>
+            {bodyText ? (bodyText.length > 20000 ? `${bodyText.slice(0, 20000)}\n… (recortado: pulsa Ampliar)` : bodyText) : <span className="text-white/30">(cuerpo vacío)</span>}
+          </pre>
+        ) : (
+          <div className="flex flex-1 items-center justify-center p-3 text-center font-mono text-[11px] text-white/35">
+            Envía una petición para ver aquí el estado, el tiempo y el cuerpo de la respuesta
+          </div>
+        )}
       </div>
 
       <CollectionsDialog

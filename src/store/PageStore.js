@@ -2,7 +2,7 @@ import { createStore } from "zustand/vanilla";
 import { persist } from "zustand/middleware";
 
 import { useStore } from "zustand";
-import { DEFAULT_API_ENV } from "@/store/defaults";
+import { DEFAULT_API_ENV, SLOT_MINIMUMS, extendSlots } from "@/store/defaults";
 
 const arrayMove = (arr, from, to) => {
   const next = [...arr];
@@ -325,6 +325,7 @@ export const pageStore = createStore(
         { id: 9, label: "jwt" },
         { id: 12, label: "webanalyzer" },
         { id: 16, label: "currency" },
+        { id: 17, label: "gradients" },
       ],
       // Bienvenida de la primera visita
       onboarded: false,
@@ -433,6 +434,10 @@ export const pageStore = createStore(
       },
       noteFolders: [],
       setNoteFolders: (noteFolders) => set({ noteFolders }),
+      favoriteFolders: [],
+      setFavoriteFolders: (favoriteFolders) => set({ favoriteFolders }),
+      gradients: [],
+      setGradients: (gradients) => set({ gradients }),
       restMinutes: 0,
       setRestMinutes: (restMinutes) => set({ restMinutes }),
       apiCollections: [],
@@ -469,6 +474,11 @@ export const pageStore = createStore(
             let id = Math.max(0, ...all.map((b) => Number(b?.id) || 0));
             next.headerArea = [...header, ...missing.map((b) => ({ ...b, id: ++id }))];
           }
+        }
+        // Más casillas para colores, enlaces y notas (vacías, al final)
+        for (const key of Object.keys(SLOT_MINIMUMS)) {
+          const extended = extendSlots(key, next[key]);
+          if (extended) next[key] = extended;
         }
         return next;
       },

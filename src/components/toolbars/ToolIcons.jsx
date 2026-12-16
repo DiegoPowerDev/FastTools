@@ -20,6 +20,7 @@ import {
   PuzzlePieceIcon,
   VaultIcon,
   CurrencyCircleDollarIcon,
+  GradientIcon,
 } from "@phosphor-icons/react";
 
 const ICONS = {
@@ -40,6 +41,7 @@ const ICONS = {
   pdf: FilePdfIcon,
   vault: VaultIcon,
   currency: CurrencyCircleDollarIcon,
+  gradients: GradientIcon,
 };
 
 // Etiqueta corta bajo el icono (el nombre completo sigue en el tooltip)
@@ -60,6 +62,7 @@ export const TOOL_SHORT = {
   pdf: "PDF",
   vault: "Baúl",
   currency: "Divisas",
+  gradients: "Degradado",
 };
 
 export function ToolIcon({ label, size = 28 }) {

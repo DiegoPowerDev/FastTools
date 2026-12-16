@@ -80,6 +80,10 @@ const componentMap = {
     ssr: false,
     loading: () => <ComponentSkeleton height="500px" />,
   }),
+  gradients: dynamic(() => import("@/components/gradients/GradientMaker"), {
+    ssr: false,
+    loading: () => <ComponentSkeleton height="350px" />,
+  }),
   currency: dynamic(() => import("@/components/currency/CurrencyConverter"), {
     ssr: false,
     loading: () => <ComponentSkeleton height="350px" />,
@@ -111,6 +115,10 @@ export default function UserTable() {
     setDisplayLinks,
     noteFolders,
     setNoteFolders,
+    favoriteFolders,
+    setFavoriteFolders,
+    gradients,
+    setGradients,
     apiCollections,
     setApiCollections,
     apiEnv,
@@ -141,6 +149,10 @@ export default function UserTable() {
       setDisplayLinks: s.setDisplayLinks,
       noteFolders: s.noteFolders,
       setNoteFolders: s.setNoteFolders,
+      favoriteFolders: s.favoriteFolders,
+      setFavoriteFolders: s.setFavoriteFolders,
+      gradients: s.gradients,
+      setGradients: s.setGradients,
       apiCollections: s.apiCollections,
       setApiCollections: s.setApiCollections,
       apiEnv: s.apiEnv,
@@ -175,24 +187,14 @@ export default function UserTable() {
               ease: [0.2, 0.8, 0.2, 1],
               delay: Math.min(i * 0.04, 0.3),
             }}
-            className={`ft-card w-full overflow-hidden scroll-mt-28 ${
-              component.label === "videoTrimmer"
-                ? "h-[560px]"
-                : component.label === "apiTester" ||
-              component.label === "jwt" ||
-              component.label === "webanalyzer" ||
-              component.label === "currency" ||
-              component.label === "pdf" ||
-              component.label === "vault"
-                ? "h-[500px]"
-                : "h-[350px]"
-            } ${
+            className={`ft-card ft-card-size w-full overflow-hidden scroll-mt-28 ${
               component.label === "recorder" ||
               component.label === "colorpicker"
                 ? "hidden md:block w-full"
                 : ""
             }`}
           >
+            <span aria-hidden className="ft-card-sheen" />
             <ToolErrorBoundary name={TOOL_NAMES[component.label] ?? component.label}>
             <component.Component
               theme={theme}
@@ -218,6 +220,10 @@ export default function UserTable() {
               setDisplayLinks={setDisplayLinks}
               noteFolders={noteFolders}
               setNoteFolders={setNoteFolders}
+              favoriteFolders={favoriteFolders}
+              setFavoriteFolders={setFavoriteFolders}
+              gradients={gradients}
+              setGradients={setGradients}
               apiCollections={apiCollections}
               setApiCollections={setApiCollections}
               apiEnv={apiEnv}

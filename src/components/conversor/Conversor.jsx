@@ -286,8 +286,8 @@ export default function Conversor({ theme, textTheme }) {
 
       <div
         className={`${
-          preview ? "grid md:grid-cols-[3fr_2fr] grid-cols-1" : "grid grid-cols-1"
-        } flex-1 min-h-0 items-center`}
+          preview ? "grid md:grid-cols-[3fr_2fr] grid-cols-1 md:items-stretch items-center" : "grid grid-cols-1 items-center"
+        } flex-1 min-h-0`}
       >
         <div
           className="w-full h-full min-h-0"
@@ -307,16 +307,15 @@ export default function Conversor({ theme, textTheme }) {
                 e.target.value = "";
               }}
             />
-            <div className="h-full w-full flex flex-col gap-2 items-center justify-center pointer-events-none p-3">
+            <div className="h-full w-full flex flex-col gap-2 items-center justify-center pointer-events-none p-2">
               {preview ? (
                 <>
                   <img
-                    style={{ border: `2px solid ${theme}` }}
                     src={preview}
                     alt="Vista previa"
-                    className="max-h-32 md:max-h-56 max-w-full rounded object-contain"
+                    className="min-h-0 w-full max-md:max-h-56 md:flex-1 rounded object-contain"
                   />
-                  <div className="font-mono text-[11px] text-center" style={{ color: textTheme }}>
+                  <div className="max-w-full shrink-0 px-1 font-mono text-[11px] text-center" style={{ color: textTheme }}>
                     <div className="truncate max-w-[260px] opacity-70">{filename}</div>
                     <div className="opacity-50">
                       {originalImage?.width}×{originalImage?.height} · {formatBytes(originalSize)} · clic o suelta para cambiarla

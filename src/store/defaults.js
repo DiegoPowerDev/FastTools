@@ -27,12 +27,30 @@ export const PERSISTED_KEYS = [
   "api",
   "socketApi",
   "noteFolders",
+  "favoriteFolders",
+  "gradients",
   "restMinutes",
   "rotation",
   "apiCollections",
   "apiEnv",
   "vault",
 ];
+
+// Casillas mínimas de cada lista. Subir estos números solo agrega casillas
+// vacías al final (extendSlots): nunca se recorta ni se mueve nada guardado.
+export const SLOT_MINIMUMS = { colors: 96, links: 96, notes: 64 };
+const EMPTY_SLOT = {
+  colors: () => ({ nombre: "", color: "" }),
+  links: () => ({ nombre: "", link: "", icono: "" }),
+  notes: () => ({ title: "", content: "", color1: "", color2: "" }),
+};
+export function extendSlots(key, list) {
+  const min = SLOT_MINIMUMS[key];
+  if (!Array.isArray(list) || !list.length || list.length >= min) return null;
+  let id = Math.max(0, ...list.map((x) => Number(x?.id) || 0));
+  const extra = Array.from({ length: min - list.length }, () => ({ id: ++id, ...EMPTY_SLOT[key]() }));
+  return [...list, ...extra];
+}
 
 // Valores iniciales de las funciones nuevas (los usuarios antiguos no tienen
 // estos campos: se usan estos hasta que los cambien, sin migrar nada).
@@ -70,6 +88,7 @@ export const DEFAULT_HEADER_AREA = [
   { id: 14, label: "pdf" },
   { id: 15, label: "vault" },
   { id: 16, label: "currency" },
+  { id: 17, label: "gradients" },
 ];
 
 export function createDefaultUserData(uid) {
@@ -88,12 +107,12 @@ export function createDefaultUserData(uid) {
     task: [],
     mode: "tools",
     lastTaskId: 0,
-    colors: Array.from({ length: 48 }, (_, i) => {
+    colors: Array.from({ length: SLOT_MINIMUMS.colors }, (_, i) => {
       if (i === 0) return { id: 1, nombre: "tema", color: "b91c1c" };
       if (i === 1) return { id: 2, nombre: "texto", color: "fafafa" };
       return { id: i + 1, nombre: "", color: "" };
     }),
-    links: Array.from({ length: 48 }, (_, i) =>
+    links: Array.from({ length: SLOT_MINIMUMS.links }, (_, i) =>
       i === 0
         ? {
             id: 1,
@@ -119,7 +138,7 @@ export function createDefaultUserData(uid) {
       qr: false,
       colorpicker: false,
     },
-    notes: Array.from({ length: 32 }, (_, i) =>
+    notes: Array.from({ length: SLOT_MINIMUMS.notes }, (_, i) =>
       i === 0
         ? {
             id: 1,
@@ -141,6 +160,8 @@ export function createDefaultUserData(uid) {
     api: "http://localhost:3000",
     socketApi: "http://localhost:3000",
     noteFolders: [],
+    favoriteFolders: [],
+    gradients: [],
     restMinutes: 0,
     rotation: DEFAULT_ROTATION,
     apiCollections: [],
@@ -186,6 +207,12 @@ export function migrateUserData(data) {
         ...missing.map((b) => ({ ...b, id: ids.has(b.id) ? ++nextId : b.id })),
       ];
     }
+  }
+
+  // Más casillas para colores, enlaces y notas (se agregan vacías al final)
+  for (const key of Object.keys(SLOT_MINIMUMS)) {
+    const extended = extendSlots(key, data[key]);
+    if (extended) fixes[key] = extended;
   }
 
   return fixes;

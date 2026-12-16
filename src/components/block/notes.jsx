@@ -1,7 +1,8 @@
 import NotesBoard from "./NotesBoard";
 
 // Un solo componente para escritorio y móvil (antes eran dos casi duplicados)
-export default function Notes({ notes, setNotes, theme, textTheme, moveNotes, noteFolders, setNoteFolders }) {
+export default function Notes(props) {
+  const { notes, setNotes, theme, textTheme, moveNotes, noteFolders, setNoteFolders, favoriteFolders, setFavoriteFolders } = props;
   return (
     <NotesBoard
       notes={notes}
@@ -9,6 +10,8 @@ export default function Notes({ notes, setNotes, theme, textTheme, moveNotes, no
       moveNotes={moveNotes}
       noteFolders={noteFolders}
       setNoteFolders={setNoteFolders}
+      favoriteFolders={favoriteFolders}
+      setFavoriteFolders={setFavoriteFolders}
       theme={theme}
       textTheme={textTheme}
     />

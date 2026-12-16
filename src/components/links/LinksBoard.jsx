@@ -279,7 +279,7 @@ export default function LinksBoard({ links = [], setLinks, moveLink, theme, text
   };
 
   const headerBtn = "flex h-10 w-10 items-center justify-center rounded-[4px] transition-[transform,background-color] duration-150 hover:bg-white/10 active:scale-90";
-  const gridClass = "grid grid-rows-4 h-full grid-flow-col auto-cols-max gap-2 md:gap-3 p-3 md:p-4";
+  const gridClass = "grid h-full grid-flow-col auto-cols-max grid-rows-[repeat(auto-fill,3rem)] content-start gap-2 p-3 md:p-4";
   const field = { color: textTheme, border: `1px solid ${textTheme}60` };
 
   return (

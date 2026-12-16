@@ -1,5 +1,5 @@
 "use client";
-import { IconColorPicker, IconCopy, IconDeviceFloppy } from "@tabler/icons-react";
+import { IconColorPicker, IconCopy, IconDownload } from "@tabler/icons-react";
 import React, { useRef, useState, useEffect } from "react";
 import { Button } from "../ui/button";
 import toast from "react-hot-toast";
@@ -380,11 +380,16 @@ export default function ImageColorPicker({ theme, textTheme }) {
                 </div>
               )}
 
-              <div className="mt-auto flex items-center gap-2 pt-2 border-t border-white/10">
+              <div className="mt-auto flex flex-col gap-1.5 pt-2 border-t border-white/10">
+                <span className="font-mono text-[10px] uppercase tracking-widest" style={{ color: textTheme, opacity: 0.6 }}>
+                  Descargar la imagen como
+                </span>
+                <div className="flex items-center gap-2">
                 <Select value={format} onValueChange={setFormat}>
                   <SelectTrigger
                     style={{ color: textTheme, border: `1px solid ${theme}`, backgroundColor: theme }}
                     className="w-[90px] font-bold font-mono text-xs"
+                    aria-label="Formato de la imagen a descargar"
                   >
                     <SelectValue placeholder="Formato" />
                   </SelectTrigger>
@@ -398,10 +403,11 @@ export default function ImageColorPicker({ theme, textTheme }) {
                   style={{ color: theme, backgroundColor: textTheme }}
                   className="flex-1 hover:opacity-80 font-bold"
                   onClick={handleDownload}
-                  title="Descargar imagen"
+                  title="Descargar la imagen en el formato elegido"
                 >
-                  <IconDeviceFloppy /> GUARDAR
+                  <IconDownload /> DESCARGAR
                 </Button>
+                </div>
               </div>
             </div>
           </div>

@@ -90,6 +90,25 @@ const FORMATS = {
   },
 };
 
+// Formatos que se muestran (y copian) en el panel inferior
+const ALL_FORMATS = {
+  ...FORMATS,
+  HSB: (c) => {
+    const [r, g, b] = toRgb(c).map((v) => v / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    let h = 0;
+    if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return `hsb(${Math.round((h * 60 + 360) % 360)}, ${Math.round(max ? (d / max) * 100 : 0)}%, ${Math.round(max * 100)}%)`;
+  },
+  CMYK: (c) => {
+    const [r, g, b] = toRgb(c).map((v) => v / 255);
+    const k = 1 - Math.max(r, g, b);
+    const f = (v) => (k === 1 ? 0 : Math.round(((1 - v - k) / (1 - k)) * 100));
+    return `cmyk(${f(r)}%, ${f(g)}%, ${f(b)}%, ${Math.round(k * 100)}%)`;
+  },
+  CSS: (c) => `--color: #${full(c).toUpperCase()};`,
+};
+
 const harmonies = (c) => {
   if (!isHex(c)) return [];
   const [h, s, l] = toHsl(c);
@@ -176,6 +195,133 @@ function SortableSwatch({ color, onOpen, ...rest }) {
       {...listeners}
     >
       <Swatch color={color} arrange {...rest} />
+    </div>
+  );
+}
+
+/* ---------- Contraste WCAG entre dos colores + escala de tonos ---------- */
+function ColorSlot({ label, value, onChange, options, textTheme, active, onFocus }) {
+  return (
+    <label
+      onFocus={onFocus}
+      onClick={onFocus}
+      className="flex min-w-0 items-center gap-1.5 rounded-[3px] transition-colors"
+      style={active ? { boxShadow: `-3px 0 0 ${textTheme}` } : undefined}
+    >
+      <span className="w-11 shrink-0 text-[10px] uppercase tracking-widest opacity-60">{label}</span>
+      <input
+        type="color"
+        value={`#${full(value)}`}
+        onChange={(e) => onChange(clean(e.target.value))}
+        aria-label={`Color de ${label.toLowerCase()}`}
+        className="h-7 w-7 shrink-0 cursor-pointer"
+      />
+      <select
+        value=""
+        onChange={(e) => e.target.value && onChange(e.target.value)}
+        aria-label={`Elegir ${label.toLowerCase()} de la paleta`}
+        style={{ color: textTheme, border: `1px solid ${textTheme}40` }}
+        className="h-7 min-w-0 flex-1 rounded-[3px] bg-black px-1 text-[11px]"
+      >
+        <option value="">#{full(value).toUpperCase()}</option>
+        {options.map(({ c }) => (
+          <option key={c.id} value={full(c.color)}>
+            {c.nombre || `#${full(c.color)}`}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function ContrastPanel({ filled, textTheme, onCopy }) {
+  const [fg, setFg] = useState(() => full(filled[1]?.c.color || "ffffff"));
+  const [bg, setBg] = useState(() => full(filled[0]?.c.color || "000000"));
+  const [active, setActive] = useState("fg");
+  const selected = active === "fg" ? fg : bg;
+  const ratio = contrast(fg, bg);
+  const checks = [
+    ["AA", 4.5, "Texto normal AA (4.5:1)"],
+    ["AAA", 7, "Texto normal AAA (7:1)"],
+    ["AA+", 3, "Texto grande o iconos AA (3:1)"],
+  ];
+  const [h, sat] = toHsl(selected);
+  const shades = [95, 85, 72, 60, 50, 40, 30, 20, 10].map((l) => fromHsl(h, sat, l));
+  return (
+    <div className="shrink-0 border-t px-3 py-2 font-mono text-xs" style={{ borderColor: `${textTheme}30`, color: textTheme }}>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
+        <div className="flex min-w-0 flex-col gap-1">
+          <ColorSlot label="Texto" value={fg} onChange={(v) => (setFg(v), setActive("fg"))} options={filled} textTheme={textTheme} active={active === "fg"} onFocus={() => setActive("fg")} />
+          <ColorSlot label="Fondo" value={bg} onChange={(v) => (setBg(v), setActive("bg"))} options={filled} textTheme={textTheme} active={active === "bg"} onFocus={() => setActive("bg")} />
+        </div>
+        <div className="flex items-center gap-2">
+          <div
+            className="flex h-[60px] w-28 flex-col items-center justify-center rounded-[4px] transition-colors duration-300"
+            style={{ backgroundColor: `#${bg}`, color: `#${fg}`, border: `1px solid ${textTheme}30` }}
+            aria-hidden
+          >
+            <span className="text-xl font-bold leading-none">Aa</span>
+            <span className="text-[10px]">texto</span>
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-bold tabular-nums" aria-label={`Contraste ${ratio.toFixed(2)} a 1`}>
+              {ratio.toFixed(2)}:1
+            </span>
+            <div className="flex gap-1">
+              {checks.map(([tag, min, help]) => (
+                <span
+                  key={tag}
+                  title={help}
+                  className="rounded-[3px] px-1 text-[10px] font-bold"
+                  style={ratio >= min ? { backgroundColor: textTheme, color: "black" } : { border: `1px solid ${textTheme}40`, opacity: 0.6 }}
+                >
+                  {ratio >= min ? "✓" : "✗"} {tag}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="mt-2 flex items-center gap-1.5">
+        <span className="w-11 shrink-0 text-[10px] uppercase tracking-widest opacity-60">Tonos</span>
+        <div className="flex h-6 flex-1 overflow-hidden rounded-[3px]">
+          {shades.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => onCopy(`#${c.toUpperCase()}`)}
+              title={`Copiar #${c.toUpperCase()}`}
+              aria-label={`Copiar tono #${c.toUpperCase()}`}
+              style={{ backgroundColor: `#${c}` }}
+              className="flex-1 origin-bottom transition-transform duration-150 hover:scale-y-125"
+            />
+          ))}
+        </div>
+      </div>
+      <div className="mt-2 flex items-start gap-1.5">
+        <span className="w-11 shrink-0 pt-1 text-[10px] uppercase tracking-widest opacity-60" title={`Formatos del color de ${active === "fg" ? "texto" : "fondo"}`}>
+          {active === "fg" ? "Texto" : "Fondo"}
+        </span>
+        <div className="grid min-w-0 flex-1 grid-cols-2 gap-1 sm:grid-cols-3">
+          {Object.entries(ALL_FORMATS).map(([name, fn]) => {
+            const value = fn(selected);
+            return (
+              <button
+                key={name}
+                type="button"
+                onClick={() => onCopy(value, `#${full(selected)}`)}
+                title={`Copiar ${value}`}
+                aria-label={`Copiar ${name} ${value}`}
+                style={{ border: `1px solid ${textTheme}25` }}
+                className="flex min-w-0 items-center gap-1.5 rounded-[3px] px-1.5 py-1 text-left transition-colors hover:bg-white/10"
+              >
+                <span className="shrink-0 text-[9px] font-bold opacity-50">{name}</span>
+                <span className="truncate text-[11px]">{value}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
@@ -270,7 +416,7 @@ export default function ColorsBoard({ colors = [], setColors, moveColor, theme, 
   };
 
   const headerBtn = "flex h-10 w-10 items-center justify-center rounded-[4px] transition-[transform,background-color] duration-150 hover:bg-white/10 active:scale-90";
-  const gridClass = "grid grid-rows-4 h-full grid-flow-col auto-cols-max gap-2 p-3 md:p-4";
+  const gridClass = "grid h-full grid-flow-col auto-cols-max grid-rows-[repeat(auto-fill,3rem)] content-start gap-2 p-3 md:p-4";
   const field = { color: textTheme, border: `1px solid ${textTheme}60` };
   const vsBlack = draftOk ? contrast(draft.color, "000000") : 0;
   const vsWhite = draftOk ? contrast(draft.color, "ffffff") : 0;
@@ -354,6 +500,15 @@ export default function ColorsBoard({ colors = [], setColors, moveColor, theme, 
           </div>
         )}
       </div>
+
+      {!arrange && (
+        <ContrastPanel
+          key={filled.length ? "con-paleta" : "sin-paleta"}
+          filled={filled}
+          textTheme={textTheme}
+          onCopy={(v, sw) => copy(v, sw ?? v)}
+        />
+      )}
 
       {/* Editor */}
       <Dialog open={editing !== null} onOpenChange={(v) => !v && setEditing(null)}>

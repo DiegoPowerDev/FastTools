@@ -246,12 +246,29 @@ export default function PasswordVault({ theme, textTheme }) {
     });
 
   const q = query.trim().toLowerCase();
+  // Revisión de seguridad: débiles, repetidas y sin cambios en más de un año
+  const [audit, setAudit] = useState(null); // null | "weak" | "reused" | "old"
+  const issues = useMemo(() => {
+    const list = content?.passwords ?? [];
+    const count = new Map();
+    for (const p of list) if (p.password) count.set(p.password, (count.get(p.password) || 0) + 1);
+    const yearAgo = Date.now() - 365 * 86400000;
+    const of = (p) => ({
+      weak: !!p.password && strength(p.password).label === "Débil",
+      reused: (count.get(p.password) || 0) > 1,
+      old: !!p.updatedAt && p.updatedAt < yearAgo,
+    });
+    const map = new Map(list.map((p) => [p.id, of(p)]));
+    const n = (k) => [...map.values()].filter((x) => x[k]).length;
+    return { map, weak: n("weak"), reused: n("reused"), old: n("old") };
+  }, [content]);
   const passwords = useMemo(
     () =>
       (content?.passwords ?? [])
         .filter((p) => !q || `${p.name} ${p.user} ${p.url}`.toLowerCase().includes(q))
+        .filter((p) => !audit || issues.map.get(p.id)?.[audit])
         .sort((a, b) => (a.name || "").localeCompare(b.name || "", "es")),
-    [content, q]
+    [content, q, audit, issues]
   );
   const recovery = useMemo(
     () =>
@@ -340,6 +357,41 @@ export default function PasswordVault({ theme, textTheme }) {
           </div>
 
           <div style={{ "--theme": textTheme }} className={`flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-1.5 ${styles.scrollContainer}`}>
+            {tab === "passwords" && content.passwords.length > 0 && (
+              <div className="ft-rise mb-1 flex flex-wrap items-center gap-1.5 rounded-[4px] bg-black/40 px-2 py-1.5 font-mono text-[11px]" role="group" aria-label="Revisión de seguridad">
+                <ShieldCheckIcon size={16} weight="duotone" className="shrink-0" />
+                {issues.weak + issues.reused + issues.old === 0 ? (
+                  <span className="opacity-80">Todo en orden: sin contraseñas débiles ni repetidas</span>
+                ) : (
+                  <>
+                    <span className="opacity-70">Revisión:</span>
+                    {[
+                      ["weak", issues.weak, "débiles"],
+                      ["reused", issues.reused, "repetidas"],
+                      ["old", issues.old, "con más de 1 año"],
+                    ]
+                      .filter(([, n]) => n > 0)
+                      .map(([k, n, label]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          aria-pressed={audit === k}
+                          onClick={() => setAudit((a) => (a === k ? null : k))}
+                          style={audit === k ? { backgroundColor: textTheme, color: theme } : { outline: `1px solid ${textTheme}50` }}
+                          className="rounded-[3px] px-1.5 py-0.5 font-bold transition-transform active:scale-95"
+                        >
+                          {n} {label}
+                        </button>
+                      ))}
+                    {audit && (
+                      <button type="button" onClick={() => setAudit(null)} className="ml-auto opacity-60 hover:opacity-100">
+                        Ver todas
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
             {tab === "passwords" &&
               (passwords.length === 0 ? (
                 <Empty text={q ? "Nada coincide" : "Aún no hay contraseñas"} />

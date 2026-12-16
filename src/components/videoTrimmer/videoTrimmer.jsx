@@ -442,8 +442,8 @@ export default function VideoTrimmer({ theme, textTheme }) {
               nunca empuja los controles fuera de la tarjeta al cargar */}
           <div
             className={cn(
-              "flex h-[160px] shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-black/60",
-              orientation === "vertical" && "lg:h-full lg:w-[38%]"
+              "flex min-h-[120px] flex-1 items-center justify-center overflow-hidden rounded-[6px] bg-black/60",
+              orientation === "vertical" && "lg:h-full lg:w-[38%] lg:flex-none"
             )}
           >
             <video
@@ -457,7 +457,7 @@ export default function VideoTrimmer({ theme, textTheme }) {
             />
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain">
+          <div className={cn("flex max-h-[70%] min-h-0 shrink-0 flex-col gap-2 overflow-y-auto overscroll-contain", orientation === "vertical" && "lg:max-h-none lg:flex-1")}>
             {/* Controles */}
             <div className="flex flex-wrap items-center justify-center gap-2">
               <button type="button" onClick={() => seek(cutStart)} title="Ir al inicio (Inicio)" aria-label="Ir al inicio del recorte" style={ctrl} className="rounded-[6px] p-2 transition-transform active:scale-95">

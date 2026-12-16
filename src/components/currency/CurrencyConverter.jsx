@@ -80,21 +80,30 @@ const historyCache = new Map();
 
 // Evolución de 30 días del par: una sola serie (línea de 2 px en el color de
 // texto del tema), cruceta + lectura al pasar el puntero, resumen accesible.
+const RANGES = [
+  [7, "7D"],
+  [30, "30D"],
+  [90, "90D"],
+  [365, "1A"],
+];
+const rangeName = (d) => (d === 365 ? "1 año" : `${d} días`);
+
 function Trend({ from, to, textTheme }) {
   const [points, setPoints] = useState(null); // null = cargando
   const [hover, setHover] = useState(null);
+  const [days, setDays] = useState(30);
 
   useEffect(() => {
     setHover(null);
     if (from === to) return setPoints([]);
-    const key = `${from}-${to}`;
+    const key = `${from}-${to}-${days}`;
     const hit = historyCache.get(key);
     if (hit && Date.now() - hit.t < HISTORY_TTL) return setPoints(hit.p);
     let alive = true;
     setPoints(null);
     const id = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/currency/history?from=${from}&to=${to}&days=30`);
+        const res = await fetch(`/api/currency/history?from=${from}&to=${to}&days=${days}`);
         const j = await res.json();
         const p = res.ok && Array.isArray(j.points) ? j.points : [];
         historyCache.set(key, { t: Date.now(), p });
@@ -107,15 +116,34 @@ function Trend({ from, to, textTheme }) {
       alive = false;
       clearTimeout(id);
     };
-  }, [from, to]);
+  }, [from, to, days]);
 
-  if (points === null) {
-    return <div className="h-[92px] shrink-0 animate-pulse rounded-[4px] bg-white/5" aria-label="Cargando evolución" />;
-  }
-  if (points.length < 2) {
+  const rangeTabs = (
+    <div className="flex gap-0.5" role="tablist" aria-label="Periodo">
+      {RANGES.map(([d, label]) => (
+        <button
+          key={d}
+          type="button"
+          role="tab"
+          aria-selected={days === d}
+          aria-label={rangeName(d)}
+          onClick={() => setDays(d)}
+          style={days === d ? { backgroundColor: textTheme, color: "black" } : undefined}
+          className="rounded-[3px] px-1.5 py-0.5 font-bold opacity-80 transition-transform hover:opacity-100 active:scale-90"
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (points === null || points.length < 2) {
     return (
-      <div className="flex h-[92px] shrink-0 items-center justify-center rounded-[4px] bg-black/30 font-mono text-[11px] opacity-50">
-        Sin historial para {from} → {to}
+      <div className="flex min-h-[110px] flex-1 flex-col rounded-[4px] bg-black/30 px-2 pb-1.5 pt-1 font-mono text-[10px]">
+        {rangeTabs}
+        <div className={`mt-1 flex flex-1 items-center justify-center rounded-[3px] text-[11px] ${points === null ? "animate-pulse bg-white/5" : "opacity-50"}`}>
+          {points === null ? "Cargando evolución…" : `Sin historial para ${from} → ${to}`}
+        </div>
       </div>
     );
   }
@@ -142,9 +170,9 @@ function Trend({ from, to, textTheme }) {
   };
 
   return (
-    <div className="shrink-0 rounded-[4px] bg-black/30 px-2 pb-1.5 pt-1">
-      <div className="flex items-baseline justify-between gap-2 font-mono text-[10px]">
-        <span className="uppercase tracking-widest opacity-60">30 días</span>
+    <div className="flex min-h-[110px] flex-1 flex-col rounded-[4px] bg-black/30 px-2 pb-1.5 pt-1">
+      <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+        {rangeTabs}
         {cur ? (
           <span className="tabular-nums">
             {fmtDay(cur.d)} · <b>{fmtRate(cur.r)}</b> {to}
@@ -160,11 +188,11 @@ function Trend({ from, to, textTheme }) {
       </div>
       <div
         role="img"
-        aria-label={`Evolución de 30 días de ${from} a ${to}: de ${fmtRate(first)} a ${fmtRate(last)} (${pct}); mínimo ${fmtRate(min)}, máximo ${fmtRate(max)}`}
+        aria-label={`Evolución de ${rangeName(days)} de ${from} a ${to}: de ${fmtRate(first)} a ${fmtRate(last)} (${pct}); mínimo ${fmtRate(min)}, máximo ${fmtRate(max)}`}
         onPointerMove={onMove}
         onPointerDown={onMove}
         onPointerLeave={() => setHover(null)}
-        className="relative mt-1 h-[60px] touch-none cursor-crosshair"
+        className="relative mt-1 min-h-[50px] flex-1 touch-none cursor-crosshair"
       >
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
           <polygon points={`0,${H} ${line} ${W},${H}`} fill={textTheme} fillOpacity="0.1" />
@@ -355,7 +383,7 @@ export default function CurrencyConverter({ theme, textTheme }) {
 
           {/* Favoritas: el mismo importe en otras monedas */}
           <div className="ft-section-label !mb-0">Favoritas</div>
-          <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-1.5 overflow-y-auto pr-0.5 pt-1 sm:grid-cols-3">
+          <div className="grid max-h-[104px] shrink-0 auto-rows-min grid-cols-2 gap-1.5 overflow-y-auto pr-0.5 pt-1 sm:grid-cols-3">
             {favs.filter((c) => c !== from && rates[c]).length === 0 && (
               <p className="col-span-2 font-mono text-[11px] opacity-50">Marca monedas con ★ para verlas aquí</p>
             )}

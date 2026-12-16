@@ -198,6 +198,25 @@ export function parseBackup(text, { mode, current }) {
   if (Array.isArray(src.noteFolders)) {
     data.noteFolders = [...new Set(src.noteFolders.map((f) => str(f, 60)).filter(Boolean))].slice(0, 50);
   }
+  if (Array.isArray(src.favoriteFolders)) {
+    data.favoriteFolders = [...new Set(src.favoriteFolders.map((f) => str(f, 60)).filter(Boolean))].slice(0, 50);
+  }
+  if (Array.isArray(src.gradients)) {
+    const types = ["linear", "radial", "conic"];
+    data.gradients = src.gradients
+      .filter((g) => isObj(g) && types.includes(g.type) && Array.isArray(g.stops))
+      .map((g) => ({
+        type: g.type,
+        angle: Number.isFinite(g.angle) ? Math.max(0, Math.min(360, Math.round(g.angle))) : 90,
+        stops: g.stops
+          .filter((s) => Array.isArray(s) && /^[0-9a-f]{6}$/i.test(String(s[0])) && Number.isFinite(s[1]))
+          .slice(0, 8)
+          .map(([c, p]) => [String(c).toLowerCase(), Math.max(0, Math.min(100, Math.round(p)))]),
+      }))
+      .filter((g) => g.stops.length >= 2)
+      .slice(0, 30);
+    if (data.gradients.length) summary.push(plural(data.gradients.length, "degradado"));
+  }
   if (Number.isFinite(src.restMinutes)) data.restMinutes = Math.max(0, Math.min(120, src.restMinutes));
 
   // Probador de API: colecciones de peticiones y entornos

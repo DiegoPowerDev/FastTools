@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import styles from "../style.module.css";
 import toast from "react-hot-toast";
 import {
@@ -23,6 +23,8 @@ const TYPES = [
   { id: "video", label: "Videos", Icon: FileVideo },
   { id: "audio", label: "Audio", Icon: Music },
 ];
+
+const RECENT_KEY = "ft-web-recent";
 
 const formatBytes = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
@@ -176,9 +178,35 @@ export default function WebAnalyzer({ theme, textTheme }) {
   const [data, setData] = useState(null);
   const [tab, setTab] = useState("overview");
   const [query, setQuery] = useState("");
+  // Análisis recientes (solo en este navegador)
+  const [recent, setRecent] = useState([]);
+  useEffect(() => {
+    try {
+      const r = JSON.parse(localStorage.getItem(RECENT_KEY));
+      if (Array.isArray(r)) setRecent(r);
+    } catch {}
+  }, []);
+  const remember = (entry) =>
+    setRecent((list) => {
+      const next = [entry, ...list.filter((x) => x.url !== entry.url)].slice(0, 8);
+      try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  const forget = (u) =>
+    setRecent((list) => {
+      const next = list.filter((x) => x.url !== u);
+      try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
 
-  const analyze = async () => {
-    if (!url.trim()) return;
+  const analyze = async (target) => {
+    const url_ = String(typeof target === "string" ? target : url).trim();
+    if (!url_) return;
+    if (url_ !== url) setUrl(url_);
     setLoading(true);
     setData(null);
     setQuery("");
@@ -186,10 +214,13 @@ export default function WebAnalyzer({ theme, textTheme }) {
       const response = await fetch("/api/extract-resources", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim() }),
+        body: JSON.stringify({ url: url_ }),
       });
       const json = await response.json().catch(() => ({ error: "El servidor devolvió una respuesta inválida" }));
       setData(response.ok ? json : { error: json.error || "Ocurrió un error desconocido" });
+      if (response.ok && json.overview) {
+        remember({ url: url_, title: json.overview.title || "", favicon: json.overview.favicon || "", count: json.resources?.length ?? 0, at: Date.now() });
+      }
       setTab("overview");
     } catch (error) {
       setData({ error: error.message });
@@ -256,7 +287,7 @@ export default function WebAnalyzer({ theme, textTheme }) {
         />
         <Button
           style={{ color: theme, backgroundColor: textTheme }}
-          onClick={analyze}
+          onClick={() => analyze()}
           disabled={loading || !url.trim()}
           className="h-9 font-semibold flex items-center gap-2 disabled:opacity-60"
         >
@@ -272,8 +303,38 @@ export default function WebAnalyzer({ theme, textTheme }) {
       )}
 
       {!data && !loading && (
-        <div className="px-3 pb-3 font-mono text-[11px] text-white/40">
-          SEO y vista previa social · stack tecnológico · imágenes, fuentes, videos y audio de cualquier página pública.
+        <div className={cn(styles.scrollContainer, "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3")} style={{ "--theme": textTheme }}>
+          <div className="font-mono text-[11px] text-white/40">
+            SEO y vista previa social · stack tecnológico · imágenes, fuentes, videos y audio de cualquier página pública.
+          </div>
+          {recent.length > 0 && (
+            <div>
+              <div className="ft-section-label">Recientes</div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {recent.map((r, i) => (
+                  <div key={r.url} style={{ animationDelay: `${i * 40}ms`, border: `1px solid ${textTheme}25` }} className="ft-rise group relative flex items-center gap-2 rounded-[4px] bg-black/40 px-2 py-1.5 transition-transform hover:-translate-y-0.5">
+                    <button type="button" onClick={() => analyze(r.url)} title={`Analizar ${r.url}`} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+                      {r.favicon ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={r.favicon} alt="" width={16} height={16} referrerPolicy="no-referrer" className="h-4 w-4 shrink-0 rounded-sm" onError={(e) => (e.currentTarget.style.display = "none")} />
+                      ) : (
+                        <Search className="h-4 w-4 shrink-0 opacity-50" />
+                      )}
+                      <span className="min-w-0 leading-tight">
+                        <span className="block truncate text-xs font-semibold">{r.title || r.url}</span>
+                        <span className="block truncate font-mono text-[10px] text-white/40">
+                          {r.url} · {r.count} recursos
+                        </span>
+                      </span>
+                    </button>
+                    <button type="button" onClick={() => forget(r.url)} aria-label={`Quitar ${r.url} de recientes`} className="shrink-0 rounded-[3px] p-1 opacity-0 transition-opacity hover:bg-white/10 group-hover:opacity-70">
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

@@ -11,8 +11,17 @@ import {
   IconDeviceFloppy,
   IconDownload,
   IconEraser,
-  IconFolder,
+  IconArrowLeft,
+  IconChevronRight,
+  IconFilePlus,
+  IconFileText,
+  IconFolderFilled,
+  IconFolderOpen,
   IconFolderPlus,
+  IconHome,
+  IconStar,
+  IconStarFilled,
+  IconTrash,
   IconNote,
   IconPencil,
   IconPlus,
@@ -32,7 +41,6 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
-import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
 import styles from "../style.module.css";
 import Markdown, { stripMarkdown } from "../Markdown";
 
@@ -104,13 +112,72 @@ function NoteChip({ note, textTheme, editable, highlight, index, showFolder = tr
   );
 }
 
+const notePreview = (n) =>
+  stripMarkdown((n.content || "").split("\n").find((l) => l.trim() && !/^\s*```/.test(l)) || "");
+
+// Elemento del explorador: carpeta o archivo (nota)
+function ExplorerTile({ kind, name, meta, note, favorite, textTheme, index, onOpen, onToggleFavorite }) {
+  const isFolder = kind === "folder";
+  const bg = note ? hex(note.color1, "#1a1a1a") : null;
+  const fg = note ? hex(note.color2, textTheme) : null;
+  return (
+    <div
+      className="ft-rise group relative"
+      style={{ animationDelay: `${Math.min(index, 18) * 25}ms` }}
+    >
+      <button
+        type="button"
+        onClick={onOpen}
+        title={isFolder ? `Abrir carpeta ${name}` : name}
+        style={{ color: textTheme, "--glow": `${textTheme}30` }}
+        className="flex min-h-[112px] w-full flex-col items-center gap-1.5 rounded-[6px] p-2 text-center transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-white/[0.06] focus-visible:bg-white/[0.08] active:scale-95"
+      >
+        {isFolder ? (
+          <span className="relative flex h-14 w-16 items-center justify-center">
+            <IconFolderFilled size={60} className="transition-transform duration-200 group-hover:scale-105" style={{ color: textTheme }} />
+          </span>
+        ) : (
+          <span
+            className="relative flex h-14 w-11 items-center justify-center transition-transform duration-200 group-hover:scale-105"
+            style={{
+              backgroundColor: bg,
+              color: fg,
+              clipPath: "polygon(0 0, 70% 0, 100% 22%, 100% 100%, 0 100%)",
+              boxShadow: `inset 0 0 0 1px ${fg}30`,
+            }}
+            aria-hidden
+          >
+            <span className="absolute right-0 top-0 h-[22%] w-[30%]" style={{ backgroundColor: `${fg}40` }} />
+            <IconFileText size={22} />
+          </span>
+        )}
+        <span className="line-clamp-2 w-full break-words text-xs font-semibold leading-tight">{name}</span>
+        {meta && <span className="w-full truncate font-mono text-[10px] opacity-50">{meta}</span>}
+      </button>
+      {isFolder && onToggleFavorite && (
+        <button
+          type="button"
+          onClick={onToggleFavorite}
+          aria-pressed={favorite}
+          aria-label={favorite ? `Quitar ${name} de favoritas` : `Marcar ${name} como favorita`}
+          title={favorite ? "Quitar de favoritas" : "Marcar como favorita"}
+          style={{ color: textTheme }}
+          className={`absolute right-1 top-1 rounded-[3px] p-1 transition-opacity hover:bg-white/10 ${favorite ? "opacity-100" : "opacity-0 focus-visible:opacity-100 group-hover:opacity-70"}`}
+        >
+          {favorite ? <IconStarFilled size={14} /> : <IconStar size={14} />}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function SortableChip({ note, index, onOpen, ...rest }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: String(note.id) });
   return (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 20 : undefined, opacity: isDragging ? 0.8 : 1 }}
-      className="w-[260px] md:w-[290px] touch-none"
+      className="touch-none"
       onClick={onOpen}
       {...attributes}
       {...listeners}
@@ -137,12 +204,21 @@ const MD_TOOLS = [
   { label: "☐", title: "Lista de tareas", run: (el) => wrapSelection(el, "\n- [ ] ", "", "pendiente") },
 ];
 
-export default function NotesBoard({ notes = [], setNotes, moveNotes, noteFolders = [], setNoteFolders, theme, textTheme }) {
+export default function NotesBoard({
+  notes = [],
+  setNotes,
+  moveNotes,
+  noteFolders = [],
+  setNoteFolders,
+  favoriteFolders = [],
+  setFavoriteFolders,
+  theme,
+  textTheme,
+}) {
   const editorRef = useRef(null);
   const [folder, setFolder] = useState(null); // carpeta seleccionada (null = todas)
   const [newFolder, setNewFolder] = useState(null); // texto de carpeta nueva (null = cerrado)
   const [preview, setPreview] = useState(false);
-  const scrollRef = useRef(null);
   const searchRef = useRef(null);
   const [arrange, setArrange] = useState(false); // modo ordenar/editar huecos
   const [query, setQuery] = useState("");
@@ -152,8 +228,7 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, noteFolder
   const [draft, setDraft] = useState({ title: "", content: "", color1: "", color2: "", folder: "" });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-
-  useHorizontalWheel(scrollRef);
+  const [confirmFolder, setConfirmFolder] = useState(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -177,6 +252,16 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, noteFolder
     return [...set];
   }, [noteFolders, notes]);
   const folderCount = (f) => notes.filter((n) => isFilled(n) && n.folder === f).length;
+  const favorites = useMemo(() => (favoriteFolders || []).filter((f) => folders.includes(f)), [favoriteFolders, folders]);
+  const toggleFavorite = (f) => {
+    if (!setFavoriteFolders) return;
+    const list = favoriteFolders || [];
+    setFavoriteFolders(list.includes(f) ? list.filter((x) => x !== f) : [...list, f]);
+  };
+  const openFolder = (f) => {
+    setFolder(f);
+    setSearchOpen(false);
+  };
 
   const addFolder = (name) => {
     const clean = name.trim().slice(0, 40);
@@ -190,6 +275,7 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, noteFolder
       if (n.folder === f) setNotes(i, n.title, n.content, n.color1, n.color2, { folder: "" });
     });
     setNoteFolders?.((noteFolders || []).filter((x) => x !== f));
+    if ((favoriteFolders || []).includes(f)) setFavoriteFolders?.(favoriteFolders.filter((x) => x !== f));
     if (folder === f) setFolder(null);
     toast(`Carpeta “${f}” eliminada (sus notas se conservan)`);
   };
@@ -271,22 +357,21 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, noteFolder
 
   const q = query.trim().toLowerCase();
   const filledCount = notes.filter(isFilled).length;
-  const lastFilled = notes.map(isFilled).lastIndexOf(true);
 
   // Vista normal: respeta las posiciones (huecos incluidos) hasta la última nota
   // Búsqueda: solo coincidencias, compactas
-  const visible = useMemo(() => {
-    if (q || folder)
-      return notes
+  // Búsqueda: en todas las carpetas. Si no, la carpeta abierta (o las notas sueltas en la raíz)
+  const visible = useMemo(
+    () =>
+      notes
         .map((n, index) => ({ n, index }))
-        .filter(
-          ({ n }) =>
-            isFilled(n) &&
-            (!folder || n.folder === folder) &&
-            (!q || `${n.title}\n${n.content}`.toLowerCase().includes(q))
-        );
-    return notes.slice(0, lastFilled + 1).map((n, index) => ({ n, index }));
-  }, [notes, q, folder, lastFilled]);
+        .filter(({ n }) => {
+          if (!isFilled(n)) return false;
+          if (q) return `${n.title}\n${n.content}`.toLowerCase().includes(q);
+          return folder === null ? !n.folder || !folders.includes(n.folder) : n.folder === folder;
+        }),
+    [notes, q, folder, folders]
+  );
 
   const handleDragEnd = ({ active, over }) => {
     if (!over || active.id === over.id || !moveNotes) return;
@@ -295,6 +380,7 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, noteFolder
     if (from !== -1 && to !== -1) moveNotes(from, to);
   };
 
+  const smallBtn = "flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] transition-[transform,background-color] duration-150 hover:bg-white/10 active:scale-90";
   const headerBtn = "flex h-10 w-10 items-center justify-center rounded-[4px] transition-[transform,background-color] duration-150 hover:bg-white/10 active:scale-90";
 
   return (
@@ -349,127 +435,213 @@ export default function NotesBoard({ notes = [], setNotes, moveNotes, noteFolder
         )}
       </AnimatePresence>
 
-      {/* Carpetas */}
-      {(folders.length > 0 || newFolder !== null) && (
-        <div
-          style={{ backgroundColor: `${theme}90`, "--theme": textTheme }}
-          className={`flex shrink-0 items-center gap-1 overflow-x-auto px-3 pt-2 ${styles.scrollContainer}`}
-          role="tablist"
-          aria-label="Carpetas"
-        >
-          {[null, ...folders].map((f) => {
+      {/* Favoritas: accesos directos a carpetas */}
+      <div
+        style={{ backgroundColor: `${theme}90`, "--theme": textTheme, color: textTheme, borderColor: `${textTheme}20` }}
+        className={`flex shrink-0 items-center gap-1.5 overflow-x-auto border-b px-3 py-2 ${styles.scrollContainer}`}
+        aria-label="Carpetas favoritas"
+      >
+        <IconStarFilled size={14} className="shrink-0 opacity-70" aria-hidden />
+        {favorites.length ? (
+          favorites.map((f) => {
             const active = folder === f;
             return (
-              <span key={f ?? "__all"} className="group/f relative shrink-0">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setFolder(f)}
-                  style={active ? { backgroundColor: textTheme, color: theme } : { color: textTheme, outline: `1px solid ${textTheme}40` }}
-                  className="flex items-center gap-1 rounded-[3px] px-2 py-0.5 font-mono text-[11px] font-bold uppercase"
-                >
-                  {f ? <IconFolder size={12} /> : null}
-                  {f ?? "Todas"}
-                  <span className="opacity-60">{f ? folderCount(f) : filledCount}</span>
-                </button>
-                {f && arrange && (
-                  <button
-                    type="button"
-                    aria-label={`Eliminar carpeta ${f}`}
-                    onClick={() => removeFolder(f)}
-                    className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-white"
-                  >
-                    <IconX size={10} />
-                  </button>
-                )}
-              </span>
+              <button
+                key={f}
+                type="button"
+                onClick={() => openFolder(active ? null : f)}
+                aria-pressed={active}
+                title={`Abrir ${f}`}
+                style={active ? { backgroundColor: textTheme, color: theme } : { outline: `1px solid ${textTheme}35` }}
+                className="flex shrink-0 items-center gap-1.5 rounded-[3px] px-2 py-1 font-mono text-[11px] font-bold transition-[transform,background-color] duration-150 hover:bg-white/10 active:scale-95"
+              >
+                <IconFolderFilled size={14} />
+                <span className="max-w-[120px] truncate">{f}</span>
+                <span className="opacity-60">{folderCount(f)}</span>
+              </button>
             );
-          })}
-          {newFolder === null ? (
+          })
+        ) : (
+          <span className="truncate font-mono text-[11px] opacity-50">Marca carpetas con ★ para fijarlas aquí</span>
+        )}
+      </div>
+
+      {/* Ruta actual */}
+      <div
+        style={{ backgroundColor: `${theme}90`, color: textTheme }}
+        className="flex h-10 shrink-0 items-center gap-1 px-2 font-mono text-xs"
+      >
+        {folder !== null && (
+          <button type="button" onClick={() => openFolder(null)} aria-label="Volver a todas las notas" title="Atrás" className={smallBtn}>
+            <IconArrowLeft size={16} />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => openFolder(null)}
+          className={`flex items-center gap-1 rounded-[3px] px-1.5 py-1 hover:bg-white/10 ${folder === null ? "font-bold" : "opacity-70"}`}
+        >
+          <IconHome size={14} /> Notas
+        </button>
+        {folder !== null && (
+          <>
+            <IconChevronRight size={14} className="shrink-0 opacity-40" aria-hidden />
+            <span className="flex min-w-0 items-center gap-1 font-bold">
+              <IconFolderOpen size={14} className="shrink-0" />
+              <span className="truncate">{folder}</span>
+            </span>
             <button
               type="button"
-              aria-label="Nueva carpeta"
-              title="Nueva carpeta"
-              onClick={() => setNewFolder("")}
-              style={{ color: textTheme }}
-              className="shrink-0 rounded-[3px] px-1.5 py-0.5 opacity-70 hover:opacity-100"
+              onClick={() => toggleFavorite(folder)}
+              aria-pressed={favorites.includes(folder)}
+              aria-label={favorites.includes(folder) ? `Quitar ${folder} de favoritas` : `Marcar ${folder} como favorita`}
+              title={favorites.includes(folder) ? "Quitar de favoritas" : "Marcar como favorita"}
+              className={smallBtn}
             >
-              <IconFolderPlus size={16} />
+              {favorites.includes(folder) ? <IconStarFilled size={16} /> : <IconStar size={16} />}
             </button>
-          ) : (
-            <input
-              autoFocus
-              value={newFolder}
-              maxLength={40}
-              onChange={(e) => setNewFolder(e.target.value)}
-              onBlur={() => setNewFolder(null)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  const f = addFolder(newFolder);
-                  if (f) setFolder(f);
-                  setNewFolder(null);
-                } else if (e.key === "Escape") setNewFolder(null);
-              }}
-              placeholder="Nombre de carpeta"
-              aria-label="Nombre de la carpeta nueva"
-              style={{ color: textTheme, outline: `1px solid ${textTheme}60`, backgroundColor: theme }}
-              className="h-6 w-36 shrink-0 rounded-[3px] px-2 font-mono text-[11px]"
-            />
-          )}
-        </div>
-      )}
+          </>
+        )}
+        <span className="flex-1" />
+        {q ? (
+          <span className="opacity-60">{visible.length} resultados</span>
+        ) : newFolder === null ? (
+          <>
+            {folder !== null && (
+              <button
+                type="button"
+                onClick={() => setConfirmFolder(folder)}
+                aria-label={`Eliminar carpeta ${folder}`}
+                title="Eliminar carpeta (las notas se conservan)"
+                className={smallBtn}
+              >
+                <IconTrash size={16} />
+              </button>
+            )}
+            {folder === null && setNoteFolders && (
+              <button type="button" onClick={() => setNewFolder("")} aria-label="Nueva carpeta" title="Nueva carpeta" className={smallBtn}>
+                <IconFolderPlus size={18} />
+              </button>
+            )}
+            <button type="button" onClick={newNote} aria-label="Nueva nota aquí" title="Nueva nota aquí" className={smallBtn}>
+              <IconFilePlus size={18} />
+            </button>
+          </>
+        ) : (
+          <input
+            autoFocus
+            value={newFolder}
+            maxLength={40}
+            onChange={(e) => setNewFolder(e.target.value)}
+            onBlur={() => setNewFolder(null)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                const f = addFolder(newFolder);
+                if (f) openFolder(f);
+                setNewFolder(null);
+              } else if (e.key === "Escape") setNewFolder(null);
+            }}
+            placeholder="Nombre de carpeta"
+            aria-label="Nombre de la carpeta nueva"
+            style={{ color: textTheme, outline: `1px solid ${textTheme}60`, backgroundColor: theme }}
+            className="h-7 w-44 shrink-0 rounded-[3px] px-2 text-[11px]"
+          />
+        )}
+      </div>
 
-      {/* Tablero */}
+      {/* Explorador */}
       <div
-        ref={scrollRef}
         style={{ "--theme": textTheme, backgroundColor: `${theme}90` }}
-        className={`w-full flex-1 min-h-0 overflow-x-auto overflow-y-hidden ${styles.scrollContainer}`}
+        className={`w-full flex-1 min-h-0 overflow-y-auto overflow-x-hidden ${styles.scrollContainer}`}
       >
-        {arrange && !q && !folder ? (
+        {arrange && !q ? (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={notes.map((n) => String(n.id))} strategy={rectSortingStrategy}>
-              <div className="grid grid-rows-4 h-full grid-flow-col auto-cols-max gap-2 md:gap-3 p-3 md:p-4">
+              <div className="grid grid-cols-1 content-start gap-2 p-3 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))]">
                 {notes.map((n, index) => (
                   <SortableChip key={n.id} note={n} index={index} textTheme={textTheme} onOpen={() => openNote(index, "edit")} />
                 ))}
               </div>
             </SortableContext>
           </DndContext>
-        ) : visible.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 font-mono text-xs" style={{ color: textTheme }}>
-            {q ? (
-              <>Ninguna nota coincide con “{query}”</>
-            ) : folder ? (
-              <>
-                <span className="opacity-60">La carpeta “{folder}” está vacía</span>
-                <button type="button" onClick={newNote} style={{ backgroundColor: textTheme, color: theme }} className="rounded-[3px] px-3 py-1 font-bold">
-                  + Nueva nota aquí
-                </button>
-              </>
-            ) : (
-              <>
-                <span className="opacity-60">Aún no hay notas</span>
-                <button type="button" onClick={newNote} style={{ backgroundColor: textTheme, color: theme }} className="rounded-[3px] px-3 py-1 font-bold">
-                  + Nueva nota
-                </button>
-              </>
-            )}
-          </div>
         ) : (
-          <div className="grid grid-rows-4 h-full grid-flow-col auto-cols-max gap-2 md:gap-3 p-3 md:p-4">
+          <div
+            key={`${folder ?? "__root"}-${q ? "q" : ""}`}
+            className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] content-start gap-1.5 p-3"
+          >
+            {!q &&
+              folder === null &&
+              folders.map((f, i) => (
+                <ExplorerTile
+                  key={`f-${f}`}
+                  kind="folder"
+                  index={i}
+                  name={f}
+                  meta={`${folderCount(f)} ${folderCount(f) === 1 ? "nota" : "notas"}`}
+                  favorite={favorites.includes(f)}
+                  textTheme={textTheme}
+                  onOpen={() => openFolder(f)}
+                  onToggleFavorite={() => toggleFavorite(f)}
+                />
+              ))}
             {visible.map(({ n, index }, i) => (
-              <div
+              <ExplorerTile
                 key={n.id}
-                className="w-[260px] md:w-[290px]"
-                onClick={() => isFilled(n) && openNote(index, "view")}
-              >
-                <NoteChip note={n} index={i} textTheme={textTheme} showFolder={!folder} />
-              </div>
+                kind="file"
+                index={i + (folder === null && !q ? folders.length : 0)}
+                name={n.title}
+                meta={q && n.folder ? n.folder : notePreview(n)}
+                note={n}
+                textTheme={textTheme}
+                onOpen={() => openNote(index, "view")}
+              />
             ))}
+            {!q && (
+              <button
+                type="button"
+                onClick={newNote}
+                style={{ color: textTheme, border: `1px dashed ${textTheme}40` }}
+                className="ft-rise flex min-h-[112px] flex-col items-center justify-center gap-1 rounded-[6px] p-2 font-mono text-[11px] opacity-60 transition-opacity hover:opacity-100"
+              >
+                <IconPlus size={22} />
+                Nueva nota
+              </button>
+            )}
+            {q && visible.length === 0 && (
+              <p className="col-span-full py-6 text-center font-mono text-xs opacity-60" style={{ color: textTheme }}>
+                Ninguna nota coincide con “{query}”
+              </p>
+            )}
           </div>
         )}
       </div>
+
+      {/* Eliminar carpeta */}
+      <AlertDialog open={!!confirmFolder} onOpenChange={(v) => !v && setConfirmFolder(null)}>
+        <AlertDialogContent style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar la carpeta “{confirmFolder}”?</AlertDialogTitle>
+            <AlertDialogDescription style={{ color: `${textTheme}b0` }}>
+              Sus {confirmFolder ? folderCount(confirmFolder) : 0} notas no se borran: pasan a la raíz de Notas.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel style={{ color: theme, backgroundColor: textTheme }} className="font-bold">
+              Cancelar
+            </AlertDialogCancel>
+            <Button
+              variant="destructive"
+              className="font-bold"
+              onClick={() => {
+                removeFolder(confirmFolder);
+                setConfirmFolder(null);
+              }}
+            >
+              Eliminar carpeta
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Ver / editar */}
       <Dialog open={!!open} onOpenChange={(v) => !v && close()}>

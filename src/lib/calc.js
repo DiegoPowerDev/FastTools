@@ -1,11 +1,13 @@
 // Evaluador aritmético seguro (sin eval / new Function).
-// Soporta: + - * / ( ) decimales, menos unario y % como porcentaje (50% = 0.5).
+// Soporta: + - * / ( ) decimales, menos unario, % como porcentaje (50% = 0.5),
+// potencias (^), constantes π y e, y funciones √ log ln.
 // Gramática:
 //   expr   := term (("+" | "-") term)*
 //   term   := factor (("*" | "/") factor)*
-//   factor := ("-" | "+") factor | postfix
+//   factor := ("-" | "+") factor | power
+//   power  := postfix ("^" factor)?        (asociativa a la derecha: 2^3^2 = 2^9)
 //   postfix:= primary "%"*
-//   primary:= number | "(" expr ")"
+//   primary:= number | const | fn primary | "(" expr ")"
 
 export class CalcError extends Error {}
 
@@ -27,9 +29,30 @@ function tokenize(src) {
       i = j;
       continue;
     }
-    if ("+-*/()%".includes(c)) {
+    if ("+-*/()%^".includes(c)) {
       tokens.push({ t: c });
       i++;
+      continue;
+    }
+    if (c === "π") {
+      tokens.push({ t: "num", v: Math.PI, c: true });
+      i++;
+      continue;
+    }
+    if (c === "√") {
+      tokens.push({ t: "fn", f: "sqrt" });
+      i++;
+      continue;
+    }
+    if (/[a-z]/i.test(c)) {
+      let j = i;
+      while (j < src.length && /[a-z]/i.test(src[j])) j++;
+      const word = src.slice(i, j).toLowerCase();
+      if (word === "e") tokens.push({ t: "num", v: Math.E, c: true });
+      else if (word === "pi") tokens.push({ t: "num", v: Math.PI, c: true });
+      else if (["sqrt", "log", "ln"].includes(word)) tokens.push({ t: "fn", f: word });
+      else throw new CalcError(`Función desconocida "${word}"`);
+      i = j;
       continue;
     }
     throw new CalcError(`Carácter inesperado "${c}"`);
@@ -39,7 +62,8 @@ function tokenize(src) {
   for (const tok of tokens) {
     const prev = out[out.length - 1];
     const prevEnds = prev && (prev.t === "num" || prev.t === ")" || prev.t === "%");
-    if (prevEnds && (tok.t === "(" || (tok.t === "num" && prev.t !== "num"))) out.push({ t: "*" });
+    const startsValue = tok.t === "(" || tok.t === "fn" || (tok.t === "num" && (prev?.t !== "num" || tok.c || prev.c));
+    if (prevEnds && startsValue) out.push({ t: "*" });
     out.push(tok);
   }
   return out;
@@ -79,7 +103,16 @@ export function evaluate(src) {
       next();
       return factor();
     }
-    return postfix();
+    return power();
+  }
+  function power() {
+    const base = postfix();
+    if (peek() !== "^") return base;
+    next();
+    const exp = factor();
+    const v = Math.pow(base, exp);
+    if (Number.isNaN(v)) throw new CalcError("Potencia no definida");
+    return v;
   }
   function postfix() {
     let v = primary();
@@ -93,6 +126,15 @@ export function evaluate(src) {
     const tok = next();
     if (!tok) throw new CalcError("Incompleto");
     if (tok.t === "num") return tok.v;
+    if (tok.t === "fn") {
+      const x = postfix();
+      if (tok.f === "sqrt") {
+        if (x < 0) throw new CalcError("Raíz de un número negativo");
+        return Math.sqrt(x);
+      }
+      if (x <= 0) throw new CalcError("Logaritmo de un número no positivo");
+      return tok.f === "log" ? Math.log10(x) : Math.log(x);
+    }
     if (tok.t === "(") {
       const v = expr();
       if (next()?.t !== ")") throw new CalcError("Falta )");
@@ -112,7 +154,7 @@ export function evaluate(src) {
 // Intenta evaluar cerrando paréntesis abiertos y quitando el operador final,
 // para dar resultado "en vivo" mientras se escribe.
 export function previewEvaluate(src) {
-  let s = src.replace(/[+\-*/(]+$/, "");
+  let s = src.replace(/[+\-*/(^√]+$/, "").replace(/(log|ln)\(?$/, "");
   const open = (s.match(/\(/g) || []).length - (s.match(/\)/g) || []).length;
   if (open > 0) s += ")".repeat(open);
   try {
