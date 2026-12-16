@@ -147,7 +147,8 @@ export default function LocalTable() {
             className={`ft-card w-full overflow-hidden scroll-mt-28 ${
               component.label === "apiTester" ||
               component.label === "jwt" ||
-              component.label === "webanalyzer"
+              component.label === "webanalyzer" ||
+              component.label === "currency"
                 ? "h-[500px]"
                 : "h-[350px]"
             } ${

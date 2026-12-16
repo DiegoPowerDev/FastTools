@@ -233,7 +233,7 @@ export default function Rest({
     <div
       onKeyDown={onKeyDown}
       style={{ backgroundColor: `${theme}90`, "--theme": textTheme }}
-      className={`w-full flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 py-3 px-4 md:px-12 ${styles.scrollContainer}`}
+      className={`w-full flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 py-3 px-3 md:px-6 ${styles.scrollContainer}`}
     >
       <div className="grid grid-cols-1 gap-2 justify-center">
         {/* Colecciones y entorno */}
@@ -307,12 +307,22 @@ export default function Rest({
 
         {/* HEADERS */}
         <div className="w-full">
-          <label style={{ color: textTheme }} htmlFor="header" className="text-sm font-bold">
-            Cabeceras (JSON)
-          </label>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <label style={{ color: textTheme }} htmlFor="header" className="text-sm font-bold">
+              Cabeceras (JSON)
+            </label>
+            <button
+              type="button"
+              style={{ color: theme, backgroundColor: textTheme }}
+              onClick={() => format(headers, setHeaders, setHeadersError, true)}
+              className={smallBtn}
+            >
+              FORMATEAR
+            </button>
+          </div>
           <textarea
             id="header"
-            rows={3}
+            rows={2}
             style={fieldStyle}
             value={headers}
             onChange={(e) => {
@@ -324,27 +334,28 @@ export default function Rest({
             }`}
             placeholder='{"Authorization": "Bearer {{token}}"}'
           />
-          <div className="w-full flex justify-between gap-2">
-            <p className="text-red-400 text-xs mt-1 font-mono truncate">{headersError && `⚠ ${headersError}`}</p>
+          {headersError && <p className="text-red-400 text-xs font-mono truncate">⚠ {headersError}</p>}
+        </div>
+
+        {/* BODY */}
+        <div className="w-full">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <label style={{ color: textTheme }} htmlFor="body" className="text-sm font-bold">
+              Cuerpo (JSON)
+            </label>
             <button
               type="button"
               style={{ color: theme, backgroundColor: textTheme }}
-              onClick={() => format(headers, setHeaders, setHeadersError, true)}
+              disabled={!hasBody}
+              onClick={() => format(body, setBody, setBodyError, false)}
               className={smallBtn}
             >
               FORMATEAR
             </button>
           </div>
-        </div>
-
-        {/* BODY */}
-        <div className="w-full">
-          <label style={{ color: textTheme }} htmlFor="body" className="text-sm font-bold">
-            Cuerpo (JSON)
-          </label>
           <textarea
             id="body"
-            rows={4}
+            rows={3}
             value={body}
             style={fieldStyle}
             onChange={(e) => {
@@ -357,18 +368,7 @@ export default function Rest({
             }`}
             placeholder='{"name": "Diego", "age": 32}'
           />
-          <div className="w-full flex justify-between gap-2">
-            <p className="text-red-400 text-xs mt-1 font-mono truncate">{bodyError && `⚠ ${bodyError}`}</p>
-            <button
-              type="button"
-              style={{ color: theme, backgroundColor: textTheme }}
-              disabled={!hasBody}
-              onClick={() => format(body, setBody, setBodyError, false)}
-              className={smallBtn}
-            >
-              FORMATEAR
-            </button>
-          </div>
+          {bodyError && <p className="text-red-400 text-xs font-mono truncate">⚠ {bodyError}</p>}
         </div>
 
         <div className="flex gap-2">

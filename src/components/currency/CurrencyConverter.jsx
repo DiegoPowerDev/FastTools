@@ -67,6 +67,127 @@ const fmtRate = (v) => new Intl.NumberFormat("es", { maximumFractionDigits: v < 
 const fmtDate = (ms) =>
   new Intl.DateTimeFormat("es", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
 
+const fmtDay = (iso) =>
+  new Intl.DateTimeFormat("es", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+const fmtUpdated = (data) =>
+  data.precision === "day"
+    ? new Intl.DateTimeFormat("es", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(data.updated))
+    : fmtDate(data.updated);
+
+// Historial en memoria (por par) para no repetir peticiones al cambiar de moneda
+const HISTORY_TTL = 6 * 60 * 60 * 1000;
+const historyCache = new Map();
+
+// Evolución de 30 días del par: una sola serie (línea de 2 px en el color de
+// texto del tema), cruceta + lectura al pasar el puntero, resumen accesible.
+function Trend({ from, to, textTheme }) {
+  const [points, setPoints] = useState(null); // null = cargando
+  const [hover, setHover] = useState(null);
+
+  useEffect(() => {
+    setHover(null);
+    if (from === to) return setPoints([]);
+    const key = `${from}-${to}`;
+    const hit = historyCache.get(key);
+    if (hit && Date.now() - hit.t < HISTORY_TTL) return setPoints(hit.p);
+    let alive = true;
+    setPoints(null);
+    const id = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/currency/history?from=${from}&to=${to}&days=30`);
+        const j = await res.json();
+        const p = res.ok && Array.isArray(j.points) ? j.points : [];
+        historyCache.set(key, { t: Date.now(), p });
+        if (alive) setPoints(p);
+      } catch {
+        if (alive) setPoints([]);
+      }
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(id);
+    };
+  }, [from, to]);
+
+  if (points === null) {
+    return <div className="h-[92px] shrink-0 animate-pulse rounded-[4px] bg-white/5" aria-label="Cargando evolución" />;
+  }
+  if (points.length < 2) {
+    return (
+      <div className="flex h-[92px] shrink-0 items-center justify-center rounded-[4px] bg-black/30 font-mono text-[11px] opacity-50">
+        Sin historial para {from} → {to}
+      </div>
+    );
+  }
+
+  const W = 300;
+  const H = 60;
+  const rates = points.map((p) => p.r);
+  const min = Math.min(...rates);
+  const max = Math.max(...rates);
+  const span = max - min || max * 0.01 || 1;
+  const x = (i) => (i / (points.length - 1)) * W;
+  const y = (r) => H - 4 - ((r - min) / span) * (H - 8);
+  const line = points.map((p, i) => `${x(i).toFixed(1)},${y(p.r).toFixed(1)}`).join(" ");
+  const first = rates[0];
+  const last = rates[rates.length - 1];
+  const change = ((last - first) / first) * 100;
+  const pct = `${change >= 0 ? "+" : "−"}${Math.abs(change).toLocaleString("es", { maximumFractionDigits: 2 })} %`;
+  const cur = hover != null ? points[hover] : null;
+
+  const onMove = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const i = Math.round(((e.clientX - r.left) / r.width) * (points.length - 1));
+    setHover(Math.max(0, Math.min(points.length - 1, i)));
+  };
+
+  return (
+    <div className="shrink-0 rounded-[4px] bg-black/30 px-2 pb-1.5 pt-1">
+      <div className="flex items-baseline justify-between gap-2 font-mono text-[10px]">
+        <span className="uppercase tracking-widest opacity-60">30 días</span>
+        {cur ? (
+          <span className="tabular-nums">
+            {fmtDay(cur.d)} · <b>{fmtRate(cur.r)}</b> {to}
+          </span>
+        ) : (
+          <span className="tabular-nums">
+            <b>{change >= 0 ? "▲" : "▼"} {pct}</b>
+            <span className="opacity-60">
+              {" "}· mín {fmtRate(min)} · máx {fmtRate(max)}
+            </span>
+          </span>
+        )}
+      </div>
+      <div
+        role="img"
+        aria-label={`Evolución de 30 días de ${from} a ${to}: de ${fmtRate(first)} a ${fmtRate(last)} (${pct}); mínimo ${fmtRate(min)}, máximo ${fmtRate(max)}`}
+        onPointerMove={onMove}
+        onPointerDown={onMove}
+        onPointerLeave={() => setHover(null)}
+        className="relative mt-1 h-[60px] touch-none cursor-crosshair"
+      >
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+          <polygon points={`0,${H} ${line} ${W},${H}`} fill={textTheme} fillOpacity="0.1" />
+          <polyline points={line} fill="none" stroke={textTheme} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          {cur && (
+            <line x1={x(hover)} x2={x(hover)} y1="0" y2={H} stroke="white" strokeOpacity="0.35" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          )}
+        </svg>
+        {cur && (
+          <span
+            className="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-black"
+            style={{ left: `${(x(hover) / W) * 100}%`, top: `${(y(cur.r) / H) * 100}%`, backgroundColor: textTheme }}
+          />
+        )}
+      </div>
+      <div className="flex justify-between font-mono text-[9px] opacity-40">
+        <span>{fmtDay(points[0].d)}</span>
+        <span>{fmtDay(points[points.length - 1].d)}</span>
+      </div>
+    </div>
+  );
+}
+
 function CurrencySelect({ value, onChange, codes, label, textTheme }) {
   const popular = POPULAR.filter((c) => codes.includes(c));
   const rest = codes.filter((c) => !POPULAR.includes(c));
@@ -230,6 +351,8 @@ export default function CurrencyConverter({ theme, textTheme }) {
             </button>
           </div>
 
+          <Trend from={from} to={to} textTheme={textTheme} />
+
           {/* Favoritas: el mismo importe en otras monedas */}
           <div className="ft-section-label !mb-0">Favoritas</div>
           <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-1.5 overflow-y-auto pr-0.5 pt-1 sm:grid-cols-3">
@@ -265,8 +388,9 @@ export default function CurrencyConverter({ theme, textTheme }) {
               ))}
           </div>
 
-          <p className="truncate font-mono text-[10px] opacity-50" title="Tipos de referencia: se publican una vez al día">
-            {offline ? "Sin conexión · " : ""}Actualizado {fmtDate(data.updated)} · tipo de referencia diario ·{" "}
+          <p className="truncate font-mono text-[10px] opacity-50" title="Tipos de referencia oficiales; cada fuente publica a su hora">
+            {offline ? "Sin conexión · " : ""}Actualizado {fmtUpdated(data)} ·{" "}
+            {data.source === "Frankfurter" ? "bancos centrales" : "tipo de referencia diario"} ·{" "}
             <a href={data.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
               {data.source}
             </a>

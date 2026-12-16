@@ -7,6 +7,7 @@ import { Slider } from "@/components/ui/slider";
 import { BrushCleaningIcon } from "lucide-react";
 import { IconCopy, IconDownload } from "@tabler/icons-react";
 import toast from "react-hot-toast";
+import styles from "../style.module.css";
 
 const KINDS = [
   { id: "text", label: "URL / Texto" },
@@ -313,19 +314,21 @@ export default function QRGenerator({ theme, textTheme }) {
           GENERADOR QR
         </div>
         <button
-          aria-label="limpiar"
+          aria-label="Limpiar"
           onClick={() => reset()}
           className="w-12 h-12 font-bold   flex justify-center items-center p-2 rounded hover:opacity-80"
         >
           <BrushCleaningIcon color={textTheme} size={30} />
         </button>
       </div>
+      {/* Izquierda: opciones (con su propio scroll). Derecha: el QR se
+          ajusta al espacio y los botones quedan siempre visibles. */}
       <div
         style={{ border: `2px solid ${theme}`, backgroundColor: `${theme}90` }}
-        className="grid grid-cols-2 grid-rows-[6fr_1fr] md:grid-rows-[3fr_1fr] w-full h-full items-center justify-center gap-2"
+        className="flex min-h-0 flex-1 gap-2 p-2"
       >
-        <div className="flex flex-col md:p-2 gap-2 items-center justify-center h-full w-full">
-          <div className="flex flex-wrap justify-center gap-1" role="tablist" aria-label="Tipo de contenido del QR">
+        <div className={`flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto pr-1 ${styles.scrollContainer}`} style={{ "--theme": textTheme }}>
+          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Tipo de contenido del QR">
             {KINDS.map((k) => (
               <button
                 key={k.id}
@@ -390,108 +393,56 @@ export default function QRGenerator({ theme, textTheme }) {
           {kind === "phone" && (
             <Input style={FIELD} type="tel" value={fields.phone} onChange={setField("phone")} placeholder="+51 999 999 999" aria-label="Teléfono" />
           )}
-          <div className="grid grid-cols-1 md:grid-cols-2 grid-rows-1 w-full items-center justify-center">
-            <div className=" flex md:grid md:grid-cols-2 md:grid-rows-2 w-full gap-1 md:gap-4 justify-center items-center">
-              <label className="text-sm md:block hidden  font-bold">
-                Tamaño (px):
-              </label>
+          <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm font-bold">
+            <label htmlFor="QRSize">Tamaño</label>
+            <div className="flex items-center gap-1">
               <Input
+                id="QRSize"
                 type="text"
-                style={{
-                  color: textTheme,
-                  border: `1px solid ${textTheme}`,
-                  backgroundColor: theme,
-                }}
+                inputMode="numeric"
+                style={FIELD}
                 value={size}
                 onChange={(e) => {
                   const sanitized = e.target.value.replace(/[^0-9]/g, "");
                   const val = Number(sanitized);
-                  if (!sanitized) {
-                    setSize(0);
-                  } else if (val > 2000) {
-                    setSize(2000);
-                  } else {
-                    setSize(val);
-                  }
+                  setSize(!sanitized ? 0 : Math.min(val, 2000));
                 }}
-                className="border rounded p-1 w-16"
+                className="h-8 w-16 rounded p-1 font-mono"
               />
-              <span className="md:hidden  font-bold">px</span>
-
-              <label className="hidden md:block  font-bold">Colores:</label>
-              <div className="flex">
-                <input
-                  type="color"
-                  value={fgColor}
-                  className="w-8 h-8"
-                  onChange={(e) => setFgColor(e.target.value)}
-                />
-                <input
-                  type="color"
-                  value={bgColor}
-                  className="w-8 h-8 p-0 m-0"
-                  onChange={(e) => setBgColor(e.target.value)}
-                />
-              </div>
+              <span className="font-mono text-xs opacity-70">px</span>
             </div>
 
-            <div className="md:col-span-1 col-span-2 flex flex-col items-center gap-4 justify-center px-4">
-              <div className="flex gap-4 items-center justify-center">
-                <span className="text-sm  font-bold hidden md:block">
-                  Logo:
-                </span>
-                <label htmlFor="QRLogo">
-                  {logo ? (
-                    <img
-                      src={logo.preview}
-                      style={{
-                        border: `1px solid ${theme}`,
-                      }}
-                      className="w-12 h-12 rounded border object-cover"
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        color: textTheme,
-                        border: `1px solid ${textTheme}`,
-                      }}
-                      className="bg-black h-12 w-12 flex justify-center items-center p-4 text-xs border-2 rounded"
-                    >
-                      LOGO
-                    </div>
-                  )}
-                </label>
+            <span>Colores</span>
+            <div className="flex gap-1">
+              <input type="color" value={fgColor} aria-label="Color del código" title="Color del código" className="h-8 w-8 cursor-pointer" onChange={(e) => setFgColor(e.target.value)} />
+              <input type="color" value={bgColor} aria-label="Color de fondo" title="Color de fondo" className="h-8 w-8 cursor-pointer" onChange={(e) => setBgColor(e.target.value)} />
+            </div>
 
-                <input
-                  id="QRLogo"
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={handleLogoUpload}
-                />
-              </div>
-
-              <div className="w-full">
-                <label className="text-sm  font-bold">
-                  Tamaño del logo: {logoSize}%
-                </label>
-                <Slider
-                  style={textTheme}
-                  disabled={!logo}
-                  value={[logoSize]}
-                  track="red"
-                  onValueChange={(v) => setLogoSize(v[0])}
-                  max={50}
-                />
+            <span>Logo</span>
+            <div className="flex min-w-0 items-center gap-3">
+              <label htmlFor="QRLogo" className="shrink-0 cursor-pointer" title="Subir logo">
+                {logo ? (
+                  <img src={logo.preview} alt="Logo" style={{ border: `1px solid ${textTheme}` }} className="h-9 w-9 rounded object-cover" />
+                ) : (
+                  <div style={{ color: textTheme, border: `1px solid ${textTheme}` }} className="flex h-9 w-9 items-center justify-center rounded bg-black font-mono text-[9px]">
+                    LOGO
+                  </div>
+                )}
+              </label>
+              <input id="QRLogo" type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+              <div className="min-w-0 flex-1">
+                <span className="font-mono text-[10px] font-normal opacity-70">Tamaño {logoSize}%</span>
+                <Slider style={textTheme} disabled={!logo} value={[logoSize]} track="red" onValueChange={(v) => setLogoSize(v[0])} max={50} aria-label="Tamaño del logo" />
               </div>
             </div>
           </div>
         </div>
-        <div className="h-full w-full md:row-span-2 flex flex-col gap-2 justify-center items-center p-2">
-          <div className="relative">
+
+        <div className="flex min-h-0 w-[42%] shrink-0 flex-col items-center gap-2">
+          <div className="relative flex min-h-0 w-full flex-1 items-center justify-center">
             <canvas
               ref={canvasRef}
-              className="max-h-40 md:max-h-64 max-w-full rounded"
+              className="h-full max-h-full w-full max-w-full rounded object-contain"
               style={{ visibility: payload ? "visible" : "hidden" }}
             />
             {!payload && (
@@ -503,37 +454,36 @@ export default function QRGenerator({ theme, textTheme }) {
             )}
           </div>
           {colorWarning && payload && (
-            <p className="max-w-[240px] text-center font-mono text-[10px] text-amber-300">⚠ {colorWarning}</p>
+            <p className="max-w-full text-center font-mono text-[10px] text-amber-300">⚠ {colorWarning}</p>
           )}
-        </div>
-        <div className="col-span-2 md:col-span-1 flex flex-wrap gap-2 px-2 items-center justify-center">
-          <Button
-            style={{ color: theme, backgroundColor: textTheme }}
-            onClick={downloadPNG}
-            disabled={!payload}
-            className="hover:opacity-80 font-bold ease-in-out hover:scale-105"
-          >
-            <IconDownload size={18} /> PNG
-          </Button>
-          <Button
-            style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }}
-            onClick={copyPNG}
-            disabled={!payload}
-            title="Copiar imagen del QR"
-            aria-label="Copiar imagen del QR"
-            className="hover:opacity-80 font-bold px-3"
-          >
-            <IconCopy size={18} />
-          </Button>
-
-          <Button
-            style={{ color: theme, backgroundColor: textTheme }}
-            onClick={downloadSVG}
-            className="hover:opacity-80 font-bold ease-in-out hover:scale-105"
-            disabled={!svgData || !payload}
-          >
-            <IconDownload size={18} /> SVG
-          </Button>
+          <div className="flex shrink-0 flex-wrap items-center justify-center gap-1.5">
+            <Button
+              style={{ color: theme, backgroundColor: textTheme }}
+              onClick={downloadPNG}
+              disabled={!payload}
+              className="h-8 px-2.5 text-xs font-bold hover:opacity-80"
+            >
+              <IconDownload size={16} /> PNG
+            </Button>
+            <Button
+              style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }}
+              onClick={copyPNG}
+              disabled={!payload}
+              title="Copiar imagen del QR"
+              aria-label="Copiar imagen del QR"
+              className="h-8 px-2 font-bold hover:opacity-80"
+            >
+              <IconCopy size={16} />
+            </Button>
+            <Button
+              style={{ color: theme, backgroundColor: textTheme }}
+              onClick={downloadSVG}
+              disabled={!svgData || !payload}
+              className="h-8 px-2.5 text-xs font-bold hover:opacity-80"
+            >
+              <IconDownload size={16} /> SVG
+            </Button>
+          </div>
         </div>
       </div>
     </div>

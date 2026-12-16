@@ -30,10 +30,10 @@ export default function ApiTester({
         }}
         className={`relative min-h-14 items-center justify-center md:grid grid-cols-6 md:grid-rows-1 flex w-full`}
       >
-        <div className="ft-title md:col-start-1 md:col-end-4 text-xl  w-full font-bold uppercase flex justify-center items-center text-center">
+        <div className="ft-title md:col-start-1 md:col-end-4 text-base md:text-xl w-full font-bold uppercase flex justify-center items-center text-center whitespace-nowrap">
           PROBADOR DE API
         </div>
-        <div className="md:col-start-4 md:col-end-7 flex justify-center items-center gap-4">
+        <div className="md:col-start-4 md:col-end-7 flex shrink-0 justify-center items-center gap-2 md:gap-4 pr-2 md:pr-0">
           <button
             style={{
               color: textTheme,
@@ -42,7 +42,7 @@ export default function ApiTester({
                   ? `2px solid ${textTheme}`
                   : `1px solid ${textTheme}40`,
             }}
-            className={`flex p-2 rounded font-bold items-center justify-center gap-2 hover:opacity-70`}
+            className={`flex px-2 py-1 md:p-2 text-xs md:text-base rounded font-bold items-center justify-center gap-2 hover:opacity-70`}
             onClick={() => setModo("rest")}
           >
             <div>HTTP</div>
@@ -55,11 +55,11 @@ export default function ApiTester({
                   ? `2px solid ${textTheme}`
                   : `1px solid ${textTheme}40`,
             }}
-            className={`flex p-2 rounded font-bold  items-center justify-center gap-2 hover:opacity-70`}
+            className={`flex px-2 py-1 md:p-2 text-xs md:text-base rounded font-bold items-center justify-center gap-1 md:gap-2 hover:opacity-70`}
             onClick={() => setModo("websocket")}
           >
             <div>WEBSOCKET </div>
-            <IconBrandSocketIo />
+            <IconBrandSocketIo className="h-4 w-4 md:h-6 md:w-6" />
           </button>
         </div>
       </div>

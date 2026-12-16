@@ -181,6 +181,7 @@ export default function UserTable() {
                 : component.label === "apiTester" ||
               component.label === "jwt" ||
               component.label === "webanalyzer" ||
+              component.label === "currency" ||
               component.label === "pdf" ||
               component.label === "vault"
                 ? "h-[500px]"

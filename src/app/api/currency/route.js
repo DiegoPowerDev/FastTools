@@ -1,6 +1,9 @@
-// Tipos de cambio de referencia (base USD). Las fuentes publican una vez al
-// día; se guardan en caché 1 h en el servidor para no saturarlas.
-// Sin clave de API: funciona igual para visitantes y cuentas.
+// Tipos de cambio de referencia (base USD).
+// Principal: Frankfurter v2, mezcla de tipos oficiales de bancos centrales
+// (para el sol incluye al BCRP); cada banco publica a su hora.
+// Respaldo: ExchangeRate-API y fawazahmed0 (una vez al día).
+// Se guardan en caché 1 h en el servidor. Sin clave de API.
+const FRANKFURTER = "https://api.frankfurter.dev/v2";
 const PRIMARY = "https://open.er-api.com/v6/latest/USD";
 const FALLBACK =
   "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json";
@@ -10,6 +13,47 @@ const ok = (body) =>
   Response.json(body, {
     headers: { "Cache-Control": `public, s-maxage=${HOUR}, stale-while-revalidate=86400` },
   });
+
+// Solo monedas (la fuente también trae criptomonedas y metales)
+async function fiatCodes() {
+  try {
+    const res = await fetch(`${FRANKFURTER}/currencies`, { next: { revalidate: 24 * HOUR } });
+    if (!res.ok) return null;
+    const list = await res.json();
+    return new Set(list.filter((c) => c.type === "currency").map((c) => c.iso_code));
+  } catch {
+    return null;
+  }
+}
+
+async function fromFrankfurter() {
+  const [res, fiat] = await Promise.all([
+    fetch(`${FRANKFURTER}/rates?base=usd`, { next: { revalidate: HOUR } }),
+    fiatCodes(),
+  ]);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const list = await res.json();
+  if (!Array.isArray(list)) throw new Error("Respuesta inválida");
+  const rates = { USD: 1 };
+  let latest = "";
+  for (const { quote, rate, date } of list) {
+    if (!/^[A-Z]{3}$/.test(quote) || !(rate > 0)) continue;
+    if (fiat ? !fiat.has(quote) : quote.startsWith("X")) continue;
+    rates[quote] = rate;
+    if (date > latest) latest = date;
+  }
+  if (!rates.EUR || !rates.PEN) throw new Error("Respuesta incompleta");
+  return {
+    base: "USD",
+    rates,
+    // La fuente publica por día (sin hora)
+    updated: Date.parse(`${latest}T12:00:00Z`),
+    precision: "day",
+    source: "Frankfurter",
+    sourceUrl: "https://frankfurter.dev",
+    history: true,
+  };
+}
 
 async function fromPrimary() {
   const res = await fetch(PRIMARY, { next: { revalidate: HOUR } });
@@ -48,7 +92,7 @@ async function fromFallback() {
 }
 
 export async function GET() {
-  for (const get of [fromPrimary, fromFallback]) {
+  for (const get of [fromFrankfurter, fromPrimary, fromFallback]) {
     try {
       return ok(await get());
     } catch (e) {
