@@ -225,20 +225,23 @@ export default function ImageCropper({ theme, textTheme }) {
       ) : (
         <div
           style={{ backgroundColor: `${theme}90` }}
-          className="flex-1 min-h-0 grid md:grid-cols-[minmax(0,1fr)_minmax(200px,34%)] grid-cols-1 gap-3 p-3"
+          className="flex-1 min-h-0 grid md:grid-cols-[minmax(0,1fr)_minmax(200px,34%)] grid-cols-1 gap-3 p-3 max-md:overflow-y-auto"
         >
           <div className="flex flex-col gap-2 min-h-0 items-center justify-center">
+            {/* La imagen ocupa todo el espacio libre (unidades del contenedor) */}
+            <div className="flex h-72 w-full shrink-0 items-center justify-center md:h-auto md:min-h-0 md:flex-1 md:shrink" style={{ containerType: "size" }}>
             <ReactCrop
               crop={crop}
               aspect={aspect ?? undefined}
               onChange={(_, percent) => setCrop(percent)}
               keepSelection
               ruleOfThirds
-              className="max-h-60"
+              style={{ maxWidth: "100cqw", maxHeight: "100cqh" }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={imageUrl} alt="imagen a recortar" onLoad={onImgLoad} className="max-h-60 w-auto" />
+              <img src={imageUrl} alt="imagen a recortar" onLoad={onImgLoad} className="block w-auto" style={{ maxWidth: "100cqw", maxHeight: "100cqh" }} />
             </ReactCrop>
+            </div>
             <div className="font-mono text-[11px] text-white/60">
               {pixel ? `${pixel.width} × ${pixel.height} px` : "—"}
               <span className="opacity-60"> de {natural.w} × {natural.h}</span>

@@ -287,7 +287,8 @@ export default function ImageColorPicker({ theme, textTheme }) {
       <div className="w-full flex-1 min-h-0 flex items-center justify-center" style={{ color: theme }}>
         {image ? (
           <div className="grid grid-cols-[3fr_2fr] h-full w-full">
-            <div className="flex items-center justify-center p-2">
+            {/* La imagen ocupa toda la columna (unidades del contenedor) */}
+            <div className="flex min-h-0 min-w-0 items-center justify-center overflow-hidden p-2" style={{ containerType: "size" }}>
               <div className="relative">
                 <canvas
                   ref={canvasRef}
@@ -298,8 +299,8 @@ export default function ImageColorPicker({ theme, textTheme }) {
                   }}
                   onMouseLeave={() => setShowZoom(false)}
                   onClick={handleClick}
-                  className="max-w-full max-h-[260px]"
-                  style={{ cursor: "crosshair", border: `1px solid ${theme}` }}
+                  className="block"
+                  style={{ cursor: "crosshair", border: `1px solid ${theme}`, maxWidth: "100cqw", maxHeight: "100cqh" }}
                 />
                 <canvas
                   ref={zoomCanvasRef}
