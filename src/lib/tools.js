@@ -15,4 +15,5 @@ export const TOOL_NAMES = {
   webanalyzer: "Analizador web",
   pdf: "PDF",
   vault: "Baúl de contraseñas",
+  currency: "Conversor de moneda",
 };

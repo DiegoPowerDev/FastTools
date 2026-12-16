@@ -324,6 +324,7 @@ export const pageStore = createStore(
         { id: 8, label: "apiTester" },
         { id: 9, label: "jwt" },
         { id: 12, label: "webanalyzer" },
+        { id: 16, label: "currency" },
       ],
       // Bienvenida de la primera visita
       onboarded: false,
@@ -452,11 +453,25 @@ export const pageStore = createStore(
       name: "pagestorage",
       // El estado del modal de login no se guarda: nunca debe reabrirse solo
       partialize: ({ authenticate, ...rest }) => rest,
-      merge: (persisted, current) => ({
-        ...current,
-        ...persisted,
-        authenticate: false,
-      }),
+      merge: (persisted, current) => {
+        const next = { ...current, ...persisted, authenticate: false };
+        // Herramientas nuevas: se agregan (desactivadas) al header de
+        // visitantes con datos guardados, sin tocar nada más
+        const header = persisted?.headerArea;
+        const toolbar = persisted?.toolbarArea;
+        if (Array.isArray(header) && Array.isArray(toolbar)) {
+          const all = [...header, ...toolbar];
+          const labels = new Set(all.map((b) => b?.label));
+          const missing = [...current.headerArea, ...current.toolbarArea].filter(
+            (b) => !labels.has(b.label)
+          );
+          if (missing.length) {
+            let id = Math.max(0, ...all.map((b) => Number(b?.id) || 0));
+            next.headerArea = [...header, ...missing.map((b) => ({ ...b, id: ++id }))];
+          }
+        }
+        return next;
+      },
     }
   )
 );

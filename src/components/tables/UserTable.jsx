@@ -80,6 +80,10 @@ const componentMap = {
     ssr: false,
     loading: () => <ComponentSkeleton height="500px" />,
   }),
+  currency: dynamic(() => import("@/components/currency/CurrencyConverter"), {
+    ssr: false,
+    loading: () => <ComponentSkeleton height="350px" />,
+  }),
 };
 export default function UserTable() {
   const {

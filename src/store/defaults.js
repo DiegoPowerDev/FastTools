@@ -69,6 +69,7 @@ export const DEFAULT_HEADER_AREA = [
   { id: 13, label: "webanalyzer" },
   { id: 14, label: "pdf" },
   { id: 15, label: "vault" },
+  { id: 16, label: "currency" },
 ];
 
 export function createDefaultUserData(uid) {

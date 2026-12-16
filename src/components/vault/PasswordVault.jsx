@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useShallow } from "zustand/react/shallow";
 import {
+  ArrowSquareOutIcon,
+  ChatTextIcon,
   CopyIcon,
   DiceFiveIcon,
   EyeIcon,
@@ -29,6 +31,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "../ui/button";
 import { useFireStore } from "@/store/fireStore";
 import { decryptVault, deriveKey, encryptVault, generatePassword, isVaultBlob, newSalt, strength } from "@/lib/vaultCrypto";
@@ -50,6 +53,83 @@ const hostOf = (u) => {
     return "";
   }
 };
+
+// URL navegable: sin esquema se asume https (evita esquemas como javascript:)
+const hrefOf = (u) => {
+  const v = String(u || "").trim();
+  if (!v || !hostOf(v)) return "";
+  return /^https?:\/\//i.test(v) ? v : `https://${v}`;
+};
+// Icono del sitio (mismo servicio que la herramienta Enlaces)
+const faviconOf = (u) => {
+  const h = hostOf(u);
+  return h ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(h)}&sz=64` : "";
+};
+
+const remainingMs = () =>
+  session ? Math.max(0, AUTO_LOCK_MS - (Date.now() - session.lastUse)) : 0;
+
+// Cuenta atrás del bloqueo automático: círculo que se va vaciando + m:ss.
+// Componente pequeño y aislado: solo él se actualiza cada segundo.
+function LockCountdown({ onExpire }) {
+  const [left, setLeft] = useState(remainingMs);
+  useEffect(() => {
+    const id = setInterval(() => {
+      const r = remainingMs();
+      setLeft(r);
+      if (r <= 0) onExpire();
+    }, 1000);
+    return () => clearInterval(id);
+  }, [onExpire]);
+  const R = 8;
+  const C = 2 * Math.PI * R;
+  const frac = left / AUTO_LOCK_MS;
+  const secs = Math.ceil(left / 1000);
+  const label = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+  return (
+    <span
+      role="timer"
+      aria-label={`Se bloquea en ${label} sin uso`}
+      title="Se bloquea por inactividad; cualquier clic o tecla en el baúl reinicia el tiempo"
+      className={`flex items-center gap-1 font-mono text-[11px] tabular-nums ${secs <= 60 ? "font-bold" : "opacity-80"}`}
+    >
+      <svg width="20" height="20" viewBox="0 0 20 20" className="-rotate-90" aria-hidden>
+        <circle cx="10" cy="10" r={R} fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2.5" />
+        <circle
+          cx="10"
+          cy="10"
+          r={R}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray={C}
+          strokeDashoffset={C * (1 - frac)}
+          style={{ transition: "stroke-dashoffset 1s linear" }}
+        />
+      </svg>
+      {label}
+    </span>
+  );
+}
+
+// Icono de la contraseña: favicon del sitio (o la inicial si no hay/falla)
+function SiteIcon({ item }) {
+  const [failed, setFailed] = useState(false);
+  const src = faviconOf(item.url);
+  const letter = (item.name || hostOf(item.url) || "?")[0].toUpperCase();
+  return (
+    <span className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-white/10 font-bold">
+      {src && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" width={20} height={20} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="h-5 w-5" />
+      ) : (
+        letter
+      )}
+      {item.note && <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-[color:var(--ft-text)]" aria-hidden />}
+    </span>
+  );
+}
 
 // Copia y, a los 30 s, borra el portapapeles si sigue teniendo ese valor
 async function copySecret(value, label) {
@@ -86,6 +166,7 @@ export default function PasswordVault({ theme, textTheme }) {
   const [editing, setEditing] = useState(null); // { kind, item }
   const [toDelete, setToDelete] = useState(null); // { kind, item }
   const [changeOpen, setChangeOpen] = useState(false);
+  const [noteOf, setNoteOf] = useState(null); // contraseña cuya nota se muestra
   const rootRef = useRef(null);
 
   const lock = useCallback((msg) => {
@@ -93,8 +174,10 @@ export default function PasswordVault({ theme, textTheme }) {
     setContent(null);
     setRevealed(new Set());
     setEditing(null);
+    setNoteOf(null);
     if (msg) toast(msg, { icon: "🔒", id: "vault-lock" });
   }, []);
+  const expire = useCallback(() => lock("Baúl bloqueado por inactividad"), [lock]);
 
   // Al montar: si la sesión sigue viva, descifrar sin pedir la contraseña
   useEffect(() => {
@@ -113,15 +196,11 @@ export default function PasswordVault({ theme, textTheme }) {
     const el = rootRef.current;
     el?.addEventListener("pointerdown", touch);
     el?.addEventListener("keydown", touch);
-    const id = setInterval(() => {
-      if (session && Date.now() - session.lastUse > AUTO_LOCK_MS) lock("Baúl bloqueado por inactividad");
-    }, 15000);
     return () => {
-      clearInterval(id);
       el?.removeEventListener("pointerdown", touch);
       el?.removeEventListener("keydown", touch);
     };
-  }, [content, lock]);
+  }, [content]);
 
   const save = async (next) => {
     if (!session) return lock();
@@ -207,7 +286,10 @@ export default function PasswordVault({ theme, textTheme }) {
       className="h-full rounded-xl flex flex-col overflow-hidden"
     >
       <div style={{ backgroundColor: theme }} className="relative h-14 shrink-0 flex items-center justify-center px-2">
-        <div className="ft-title text-xl font-bold uppercase">Baúl</div>
+        <div className="flex items-center gap-3">
+          <div className="ft-title text-xl font-bold uppercase">Baúl</div>
+          {content && <LockCountdown onExpire={expire} />}
+        </div>
         {content && (
           <button
             type="button"
@@ -264,13 +346,33 @@ export default function PasswordVault({ theme, textTheme }) {
               ) : (
                 passwords.map((p) => {
                   const shown = revealed.has(p.id);
+                  const href = hrefOf(p.url);
+                  const title = p.name || hostOf(p.url) || "Sin nombre";
                   return (
                     <div key={p.id} className="group flex items-center gap-2 rounded-[4px] bg-black/50 px-2 py-1.5">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] bg-white/10 font-bold">
-                        {(p.name || hostOf(p.url) || "?")[0].toUpperCase()}
-                      </span>
+                      {p.note ? (
+                        <TooltipProvider delayDuration={150}>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button type="button" onClick={() => setNoteOf(p)} aria-label={`Ver nota de ${title}`} className="shrink-0">
+                                <SiteIcon item={p} />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-xs whitespace-pre-wrap break-words font-mono text-xs">{p.note}</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      ) : (
+                        <SiteIcon item={p} />
+                      )}
                       <div className="min-w-0 flex-1 leading-tight">
-                        <div className="truncate text-sm font-semibold">{p.name || hostOf(p.url) || "Sin nombre"}</div>
+                        {href ? (
+                          <a href={href} target="_blank" rel="noopener noreferrer" title={`Abrir ${hostOf(p.url)}`} className="flex max-w-full items-center gap-1 text-sm font-semibold hover:underline">
+                            <span className="truncate">{title}</span>
+                            <ArrowSquareOutIcon size={13} className="shrink-0 opacity-50" aria-hidden />
+                          </a>
+                        ) : (
+                          <div className="truncate text-sm font-semibold">{title}</div>
+                        )}
                         {p.user && (
                           <button type="button" onClick={() => copySecret(p.user, "Usuario")} title="Copiar usuario" className="block max-w-full truncate font-mono text-[10px] opacity-60 hover:opacity-100">
                             {p.user}
@@ -280,6 +382,13 @@ export default function PasswordVault({ theme, textTheme }) {
                       <span className="w-[110px] truncate text-right font-mono text-xs tracking-wider" aria-label={shown ? "Contraseña visible" : "Contraseña oculta"}>
                         {shown ? p.password : MASK}
                       </span>
+                      {p.note ? (
+                        <button type="button" onClick={() => setNoteOf(p)} aria-label={`Ver nota de ${title}`} title="Ver nota" className={iconBtn}>
+                          <ChatTextIcon size={17} />
+                        </button>
+                      ) : (
+                        <span className="h-7 w-7 shrink-0" aria-hidden />
+                      )}
                       <button type="button" onClick={() => toggleReveal(p.id)} aria-label={shown ? `Ocultar contraseña de ${p.name}` : `Mostrar contraseña de ${p.name}`} title={shown ? "Ocultar" : "Mostrar"} className={iconBtn}>
                         {shown ? <EyeSlashIcon size={17} /> : <EyeIcon size={17} />}
                       </button>
@@ -384,6 +493,24 @@ export default function PasswordVault({ theme, textTheme }) {
       )}
 
       <ChangeMaster open={changeOpen} onOpenChange={setChangeOpen} onSubmit={changeMaster} theme={theme} textTheme={textTheme} />
+
+      <Dialog open={!!noteOf} onOpenChange={(v) => !v && setNoteOf(null)}>
+        <DialogContent style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }} className="max-w-md">
+          <DialogTitle className="ft-title uppercase">Nota · {noteOf?.name || hostOf(noteOf?.url)}</DialogTitle>
+          <DialogDescription className="sr-only">Nota guardada con esta contraseña</DialogDescription>
+          <p className="max-h-[50dvh] overflow-y-auto whitespace-pre-wrap break-words rounded-[4px] bg-black/40 p-3 font-mono text-sm text-white/85">{noteOf?.note}</p>
+          <div className="flex justify-end gap-2">
+            {hrefOf(noteOf?.url) && (
+              <a href={hrefOf(noteOf.url)} target="_blank" rel="noopener noreferrer" style={{ color: textTheme, border: `1px solid ${textTheme}60` }} className="flex items-center gap-1.5 rounded-[4px] px-3 py-2 font-mono text-xs font-bold uppercase">
+                <ArrowSquareOutIcon size={15} /> Abrir sitio
+              </a>
+            )}
+            <button type="button" onClick={() => setNoteOf(null)} style={{ backgroundColor: textTheme, color: theme }} className="rounded-[4px] px-3 py-2 font-mono text-xs font-bold uppercase">
+              Cerrar
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={!!toDelete} onOpenChange={(v) => !v && setToDelete(null)}>
         <AlertDialogContent style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }}>
