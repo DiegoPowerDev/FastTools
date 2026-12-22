@@ -2,7 +2,6 @@
 export const TOOL_NAMES = {
   notes: "Notas",
   calculator: "Calculadora",
-  recorder: "Grabadora de pantalla",
   colorpicker: "Selector de color",
   conversor: "Conversor de imágenes",
   links: "Enlaces",
@@ -18,4 +17,5 @@ export const TOOL_NAMES = {
   currency: "Conversor de moneda",
   gradients: "Degradados",
   bgremove: "Quitar fondo",
+  studio: "Estudio de cámara",
 };

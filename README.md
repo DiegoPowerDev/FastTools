@@ -28,15 +28,15 @@ Developers jump between a dozen single-purpose websites every day: one to decode
 
 | Tool | What it does |
 | --- | --- |
-| **QR Generator** | Custom colors and size, optional center logo, PNG and SVG export |
+| **QR** | Generate (custom colors, center logo, PNG/SVG), read with the camera or from an image, and generate in batches as a ZIP |
 | **JWT** | Encode and decode tokens with HMAC and RSA algorithms, optional expiry |
 | **API Tester** | HTTP requests (any method, headers, JSON body) and WebSocket sessions |
 | **Color Picker** | Paste a screenshot and pick colors with a pixel-level zoom lens |
-| **Image Converter** | Convert to WEBP, JPEG, PNG, AVIF, ICO or a Data URL |
-| **Image Cropper** | Crop to any ratio and export |
-| **Screen Recorder** | Record the screen, with or without system audio |
-| **Video Trimmer** | Trim clips and export MP4, WEBM or GIF *(signed-in users)* |
-| **Web Analyzer** | List and download the images, videos and fonts of any public page |
+| **Image Converter** | Convert to WEBP, JPEG, PNG, AVIF, ICO or a Data URL; batch mode with ZIP download |
+| **Image Cropper** | Crop to any ratio and export; batch center-crop with ZIP download |
+| **Camera Studio** | Mirror, floating camera, and screen or camera recording with mic and system audio (Light, Normal and 60 fps quality) |
+| **Video Trimmer** | Trim one or several segments and export MP4, WEBM, GIF or audio, entirely in the browser |
+| **Web Analyzer** | Tech stack, SEO report, metadata, security headers, share previews, and the images, videos and fonts of any public page |
 | **Notes · Links · Colors** | Personal boards with drag-to-reorder |
 | **Calculator** | With operator precedence and parentheses |
 
@@ -65,8 +65,8 @@ flowchart LR
     Store -- "signed in · partial, debounced writes" --> FS[("Cloud Firestore<br/>stores/{uid}")]
     UI -- "Firebase ID token" --> API["Next.js Route Handlers"]
     API -- "verify token<br/>(jose + Google JWKS)" --> API
-    API --> R2[("Cloudflare R2<br/>images · wallpapers")]
-    API --> CL[("Cloudinary<br/>video trimming")]
+    API --> R2[("Cloudflare R2<br/>images · wallpapers · temporary PDFs")]
+    UI -- "WebCodecs (Mediabunny)" --> VT["In-browser video trimming"]
     UI -- "presigned upload" --> R2
 ```
 
@@ -114,7 +114,7 @@ How:
 - **Framework:** Next.js 16 (App Router, Turbopack), React 19
 - **State:** Zustand (persisted locally for guests, synced with Firestore for users)
 - **Auth & data:** Firebase Authentication (email with verification, Google, GitHub) and Cloud Firestore
-- **Storage & media:** Cloudflare R2 (S3 API, presigned uploads) and Cloudinary
+- **Storage & media:** Cloudflare R2 (S3 API, presigned uploads); video editing in the browser with Mediabunny (WebCodecs)
 - **UI:** Tailwind CSS, Radix UI primitives, Framer Motion, dnd-kit, Tabler and Lucide icons, Geist fonts
 
 ## Getting started
@@ -127,13 +127,12 @@ cp .env.example .env.local   # then fill in your keys
 npm run dev
 ```
 
-Open <http://localhost:3000>. Guest mode works with only the Firebase variables; uploads need R2 and the video trimmer needs Cloudinary.
+Open <http://localhost:3000>. Guest mode works with only the Firebase variables; uploads need R2. The video trimmer runs entirely in the browser (Mediabunny + WebCodecs) and needs no keys.
 
 | Variable | Used for |
 | --- | --- |
 | `NEXT_PUBLIC_FIREBASE_*` | Firebase Auth and Firestore (client config) |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | Image and wallpaper storage |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Video trimming |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | Image and wallpaper storage, temporary PDF files |
 
 Deploy the security rules with the Firebase console, or with `firebase deploy --only firestore:rules`.
 

@@ -13,8 +13,70 @@ import { Slider } from "@/components/ui/slider";
 import { BrushCleaningIcon, ImageUp } from "lucide-react";
 import EmptyState from "@/components/ui/emptyState";
 import toast from "react-hot-toast";
-import { IconClipboard, IconDeviceFloppy, IconLink, IconUnlink } from "@tabler/icons-react";
+import {
+  IconArrowsMaximize,
+  IconArrowsMinimize,
+  IconClipboard,
+  IconDeviceFloppy,
+  IconLink,
+  IconPhoto,
+  IconStack2,
+  IconUnlink,
+} from "@tabler/icons-react";
 import { Button } from "../ui/button";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import ImageBatch, { baseName, canvasToBlob, loadBitmap } from "@/components/images/ImageBatch";
+import ZoomView, { CHECKER } from "@/components/images/ZoomView";
+
+const MAX_SIDES = [
+  [0, "Original"],
+  [3840, "3840"],
+  [2560, "2560"],
+  [1920, "1920"],
+  [1280, "1280"],
+  [800, "800"],
+];
+
+// Opciones del lote (formato, calidad y lado máximo)
+function BatchOptions({ value, onChange, theme, textTheme }) {
+  const chip = (on) => (on ? { backgroundColor: textTheme, color: theme } : { color: textTheme, outline: `1px solid ${textTheme}40` });
+  return (
+    <div className="flex flex-col gap-2 font-mono text-[11px]">
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="w-16 opacity-60">Formato</span>
+        {["webp", "avif", "jpeg", "png"].map((f) => (
+          <button key={f} type="button" onClick={() => onChange({ ...value, format: f })} style={chip(value.format === f)} className="rounded-[3px] px-2 py-0.5 font-bold uppercase">
+            {f}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="w-16 opacity-60">Lado máx.</span>
+        {MAX_SIDES.map(([v, l]) => (
+          <button key={v} type="button" onClick={() => onChange({ ...value, max: v })} style={chip(value.max === v)} className="rounded-[3px] px-1.5 py-0.5">
+            {l}
+          </button>
+        ))}
+      </div>
+      {value.format !== "png" && (
+        <label className="flex items-center gap-2">
+          <span className="w-16 opacity-60">Calidad</span>
+          <input
+            type="range"
+            min={10}
+            max={100}
+            value={value.quality}
+            onChange={(e) => onChange({ ...value, quality: Number(e.target.value) })}
+            className="flex-1"
+            style={{ accentColor: textTheme }}
+            aria-label="Calidad"
+          />
+          <span className="w-7 text-right">{value.quality}</span>
+        </label>
+      )}
+    </div>
+  );
+}
 
 const LOSSY = ["webp", "jpeg", "avif"];
 const ICO_SIZES = [16, 32, 48, 64, 128, 256];
@@ -26,7 +88,13 @@ const formatBytes = (n) =>
 const isEditable = (el) =>
   el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 
-export default function Conversor({ theme, textTheme }) {
+export default function Conversor({ theme, textTheme, expanded: expandedProp = false, onToggleExpand }) {
+  const isMobile = useIsMobile();
+  const expanded = expandedProp && !isMobile;
+  const [batch, setBatch] = useState(false);
+  const [batchOpts, setBatchOpts] = useState({ format: "webp", quality: 85, max: 0 });
+  const [resultUrl, setResultUrl] = useState(null);
+  const [viewOriginal, setViewOriginal] = useState(false);
   const canvasRef = useRef();
   const dragCounterRef = useRef(0);
   const [preview, setPreview] = useState(null);
@@ -136,7 +204,13 @@ export default function Conversor({ theme, textTheme }) {
       const canvas = document.createElement("canvas");
       draw(canvas, w, h);
       const blob = await toBlob(canvas);
-      if (!cancelled && blob) setEstimate({ size: format === "URL" ? Math.ceil((blob.size * 4) / 3) : blob.size, type: blob.type });
+      if (!cancelled && blob) {
+        setEstimate({ size: format === "URL" ? Math.ceil((blob.size * 4) / 3) : blob.size, type: blob.type });
+        setResultUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return URL.createObjectURL(blob);
+        });
+      }
     }, 300);
     return () => {
       cancelled = true;
@@ -264,6 +338,31 @@ export default function Conversor({ theme, textTheme }) {
     if (lockRatio && val && aspectRatio) setWidth(String(Math.round(parseInt(val) * aspectRatio)));
   };
 
+  useEffect(() => () => resultUrl && URL.revokeObjectURL(resultUrl), [resultUrl]);
+
+  const processBatch = async (file) => {
+    const bmp = await loadBitmap(file);
+    const k = batchOpts.max ? Math.min(1, batchOpts.max / Math.max(bmp.width, bmp.height)) : 1;
+    const cw = Math.max(1, Math.round(bmp.width * k));
+    const ch = Math.max(1, Math.round(bmp.height * k));
+    const canvas = document.createElement("canvas");
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    if (batchOpts.format === "jpeg") {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, cw, ch);
+    }
+    ctx.drawImage(bmp, 0, 0, cw, ch);
+    bmp.close();
+    const mime = `image/${batchOpts.format}`;
+    const blob = await canvasToBlob(canvas, mime, batchOpts.format === "png" ? undefined : batchOpts.quality / 100);
+    if (!blob) throw new Error("No se pudo codificar");
+    const ext = blob.type.split("/")[1].replace("jpeg", "jpg");
+    return { blob, name: `${baseName(file.name)}.${ext}` };
+  };
+
   const savings = estimate && originalSize ? Math.round((1 - estimate.size / originalSize) * 100) : null;
   const fieldStyle = { color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` };
 
@@ -273,22 +372,117 @@ export default function Conversor({ theme, textTheme }) {
       className="flex flex-col h-full rounded-xl overflow-hidden"
     >
       <div style={{ backgroundColor: theme }} className="relative h-14 shrink-0 items-center justify-center flex px-2 w-full">
-        <div className="w-12 p-2"></div>
-        <div className="ft-title text-xl w-full font-bold uppercase flex justify-center items-center">CONVERTIR IMAGEN</div>
         <button
-          aria-label="limpiar"
-          onClick={reset}
-          className="active:scale-110 duration-200 flex justify-center items-center p-2 rounded hover:opacity-80"
+          type="button"
+          onClick={() => setBatch((b) => !b)}
+          aria-pressed={batch}
+          aria-label={batch ? "Volver a una imagen" : "Convertir varias imágenes (lote)"}
+          title={batch ? "Una imagen" : "Lote: varias imágenes y descarga en ZIP"}
+          style={{ color: textTheme }}
+          className="flex w-12 shrink-0 items-center justify-center rounded p-2 hover:opacity-80 active:scale-110"
         >
-          <BrushCleaningIcon color={textTheme} size={30} />
+          {batch ? <IconPhoto size={24} /> : <IconStack2 size={24} />}
         </button>
+        <div className="ft-title text-xl w-full font-bold uppercase flex justify-center items-center">{batch ? "CONVERTIR EN LOTE" : "CONVERTIR IMAGEN"}</div>
+        {!batch && (
+          <button
+            aria-label="Limpiar"
+            onClick={reset}
+            className="active:scale-110 duration-200 flex justify-center items-center p-2 rounded hover:opacity-80"
+          >
+            <BrushCleaningIcon color={textTheme} size={30} />
+          </button>
+        )}
+        {onToggleExpand && (
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            aria-label={expanded ? "Reducir a una columna" : "Ampliar a dos columnas"}
+            title={expanded ? "Reducir" : "Ampliar: zoom para revisar el resultado"}
+            style={{ color: textTheme }}
+            className="hidden shrink-0 rounded p-2 hover:opacity-80 active:scale-110 md:block"
+          >
+            {expanded ? <IconArrowsMinimize size={22} /> : <IconArrowsMaximize size={22} />}
+          </button>
+        )}
       </div>
+
+      {batch ? (
+        <ImageBatch
+          theme={theme}
+          textTheme={textTheme}
+          expanded={expanded}
+          process={processBatch}
+          zipName="imagenes_convertidas"
+          settingsKey={JSON.stringify(batchOpts)}
+          hint="Todas con el mismo formato, calidad y tamaño · se procesa en tu equipo"
+          options={<BatchOptions value={batchOpts} onChange={setBatchOpts} theme={theme} textTheme={textTheme} />}
+        />
+      ) : (
 
       <div
         className={`${
           preview ? "grid md:grid-cols-[3fr_2fr] grid-cols-1 md:items-stretch items-center" : "grid grid-cols-1 items-center"
         } flex-1 min-h-0`}
       >
+        {expanded && preview ? (
+          <div className="flex h-full min-h-0 flex-col gap-2 p-2">
+            <ZoomView
+              width={originalImage?.width || 1}
+              height={originalImage?.height || 1}
+              textTheme={textTheme}
+              className="flex-1"
+              overlay={
+                <div className="absolute left-2 top-2 flex rounded-[3px] bg-black/80 p-0.5 font-mono text-[11px]">
+                  {[
+                    [false, "Resultado"],
+                    [true, "Original"],
+                  ].map(([v, l]) => (
+                    <button
+                      key={l}
+                      type="button"
+                      onClick={() => setViewOriginal(v)}
+                      style={viewOriginal === v ? { backgroundColor: textTheme, color: theme } : { color: textTheme }}
+                      className="rounded-[2px] px-2 py-0.5 font-bold"
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              }
+            >
+              {/* El resultado se estira al tamaño original para comparar los mismos píxeles */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={!viewOriginal && resultUrl && format !== "ico" ? resultUrl : preview}
+                alt="Vista previa"
+                draggable={false}
+                width={originalImage?.width}
+                height={originalImage?.height}
+                style={{ ...CHECKER, width: originalImage?.width, height: originalImage?.height }}
+                className="block select-none"
+              />
+            </ZoomView>
+            <div className="flex shrink-0 items-center justify-between font-mono text-[11px]" style={{ color: textTheme }}>
+              <span className="truncate opacity-60">
+                {filename} · {originalImage?.width}×{originalImage?.height} · {formatBytes(originalSize)}
+              </span>
+              <label htmlFor="conversorInput" className="cursor-pointer rounded-[3px] px-2 py-0.5" style={{ outline: `1px solid ${textTheme}40` }}>
+                Cambiar imagen
+              </label>
+              <input
+                id="conversorInput"
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files?.length) handleImage(e.target.files[0]);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+          </div>
+        ) : (
         <div
           className="w-full h-full min-h-0"
           onDragEnter={handleDragEnter}
@@ -333,6 +527,7 @@ export default function Conversor({ theme, textTheme }) {
             </div>
           </label>
         </div>
+        )}
 
         {preview && (
           <div
@@ -468,6 +663,7 @@ export default function Conversor({ theme, textTheme }) {
         )}
         <canvas ref={canvasRef} className="hidden" />
       </div>
+      )}
     </div>
   );
 }

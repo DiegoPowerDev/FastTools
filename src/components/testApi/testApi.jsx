@@ -2,7 +2,8 @@
 import { useState } from "react";
 import Rest from "./rest";
 import Websocket from "./websocket";
-import { IconBrandSocketIo } from "@tabler/icons-react";
+import { IconArrowsMaximize, IconArrowsMinimize, IconBrandSocketIo } from "@tabler/icons-react";
+import { useIsMobile } from "@/hooks/useIsMobile";
 export default function ApiTester({
   theme,
   textTheme,
@@ -14,8 +15,13 @@ export default function ApiTester({
   setApiCollections,
   apiEnv,
   setApiEnv,
+  expanded: expandedProp = false,
+  onToggleExpand,
 }) {
   const [modo, setModo] = useState("rest");
+  // La vista ampliada es solo de escritorio
+  const isMobile = useIsMobile();
+  const expanded = expandedProp && !isMobile;
   return (
     <div
       style={{
@@ -62,6 +68,17 @@ export default function ApiTester({
             <IconBrandSocketIo className="h-4 w-4 md:h-6 md:w-6" />
           </button>
         </div>
+        {onToggleExpand && (
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            aria-label={expanded ? "Reducir a una columna" : "Ampliar a dos columnas"}
+            title={expanded ? "Reducir" : "Ampliar: colecciones, petición y respuesta a la vez"}
+            className="absolute right-2 top-1/2 hidden -translate-y-1/2 rounded p-2 hover:opacity-80 active:scale-110 md:block"
+          >
+            {expanded ? <IconArrowsMinimize size={22} /> : <IconArrowsMaximize size={22} />}
+          </button>
+        )}
       </div>
       {modo === "rest" ? (
         <Rest
@@ -73,6 +90,7 @@ export default function ApiTester({
           setApiCollections={setApiCollections}
           apiEnv={apiEnv}
           setApiEnv={setApiEnv}
+          expanded={expanded}
         />
       ) : (
         <Websocket

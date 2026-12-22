@@ -43,14 +43,12 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import styles from "../style.module.css";
 import Markdown, { stripMarkdown } from "../Markdown";
+import { hex, raw, isFilled, MD_TOOLS } from "./notesShared";
+import NotesWriter from "./NotesWriter";
+import { useTextHistory } from "@/hooks/useTextHistory";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { IconArrowBackUp, IconArrowForwardUp, IconArrowsMaximize, IconArrowsMinimize } from "@tabler/icons-react";
 
-// Los colores se guardan sin "#" (formato histórico de los datos del usuario)
-const hex = (c, fallback) => {
-  if (!c) return fallback;
-  const v = String(c).trim().replace(/^#+/, "");
-  return /^[0-9a-f]{3,8}$/i.test(v) ? `#${v}` : fallback;
-};
-const raw = (c) => String(c || "").trim().replace(/^#+/, "");
 
 const PRESETS = [
   ["#b91c1c", "#fafafa"],
@@ -63,7 +61,6 @@ const PRESETS = [
   ["#831843", "#fbcfe8"],
 ];
 
-const isFilled = (n) => !!n?.title;
 
 function NoteChip({ note, textTheme, editable, highlight, index, showFolder = true }) {
   const filled = isFilled(note);
@@ -187,22 +184,6 @@ function SortableChip({ note, index, onOpen, ...rest }) {
   );
 }
 
-// Inserta sintaxis Markdown alrededor de la selección del textarea
-function wrapSelection(el, before, after = before, placeholder = "texto") {
-  const { selectionStart: a, selectionEnd: b, value } = el;
-  const sel = value.slice(a, b) || placeholder;
-  const next = value.slice(0, a) + before + sel + after + value.slice(b);
-  return { next, start: a + before.length, end: a + before.length + sel.length };
-}
-const MD_TOOLS = [
-  { label: "B", title: "Negrita", run: (el) => wrapSelection(el, "**") },
-  { label: "I", title: "Cursiva", run: (el) => wrapSelection(el, "*") },
-  { label: "</>", title: "Código en línea", run: (el) => wrapSelection(el, "`", "`", "código") },
-  { label: "```", title: "Bloque de código", run: (el) => wrapSelection(el, "\n```js\n", "\n```\n", "// código") },
-  { label: "H", title: "Título", run: (el) => wrapSelection(el, "\n## ", "\n", "Título") },
-  { label: "•", title: "Lista", run: (el) => wrapSelection(el, "\n- ", "", "elemento") },
-  { label: "☐", title: "Lista de tareas", run: (el) => wrapSelection(el, "\n- [ ] ", "", "pendiente") },
-];
 
 export default function NotesBoard({
   notes = [],
@@ -214,8 +195,14 @@ export default function NotesBoard({
   setFavoriteFolders,
   theme,
   textTheme,
+  expanded: expandedProp = false,
+  onToggleExpand,
 }) {
+  // Modo escritura (vista ampliada): solo escritorio
+  const isMobile = useIsMobile();
+  const expanded = expandedProp && !isMobile;
   const editorRef = useRef(null);
+  const [session, setSession] = useState(0); // historial nuevo por cada nota abierta
   const [folder, setFolder] = useState(null); // carpeta seleccionada (null = todas)
   const [newFolder, setNewFolder] = useState(null); // texto de carpeta nueva (null = cerrado)
   const [preview, setPreview] = useState(false);
@@ -226,6 +213,7 @@ export default function NotesBoard({
   // Diálogo: { index, mode: "view" | "edit" }
   const [open, setOpen] = useState(null);
   const [draft, setDraft] = useState({ title: "", content: "", color1: "", color2: "", folder: "" });
+  const hist = useTextHistory(draft.content, (content) => setDraft((d) => ({ ...d, content })), editorRef, session);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmFolder, setConfirmFolder] = useState(null);
@@ -292,6 +280,7 @@ export default function NotesBoard({
       folder: n.folder || (isFilled(n) ? "" : folder || ""),
     });
     setPreview(false);
+    setSession((k) => k + 1);
     setOpen({ index, mode });
   };
 
@@ -387,15 +376,21 @@ export default function NotesBoard({
     <div style={{ border: `2px solid ${theme}` }} className="bg-black/30 flex flex-col h-full rounded-xl overflow-hidden">
       {/* Cabecera */}
       <div style={{ backgroundColor: theme, color: textTheme }} className="relative flex h-14 shrink-0 items-center px-2 gap-1">
-        <button type="button" aria-label="Buscar notas" title="Buscar" onClick={() => setSearchOpen((v) => !v)} className={headerBtn}>
-          {searchOpen ? <IconX size={22} /> : <IconSearch size={22} />}
-        </button>
+        {expanded ? (
+          <span className="w-10" aria-hidden />
+        ) : (
+          <button type="button" aria-label="Buscar notas" title="Buscar" onClick={() => setSearchOpen((v) => !v)} className={headerBtn}>
+            {searchOpen ? <IconX size={22} /> : <IconSearch size={22} />}
+          </button>
+        )}
         <div className="flex-1 flex flex-col items-center leading-none">
           <div className="ft-title text-xl font-bold uppercase">Notas</div>
           <div className="mt-0.5 font-mono text-[10px] opacity-60">
             {filledCount}/{notes.length}
           </div>
         </div>
+        {!expanded && (
+        <>
         <button type="button" aria-label="Nueva nota" title="Nueva nota" onClick={newNote} className={headerBtn}>
           <IconPlus size={24} />
         </button>
@@ -410,7 +405,36 @@ export default function NotesBoard({
         >
           {arrange ? <IconArrowsMove size={22} /> : <IconPencil size={22} />}
         </button>
+        </>
+        )}
+        {onToggleExpand && (
+          <button
+            type="button"
+            onClick={() => {
+              if (expanded && document.querySelector("[data-ft-unsaved]")) return toast.error("Guarda o descarta los cambios de la nota antes de salir");
+              onToggleExpand();
+            }}
+            aria-label={expanded ? "Reducir a una columna" : "Ampliar a dos columnas"}
+            title={expanded ? "Reducir" : "Modo escritura: carpetas, editor y vista previa a la vez"}
+            className={`${headerBtn} hidden md:flex`}
+          >
+            {expanded ? <IconArrowsMinimize size={22} /> : <IconArrowsMaximize size={22} />}
+          </button>
+        )}
       </div>
+
+      {expanded ? (
+        <NotesWriter
+          notes={notes}
+          setNotes={setNotes}
+          folders={folders}
+          favorites={favorites}
+          addFolder={addFolder}
+          theme={theme}
+          textTheme={textTheme}
+        />
+      ) : (
+      <>
 
       <AnimatePresence initial={false}>
         {searchOpen && (
@@ -615,6 +639,8 @@ export default function NotesBoard({
           </div>
         )}
       </div>
+      </>
+      )}
 
       {/* Eliminar carpeta */}
       <AlertDialog open={!!confirmFolder} onOpenChange={(v) => !v && setConfirmFolder(null)}>
@@ -762,6 +788,15 @@ export default function NotesBoard({
                   Vista previa
                 </button>
                 {!preview &&
+                  [
+                    [hist.undo, !hist.canUndo, "Deshacer (⌘/Ctrl + Z)", "Deshacer", IconArrowBackUp],
+                    [hist.redo, !hist.canRedo, "Rehacer (⌘/Ctrl + Shift + Z)", "Rehacer", IconArrowForwardUp],
+                  ].map(([fn, off, title, aria, Icon]) => (
+                    <button key={aria} type="button" onClick={fn} disabled={off} title={title} aria-label={aria} style={{ color: textTheme }} className="h-6 min-w-6 rounded-[3px] px-1 opacity-70 hover:bg-white/10 hover:opacity-100 disabled:opacity-25">
+                      <Icon size={14} />
+                    </button>
+                  ))}
+                {!preview &&
                   MD_TOOLS.map((t) => (
                     <button
                       key={t.title}
@@ -772,11 +807,7 @@ export default function NotesBoard({
                         const el = editorRef.current;
                         if (!el) return;
                         const { next, start, end } = t.run(el);
-                        setDraft((d) => ({ ...d, content: next }));
-                        requestAnimationFrame(() => {
-                          el.focus();
-                          el.setSelectionRange(start, end);
-                        });
+                        hist.apply(next, start, end);
                       }}
                       style={{ color: textTheme }}
                       className="h-6 min-w-6 rounded-[3px] px-1.5 font-mono text-[11px] font-bold opacity-70 hover:bg-white/10 hover:opacity-100"
@@ -801,7 +832,7 @@ export default function NotesBoard({
                   aria-label="Contenido"
                   rows={10}
                   value={draft.content}
-                  onChange={(e) => setDraft((d) => ({ ...d, content: e.target.value }))}
+                  {...hist.bind}
                   placeholder={"Escribe lo que quieras… admite Markdown:\n# Título  **negrita**  `código`\n```js\nconsole.log(\"hola\")\n```"}
                   style={{ "--theme": textTheme, color: textTheme, border: `1px solid ${textTheme}60` }}
                   className={`resize-y min-h-[160px] text-sm leading-relaxed ${styles.scrollContainer}`}

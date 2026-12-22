@@ -20,6 +20,9 @@ import {
   IconTypography,
 } from "@tabler/icons-react";
 import PaletteExtractor from "./PaletteExtractor";
+import PaletteStudio from "./PaletteStudio";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { IconArrowsMaximize, IconArrowsMinimize } from "@tabler/icons-react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -36,93 +39,7 @@ import { Input } from "../ui/input";
 import { useHorizontalWheel } from "@/hooks/useHorizontalWheel";
 import styles from "../style.module.css";
 
-/* ---------- utilidades de color (los datos guardan el hex sin "#") ---------- */
-const clean = (c) => String(c || "").trim().replace(/^#+/, "").toLowerCase();
-const isHex = (c) => /^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(clean(c));
-const full = (c) => {
-  const v = clean(c);
-  return v.length === 3 ? v.split("").map((x) => x + x).join("") : v;
-};
-const toRgb = (c) => {
-  const n = parseInt(full(c), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-};
-const toHsl = (c) => {
-  let [r, g, b] = toRgb(c).map((v) => v / 255);
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  let h = 0, s = 0;
-  if (max !== min) {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h *= 60;
-  }
-  return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
-};
-const fromHsl = (h, s, l) => {
-  s /= 100;
-  l /= 100;
-  const k = (n) => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))));
-  return [f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, "0")).join("");
-};
-const luminance = (c) => {
-  const ch = toRgb(c).map((v) => {
-    v /= 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
-};
-const contrast = (a, b) => {
-  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
-  return (x + 0.05) / (y + 0.05);
-};
-const readable = (c) => (luminance(c) > 0.4 ? "#111111" : "#ffffff");
-
-const FORMATS = {
-  HEX: (c) => `#${full(c).toUpperCase()}`,
-  RGB: (c) => `rgb(${toRgb(c).join(", ")})`,
-  HSL: (c) => {
-    const [h, s, l] = toHsl(c);
-    return `hsl(${h}, ${s}%, ${l}%)`;
-  },
-};
-
-// Formatos que se muestran (y copian) en el panel inferior
-const ALL_FORMATS = {
-  ...FORMATS,
-  HSB: (c) => {
-    const [r, g, b] = toRgb(c).map((v) => v / 255);
-    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-    let h = 0;
-    if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    return `hsb(${Math.round((h * 60 + 360) % 360)}, ${Math.round(max ? (d / max) * 100 : 0)}%, ${Math.round(max * 100)}%)`;
-  },
-  CMYK: (c) => {
-    const [r, g, b] = toRgb(c).map((v) => v / 255);
-    const k = 1 - Math.max(r, g, b);
-    const f = (v) => (k === 1 ? 0 : Math.round(((1 - v - k) / (1 - k)) * 100));
-    return `cmyk(${f(r)}%, ${f(g)}%, ${f(b)}%, ${Math.round(k * 100)}%)`;
-  },
-  CSS: (c) => `--color: #${full(c).toUpperCase()};`,
-};
-
-const harmonies = (c) => {
-  if (!isHex(c)) return [];
-  const [h, s, l] = toHsl(c);
-  const rot = (d) => fromHsl((h + d + 360) % 360, s, l);
-  return [
-    { label: "Complementario", colors: [rot(180)] },
-    { label: "Análogos", colors: [rot(-30), rot(30)] },
-    { label: "Tríada", colors: [rot(120), rot(240)] },
-    { label: "Tonos", colors: [fromHsl(h, s, Math.min(l + 20, 95)), fromHsl(h, s, Math.min(l + 10, 95)), fromHsl(h, s, Math.max(l - 10, 5)), fromHsl(h, s, Math.max(l - 20, 5))] },
-  ];
-};
-
-const isFilled = (c) => !!(c?.color && isHex(c.color));
-const slug = (s, i) => (s || `color-${i + 1}`).toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `color-${i + 1}`;
+import { clean, isHex, full, toRgb, toHsl, fromHsl, luminance, contrast, readable, FORMATS, ALL_FORMATS, harmonies, isFilled, slug } from "./colorUtils";
 
 /* ---------- piezas ---------- */
 function Swatch(props) {
@@ -326,7 +243,11 @@ function ContrastPanel({ filled, textTheme, onCopy }) {
   );
 }
 
-export default function ColorsBoard({ colors = [], setColors, moveColor, theme, textTheme, setTheme, setTextTheme, displayColors, setDisplayColors }) {
+export default function ColorsBoard({ colors = [], setColors, moveColor, theme, textTheme, setTheme, setTextTheme, displayColors, setDisplayColors, expanded: expandedProp = false, onToggleExpand }) {
+  // Estudio de paletas (vista ampliada): solo escritorio
+  const isMobile = useIsMobile();
+  const expanded = expandedProp && !isMobile;
+  const [base, setBase] = useState(null); // color base del estudio
   const scrollRef = useRef(null);
   const [arrange, setArrange] = useState(false);
   const [format, setFormat] = useState("HEX");
@@ -399,6 +320,18 @@ export default function ColorsBoard({ colors = [], setColors, moveColor, theme, 
     }
   };
 
+  // Base del estudio: la elegida o, si no, el primer color guardado
+  const studioBase = base ?? (filled[0] ? full(filled[0].c.color) : null);
+
+  // Guarda colores nuevos en los espacios vacíos (no toca los existentes)
+  const saveMany = (list) => {
+    const empty = colors.map((c, i) => (isFilled(c) ? -1 : i)).filter((i) => i !== -1);
+    if (!empty.length) return toast.error(`Los ${colors.length} espacios de colores están ocupados`);
+    const take = list.slice(0, empty.length);
+    take.forEach((hex, k) => setColors(empty[k], `#${full(hex).toUpperCase()}`, full(hex)));
+    toast.success(take.length < list.length ? `${take.length} de ${list.length} guardados (no hay más espacios)` : `${take.length} colores guardados`);
+  };
+
   const exports = useMemo(() => {
     const list = filled.map(({ c, i }) => ({ name: slug(c.nombre, i), hex: `#${full(c.color)}` }));
     return {
@@ -466,7 +399,21 @@ export default function ColorsBoard({ colors = [], setColors, moveColor, theme, 
         >
           {arrange ? <IconArrowsMove size={22} /> : <IconPencil size={22} />}
         </button>
+        {onToggleExpand && (
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            aria-label={expanded ? "Reducir a una columna" : "Ampliar a dos columnas"}
+            title={expanded ? "Reducir" : "Estudio de paletas: armonías, contraste y exportación"}
+            className={`${headerBtn} hidden md:flex`}
+          >
+            {expanded ? <IconArrowsMinimize size={22} /> : <IconArrowsMaximize size={22} />}
+          </button>
+        )}
       </div>
+
+      <div className={expanded ? "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(380px,0.9fr)]" : "contents"}>
+      <div className={expanded ? "flex min-h-0 flex-col" : "contents"}>
 
       <div
         ref={scrollRef}
@@ -493,7 +440,16 @@ export default function ColorsBoard({ colors = [], setColors, moveColor, theme, 
         ) : (
           <div className={gridClass}>
             {colors.slice(0, lastFilled + 1).map((c, index) => (
-              <div key={c.id} onClick={() => isFilled(c) && copy(FORMATS[format](c.color), `#${full(c.color)}`)}>
+              <div
+                key={c.id}
+                onClick={() => {
+                  if (!isFilled(c)) return;
+                  copy(FORMATS[format](c.color), `#${full(c.color)}`);
+                  if (expanded) setBase(full(c.color));
+                }}
+                className="rounded-[6px]"
+                style={expanded && studioBase === full(c.color || "") ? { outline: `2px solid ${textTheme}`, outlineOffset: 2 } : undefined}
+              >
                 <Swatch color={c} index={index} showNames={showNames} textTheme={textTheme} />
               </div>
             ))}
@@ -509,6 +465,20 @@ export default function ColorsBoard({ colors = [], setColors, moveColor, theme, 
           onCopy={(v, sw) => copy(v, sw ?? v)}
         />
       )}
+      </div>
+      {expanded && (
+        <div className="min-h-0 border-l p-3" style={{ borderColor: `${textTheme}25`, backgroundColor: `${theme}90` }}>
+          <PaletteStudio
+            base={studioBase}
+            saved={filled.map(({ c }) => c.color)}
+            onCopy={(v, sw) => copy(v, sw ?? v)}
+            onSaveColors={saveMany}
+            theme={theme}
+            textTheme={textTheme}
+          />
+        </div>
+      )}
+      </div>
 
       {/* Editor */}
       <Dialog open={editing !== null} onOpenChange={(v) => !v && setEditing(null)}>

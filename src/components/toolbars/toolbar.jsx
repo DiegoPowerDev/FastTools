@@ -82,7 +82,7 @@ function SortableButton({ id, label, theme, textTheme, area, onToggle, big = fal
         }
       }}
       className={`ft-tool relative ${big ? "h-[62px] w-[62px]" : "h-14 w-14"} p-1 flex justify-center items-center cursor-grab active:cursor-grabbing touch-none ${
-        label === "recorder" || label === "colorpicker"
+        label === "colorpicker"
           ? big ? "hidden" : "sm:flex hidden"
           : ""
       }`}

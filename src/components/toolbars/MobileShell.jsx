@@ -15,7 +15,7 @@ import { ToolIcon, TOOL_SHORT } from "./ToolIcons";
 import FastLogo from "./FastLogo";
 
 // Herramientas que no funcionan en móvil (necesitan capturar la pantalla)
-export const MOBILE_HIDDEN = new Set(["recorder", "colorpicker"]);
+export const MOBILE_HIDDEN = new Set(["colorpicker"]);
 
 export const toolAnchorId = (label) => `ft-tool-${label}`;
 

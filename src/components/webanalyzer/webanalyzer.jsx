@@ -16,6 +16,59 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
+import { TECH_CATEGORIES } from "@/lib/techDetect";
+import { IconArrowsMaximize, IconArrowsMinimize } from "@tabler/icons-react";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { MetaReport, SeoReport, SharePreview } from "./Report";
+
+// Tecnologías agrupadas por categoría; arriba, con qué está construida la web
+function TechStack({ stack = [], theme, textTheme }) {
+  // Resultados antiguos guardados como texto
+  const list = stack.map((t) => (typeof t === "string" ? { name: t, cat: "otros" } : t));
+  if (!list.length) {
+    return (
+      <div>
+        <div className="mb-1 text-[10px] uppercase tracking-widest text-white/40">Tecnologías</div>
+        <p className="text-white/50">No se reconoció ninguna tecnología (la página puede estar protegida o cargarse solo con JavaScript).</p>
+      </div>
+    );
+  }
+  const main = list.filter((t) => ["cms", "framework", "backend"].includes(t.cat) && !t.implied).slice(0, 4);
+  const groups = [...TECH_CATEGORIES, { id: "otros", label: "Otros" }]
+    .map((c) => ({ ...c, items: list.filter((t) => t.cat === c.id) }))
+    .filter((g) => g.items.length);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="text-[10px] uppercase tracking-widest text-white/40">Tecnologías · {list.length}</div>
+      {main.length > 0 && (
+        <div className="rounded-[4px] px-3 py-2" style={{ border: `1px solid ${textTheme}`, boxShadow: `inset 0 0 18px -10px ${textTheme}` }}>
+          <div className="text-[10px] uppercase tracking-widest text-white/50">Construida con</div>
+          <div className="mt-0.5 font-sans text-base font-bold" style={{ color: textTheme }}>
+            {main.map((t) => (t.version ? `${t.name} ${t.version}` : t.name)).join(" · ")}
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col gap-1.5">
+        {groups.map((g) => (
+          <div key={g.id} className="flex flex-wrap items-baseline gap-1">
+            <span className="w-full text-[10px] uppercase tracking-widest text-white/40 sm:w-36 sm:shrink-0">{g.label}</span>
+            {g.items.map((t) => (
+              <span
+                key={t.name}
+                title={t.evidence ? `Detectado por: ${t.evidence}` : undefined}
+                style={{ backgroundColor: theme, color: textTheme, border: `1px solid ${textTheme}${t.implied ? "30" : "60"}`, opacity: t.implied ? 0.75 : 1 }}
+                className="rounded-[3px] px-2 py-0.5"
+              >
+                {t.name}
+                {t.version && <span className="opacity-60"> {t.version}</span>}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const TYPES = [
   { id: "image", label: "Imágenes", Icon: ImageIcon },
@@ -130,18 +183,7 @@ function Overview({ o, theme, textTheme }) {
           )}
         </div>
 
-        {o.stack.length > 0 && (
-          <div>
-            <div className="mb-1 text-[10px] uppercase tracking-widest text-white/40">Stack</div>
-            <div className="flex flex-wrap gap-1">
-              {o.stack.map((s) => (
-                <span key={s} style={{ backgroundColor: theme, color: textTheme, border: `1px solid ${textTheme}50` }} className="rounded-[3px] px-2 py-0.5">
-                  {s}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
+        <TechStack stack={o.stack} theme={theme} textTheme={textTheme} />
 
         <div>
           <div className="mb-1 text-[10px] uppercase tracking-widest text-white/40">Checklist SEO</div>
@@ -172,7 +214,16 @@ function Overview({ o, theme, textTheme }) {
   );
 }
 
-export default function WebAnalyzer({ theme, textTheme }) {
+const REPORT_TABS = [
+  ["overview", "Resumen"],
+  ["seo", "SEO"],
+  ["meta", "Metadatos"],
+  ["share", "Compartir"],
+];
+
+export default function WebAnalyzer({ theme, textTheme, expanded: expandedProp = false, onToggleExpand }) {
+  const isMobile = useIsMobile();
+  const expanded = expandedProp && !isMobile;
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(null);
@@ -270,8 +321,19 @@ export default function WebAnalyzer({ theme, textTheme }) {
       style={{ border: `2px solid ${theme}`, color: textTheme, backgroundColor: `${theme}90` }}
       className="h-full rounded-xl flex flex-col overflow-hidden"
     >
-      <div style={{ backgroundColor: theme, color: textTheme }} className="h-14 shrink-0 items-center justify-center flex w-full">
+      <div style={{ backgroundColor: theme, color: textTheme }} className="relative h-14 shrink-0 items-center justify-center flex w-full">
         <div className="ft-title text-xl font-bold uppercase">ANALIZADOR WEB</div>
+        {onToggleExpand && (
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            aria-label={expanded ? "Reducir a una columna" : "Ampliar a dos columnas"}
+            title={expanded ? "Reducir" : "Ampliar: informe completo a lo ancho"}
+            className="absolute right-2 hidden rounded p-2 hover:opacity-80 active:scale-110 md:block"
+          >
+            {expanded ? <IconArrowsMinimize size={22} /> : <IconArrowsMaximize size={22} />}
+          </button>
+        )}
       </div>
 
       <div className="flex gap-2 p-3">
@@ -341,9 +403,12 @@ export default function WebAnalyzer({ theme, textTheme }) {
       {data?.overview && (
         <div className="flex-1 min-h-0 flex flex-col">
           <div className="flex flex-wrap gap-1 px-3" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === "overview"} onClick={() => setTab("overview")} style={tabStyle(tab === "overview")} className="rounded-[3px] px-2 py-1 font-mono text-[11px] font-bold uppercase">
-              Resumen
-            </button>
+            {REPORT_TABS.map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} style={tabStyle(tab === id)} className="rounded-[3px] px-2 py-1 font-mono text-[11px] font-bold uppercase">
+                {label}
+              </button>
+            ))}
+            <span aria-hidden className="mx-1 w-px self-stretch bg-white/15" />
             {TYPES.filter((t) => counts[t.id]).map(({ id, label }) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} style={tabStyle(tab === id)} className="rounded-[3px] px-2 py-1 font-mono text-[11px] font-bold uppercase">
                 {label} ({counts[id]})
@@ -357,6 +422,12 @@ export default function WebAnalyzer({ theme, textTheme }) {
           >
             {tab === "overview" ? (
               <Overview o={data.overview} theme={theme} textTheme={textTheme} />
+            ) : tab === "seo" ? (
+              <SeoReport o={data.overview} textTheme={textTheme} wide={expanded} />
+            ) : tab === "meta" ? (
+              <MetaReport o={data.overview} wide={expanded} />
+            ) : tab === "share" ? (
+              <SharePreview o={data.overview} wide={expanded} />
             ) : (
               <>
                 <label className="mb-2 flex items-center gap-2 rounded-[3px] bg-black/40 px-2">
@@ -368,7 +439,7 @@ export default function WebAnalyzer({ theme, textTheme }) {
                     className="h-8 w-full bg-transparent font-mono text-xs outline-none"
                   />
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2">
+                <div className={cn("grid grid-cols-2 sm:grid-cols-3 gap-2", expanded ? "xl:grid-cols-6 2xl:grid-cols-8" : "xl:grid-cols-4")}>
                   {visible.map((r) => {
                     const { Icon } = TYPES.find((t) => t.id === r.type) ?? TYPES[0];
                     return (

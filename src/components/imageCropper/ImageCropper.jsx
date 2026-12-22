@@ -14,6 +14,9 @@ import {
   IconCode,
 } from "@tabler/icons-react";
 import toast from "react-hot-toast";
+import { IconArrowsMaximize, IconArrowsMinimize, IconPhoto, IconStack2 } from "@tabler/icons-react";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import ImageBatch, { baseName, canvasToBlob, loadBitmap } from "@/components/images/ImageBatch";
 
 const RATIOS = [
   { label: "Libre", value: null },
@@ -32,7 +35,82 @@ const exportable = (type) => {
   return FORMATS.includes(f) ? f : f === "jpg" ? "jpeg" : "png";
 };
 
-export default function ImageCropper({ theme, textTheme }) {
+const WIDTHS = [
+  [0, "Original"],
+  [2048, "2048"],
+  [1080, "1080"],
+  [512, "512"],
+];
+
+// Lote: recorte centrado a una proporción fija, mismo ancho y formato
+function BatchOptions({ value, onChange, theme, textTheme }) {
+  const chip = (on) => (on ? { backgroundColor: textTheme, color: theme } : { color: textTheme, outline: `1px solid ${textTheme}40` });
+  return (
+    <div className="flex flex-col gap-2 font-mono text-[11px]">
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="w-16 opacity-60">Proporción</span>
+        {RATIOS.filter((r) => r.value).map((r) => (
+          <button key={r.label} type="button" onClick={() => onChange({ ...value, ratio: r.label })} style={chip(value.ratio === r.label)} className="rounded-[3px] px-2 py-0.5 font-bold">
+            {r.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="w-16 opacity-60">Ancho</span>
+        {WIDTHS.map(([v, l]) => (
+          <button key={v} type="button" onClick={() => onChange({ ...value, width: v })} style={chip(value.width === v)} className="rounded-[3px] px-2 py-0.5">
+            {l}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="w-16 opacity-60">Formato</span>
+        {["original", ...FORMATS].map((f) => (
+          <button key={f} type="button" onClick={() => onChange({ ...value, format: f })} style={chip(value.format === f)} className="rounded-[3px] px-2 py-0.5 font-bold uppercase">
+            {f === "original" ? "Igual" : f}
+          </button>
+        ))}
+      </div>
+      <span className="opacity-50">Se recorta desde el centro de cada imagen.</span>
+    </div>
+  );
+}
+
+export default function ImageCropper({ theme, textTheme, expanded: expandedProp = false, onToggleExpand }) {
+  const isMobile = useIsMobile();
+  const expanded = expandedProp && !isMobile;
+  const [batch, setBatch] = useState(false);
+  const [batchOpts, setBatchOpts] = useState({ ratio: "1:1", width: 0, format: "original" });
+  const processBatch = async (file) => {
+    const bmp = await loadBitmap(file);
+    const ratio = RATIOS.find((r) => r.label === batchOpts.ratio)?.value || 1;
+    let cw = bmp.width;
+    let ch = Math.round(cw / ratio);
+    if (ch > bmp.height) {
+      ch = bmp.height;
+      cw = Math.round(ch * ratio);
+    }
+    const sx = Math.round((bmp.width - cw) / 2);
+    const sy = Math.round((bmp.height - ch) / 2);
+    const k = batchOpts.width ? Math.min(1, batchOpts.width / cw) : 1;
+    const ow = Math.max(1, Math.round(cw * k));
+    const oh = Math.max(1, Math.round(ch * k));
+    const canvas = document.createElement("canvas");
+    canvas.width = ow;
+    canvas.height = oh;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    const fmt = batchOpts.format === "original" ? exportable(file.type) : batchOpts.format;
+    if (fmt === "jpeg") {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, ow, oh);
+    }
+    ctx.drawImage(bmp, sx, sy, cw, ch, 0, 0, ow, oh);
+    bmp.close();
+    const blob = await canvasToBlob(canvas, `image/${fmt}`, fmt === "png" ? undefined : 0.92);
+    if (!blob) throw new Error("No se pudo codificar");
+    return { blob, name: `${baseName(file.name)}_${batchOpts.ratio.replace(":", "x")}.${blob.type.split("/")[1].replace("jpeg", "jpg")}` };
+  };
   const [imageUrl, setImageUrl] = useState(null);
   const [imageName, setImageName] = useState("image");
   const [format, setFormat] = useState("png");
@@ -198,18 +276,55 @@ export default function ImageCropper({ theme, textTheme }) {
   return (
     <div style={{ border: `2px solid ${theme}` }} className="flex flex-col h-full rounded-xl overflow-hidden">
       <div style={{ backgroundColor: theme }} className="relative h-14 shrink-0 items-center justify-center flex px-2 w-full">
-        <div className="w-12 p-2"></div>
-        <div className="ft-title text-xl w-full font-bold uppercase flex justify-center items-center">RECORTAR IMAGEN</div>
         <button
-          aria-label="limpiar"
-          onClick={reset}
-          className="active:scale-110 duration-200 flex justify-center items-center p-2 rounded hover:opacity-80"
+          type="button"
+          onClick={() => setBatch((b) => !b)}
+          aria-pressed={batch}
+          aria-label={batch ? "Volver a una imagen" : "Recortar varias imágenes (lote)"}
+          title={batch ? "Una imagen" : "Lote: misma proporción para varias imágenes, descarga en ZIP"}
+          style={{ color: textTheme }}
+          className="flex w-12 shrink-0 items-center justify-center rounded p-2 hover:opacity-80 active:scale-110"
         >
-          <BrushCleaningIcon color={textTheme} size={30} />
+          {batch ? <IconPhoto size={24} /> : <IconStack2 size={24} />}
         </button>
+        <div className="ft-title text-xl w-full font-bold uppercase flex justify-center items-center">{batch ? "RECORTAR EN LOTE" : "RECORTAR IMAGEN"}</div>
+        {!batch && (
+          <button
+            aria-label="Limpiar"
+            onClick={reset}
+            className="active:scale-110 duration-200 flex justify-center items-center p-2 rounded hover:opacity-80"
+          >
+            <BrushCleaningIcon color={textTheme} size={30} />
+          </button>
+        )}
+        {onToggleExpand && (
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            aria-label={expanded ? "Reducir a una columna" : "Ampliar a dos columnas"}
+            title={expanded ? "Reducir" : "Ampliar"}
+            style={{ color: textTheme }}
+            className="hidden shrink-0 rounded p-2 hover:opacity-80 active:scale-110 md:block"
+          >
+            {expanded ? <IconArrowsMinimize size={22} /> : <IconArrowsMaximize size={22} />}
+          </button>
+        )}
       </div>
       <input {...getInputProps()} id="ImageToCrop" className="hidden" />
-      {!imageUrl ? (
+      {batch ? (
+        <div style={{ backgroundColor: `${theme}90` }} className="flex min-h-0 flex-1 flex-col">
+          <ImageBatch
+            theme={theme}
+            textTheme={textTheme}
+            expanded={expanded}
+            process={processBatch}
+            zipName="imagenes_recortadas"
+            settingsKey={JSON.stringify(batchOpts)}
+            hint="Misma proporción para todas, desde el centro · se procesa en tu equipo"
+            options={<BatchOptions value={batchOpts} onChange={setBatchOpts} theme={theme} textTheme={textTheme} />}
+          />
+        </div>
+      ) : !imageUrl ? (
         <div
           style={{ backgroundColor: `${theme}90` }}
           {...getRootProps()}

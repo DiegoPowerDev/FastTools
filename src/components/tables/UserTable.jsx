@@ -5,6 +5,7 @@ import ThemeVars from "@/components/ThemeVars";
 import ToolErrorBoundary from "@/components/ToolErrorBoundary";
 import { TOOL_NAMES } from "@/lib/tools";
 import { toolAnchorId } from "@/components/toolbars/MobileShell";
+import { EXPANDABLE, useExpandedTools, useFillHeight } from "@/hooks/useExpandedTools";
 
 import { useFireStore } from "@/store/fireStore";
 import { useShallow } from "zustand/react/shallow";
@@ -22,10 +23,6 @@ const componentMap = {
     loading: () => <ComponentSkeleton height="350px" />,
   }),
   calculator: dynamic(() => import("@/components/calculator/calculator"), {
-    ssr: false,
-    loading: () => <ComponentSkeleton height="350px" />,
-  }),
-  recorder: dynamic(() => import("@/components/recorder/recorder"), {
     ssr: false,
     loading: () => <ComponentSkeleton height="350px" />,
   }),
@@ -89,6 +86,10 @@ const componentMap = {
     loading: () => <ComponentSkeleton height="350px" />,
   }),
   currency: dynamic(() => import("@/components/currency/CurrencyConverter"), {
+    ssr: false,
+    loading: () => <ComponentSkeleton height="350px" />,
+  }),
+  studio: dynamic(() => import("@/components/studio/CameraStudio"), {
     ssr: false,
     loading: () => <ComponentSkeleton height="350px" />,
   }),
@@ -164,6 +165,11 @@ export default function UserTable() {
     }))
   );
 
+  // Modo foco: solo si la herramienta ampliada está activa (al cerrarla se olvida)
+  const [focus, toggleExpanded] = useExpandedTools(toolbarArea);
+  // Al mostrar u ocultar el header cambia el espacio libre: volver a medir
+  const headerOpen = useFireStore((s) => !!s.tabs?.header);
+  const focusHeight = useFillHeight(focus ? toolAnchorId(focus) : null, headerOpen);
   const componentsArray = toolbarArea.map((item) => ({
     id: item.id,
     label: item.label,
@@ -172,7 +178,7 @@ export default function UserTable() {
   return (
     <motion.div
       layout
-      className="2xl:w-9/12 w-full overflow-hidden grid grid-cols-1 md:grid-cols-2 items-start justify-center gap-y-4 md:gap-5 p-3 md:p-4 max-md:pb-28"
+      className={`${focus ? "" : "2xl:w-9/12"} w-full overflow-hidden grid grid-cols-1 md:grid-cols-2 items-start justify-center gap-y-4 md:gap-5 p-3 md:p-4 max-md:pb-28`}
     >
       <ThemeVars theme={theme} textTheme={textTheme} />
       <AnimatePresence mode="popLayout">
@@ -181,7 +187,10 @@ export default function UserTable() {
             key={component.label}
             id={toolAnchorId(component.label)}
             layout
-            style={{ color: textTheme }}
+            style={{
+              color: textTheme,
+              ...(component.label === focus && focusHeight ? { height: focusHeight } : {}),
+            }}
             initial={{ opacity: 0, y: 14, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
@@ -192,7 +201,8 @@ export default function UserTable() {
               delay: Math.min(i * 0.04, 0.3),
             }}
             className={`ft-card ft-card-size w-full overflow-hidden scroll-mt-28 ${
-              component.label === "recorder" ||
+              focus ? (component.label === focus ? "md:col-span-2" : "md:hidden") : ""
+            } ${
               component.label === "colorpicker"
                 ? "hidden md:block w-full"
                 : ""
@@ -201,6 +211,10 @@ export default function UserTable() {
             <span aria-hidden className="ft-card-sheen" />
             <ToolErrorBoundary name={TOOL_NAMES[component.label] ?? component.label}>
             <component.Component
+              expanded={component.label === focus}
+              onToggleExpand={
+                EXPANDABLE.has(component.label) ? () => toggleExpanded(component.label) : undefined
+              }
               theme={theme}
               setTheme={setTheme}
               textTheme={textTheme}

@@ -1,6 +1,7 @@
 import { safeFetch } from "@/lib/safeUrl";
 import { NextResponse } from "next/server";
 import * as cheerio from "cheerio";
+import { buildContext, detectTech, hasAppTech, bundleCandidates } from "@/lib/techDetect";
 
 const MAX_RESOURCES = 300;
 const MAX_STYLESHEETS = 8;
@@ -42,30 +43,33 @@ function cssUrls(css) {
   return out;
 }
 
-function detectStack($, html, headers) {
-  const stack = new Set();
-  const gen = $('meta[name="generator"]').attr("content");
-  if (gen) stack.add(gen.split(/[\s;]/)[0]);
-  if ($("#__NEXT_DATA__").length || html.includes("/_next/static/")) stack.add("Next.js");
-  if (html.includes("__NUXT__") || html.includes("/_nuxt/")) stack.add("Nuxt");
-  if ($("[data-reactroot], #root").length && html.includes("react")) stack.add("React");
-  if ($("[ng-version]").length) stack.add("Angular");
-  if (html.includes("/wp-content/")) stack.add("WordPress");
-  if (html.includes("cdn.shopify.com")) stack.add("Shopify");
-  if (html.includes("_astro/")) stack.add("Astro");
-  if (html.includes("data-svelte") || html.includes("/_app/immutable/")) stack.add("SvelteKit");
-  if (html.includes("gtag(") || html.includes("googletagmanager.com")) stack.add("Google Analytics");
-  if (html.includes("tailwind")) stack.add("Tailwind CSS");
-  const server = headers.get("server");
-  if (server) stack.add(server.split("/")[0]);
-  if (headers.get("x-vercel-id")) stack.add("Vercel");
-  if (headers.get("cf-ray")) stack.add("Cloudflare");
-  (headers.get("x-powered-by") || "")
-    .split(",")
-    .map((x) => x.trim())
-    .filter(Boolean)
-    .forEach((x) => stack.add(x));
-  return [...stack].slice(0, 12);
+const BUNDLE_BYTES = 1.5 * 1024 * 1024;
+const BUNDLE_TIMEOUT_MS = 4000;
+
+// Tecnologías: primero con el HTML, cabeceras y cookies; si no aparece el
+// framework, se leen los bundles JS propios del sitio (donde dejan su firma).
+async function detectStack($, html, headers, pageUrl) {
+  let ctx = buildContext({ html, $, headers });
+  let stack = detectTech(ctx);
+  if (!hasAppTech(stack)) {
+    const texts = await Promise.all(
+      bundleCandidates($, pageUrl).map(async (url) => {
+        try {
+          const res = await safeFetch(url, { signal: AbortSignal.timeout(BUNDLE_TIMEOUT_MS) });
+          if (!res.ok) return "";
+          return (await res.text()).slice(0, BUNDLE_BYTES);
+        } catch {
+          return "";
+        }
+      })
+    );
+    const bundles = texts.join("\n");
+    if (bundles) {
+      ctx = { ...ctx, bundles };
+      stack = detectTech(ctx);
+    }
+  }
+  return stack;
 }
 
 async function analyze(rawUrl) {
@@ -149,6 +153,77 @@ async function analyze(rawUrl) {
     }
   };
 
+  // Informe completo: SEO, metadatos, datos estructurados y cabeceras
+  const metaTags = $("meta")
+    .map((_, el) => {
+      const $el = $(el);
+      const key = $el.attr("name") || $el.attr("property") || $el.attr("http-equiv") || ($el.attr("charset") ? "charset" : null);
+      const value = $el.attr("content") ?? $el.attr("charset") ?? "";
+      return key ? { key: key.slice(0, 80), value: String(value).slice(0, 400) } : null;
+    })
+    .get()
+    .filter(Boolean)
+    .slice(0, 120);
+  const outline = $("h1, h2, h3, h4")
+    .map((_, el) => ({ level: Number(el.tagName.slice(1)), text: $(el).text().replace(/\s+/g, " ").trim().slice(0, 140) }))
+    .get()
+    .filter((h) => h.text)
+    .slice(0, 60);
+  const jsonLd = [];
+  $('script[type="application/ld+json"]').each((_, el) => {
+    try {
+      const walk = (x) => {
+        if (!x || typeof x !== "object") return;
+        if (Array.isArray(x)) return x.forEach(walk);
+        if (x["@type"]) [].concat(x["@type"]).forEach((t) => jsonLd.length < 30 && jsonLd.push(String(t)));
+        if (x["@graph"]) walk(x["@graph"]);
+      };
+      walk(JSON.parse($(el).contents().text()));
+    } catch {
+      jsonLd.push("(JSON-LD no válido)");
+    }
+  });
+  const bodyText = $("body").clone().find("script, style, noscript, template, svg").remove().end().text().replace(/\s+/g, " ").trim();
+  const header = (k) => response.headers.get(k);
+  const security = {
+    hsts: !!header("strict-transport-security"),
+    csp: !!header("content-security-policy"),
+    frame: !!header("x-frame-options") || /frame-ancestors/i.test(header("content-security-policy") || ""),
+    nosniff: /nosniff/i.test(header("x-content-type-options") || ""),
+    referrer: !!header("referrer-policy"),
+    permissions: !!header("permissions-policy"),
+  };
+  const origin = new URL(finalUrl).origin;
+  const robots = await safeFetch(`${origin}/robots.txt`, { signal: AbortSignal.timeout(3000) })
+    .then(async (r) => (r.ok && /text\/plain/i.test(r.headers.get("content-type") || "") ? (await r.text()).slice(0, 20000) : null))
+    .catch(() => null);
+  // ¿El grupo "User-agent: *" bloquea todo el sitio?
+  let blocksAll = false;
+  if (robots) {
+    let agents = [];
+    let inRules = false;
+    for (const raw of robots.split(/\r?\n/)) {
+      const line = raw.replace(/#.*/, "").trim();
+      const m = line.match(/^([\w-]+)\s*:\s*(.*)$/);
+      if (!m) continue;
+      const [, k, v] = m;
+      if (/^user-agent$/i.test(k)) {
+        if (inRules) agents = [];
+        inRules = false;
+        agents.push(v.trim());
+      } else {
+        inRules = true;
+        if (/^disallow$/i.test(k) && v.trim() === "/" && agents.includes("*")) blocksAll = true;
+      }
+    }
+  }
+  const sitemapUrl = robots?.match(/^\s*sitemap:\s*(\S+)/im)?.[1] || null;
+  const sitemapOk =
+    sitemapUrl ||
+    (await safeFetch(`${origin}/sitemap.xml`, { method: "HEAD", signal: AbortSignal.timeout(3000) })
+      .then((r) => (r.ok ? `${origin}/sitemap.xml` : null))
+      .catch(() => null));
+
   const overview = {
     url: finalUrl,
     status: response.status,
@@ -168,6 +243,37 @@ async function analyze(rawUrl) {
       image: abs(meta('meta[property="og:image"]')),
       siteName: meta('meta[property="og:site_name"]'),
       twitterCard: meta('meta[name="twitter:card"]'),
+      type: meta('meta[property="og:type"]'),
+      url: abs(meta('meta[property="og:url"]')),
+      locale: meta('meta[property="og:locale"]'),
+      imageAlt: meta('meta[property="og:image:alt"]'),
+      imageWidth: Number(meta('meta[property="og:image:width"]')) || null,
+      imageHeight: Number(meta('meta[property="og:image:height"]')) || null,
+      twitterTitle: meta('meta[name="twitter:title"]'),
+      twitterDescription: meta('meta[name="twitter:description"]'),
+      twitterImage: abs(meta('meta[name="twitter:image"]')),
+      twitterSite: meta('meta[name="twitter:site"]'),
+    },
+    report: {
+      metaTags,
+      outline,
+      jsonLd,
+      words: bodyText ? bodyText.split(" ").length : 0,
+      hreflang: $('link[rel="alternate"][hreflang]')
+        .map((_, el) => $(el).attr("hreflang"))
+        .get()
+        .slice(0, 30),
+      manifest: !!$('link[rel="manifest"]').length,
+      appleIcon: abs($('link[rel="apple-touch-icon"]').first().attr("href")),
+      charset: $("meta[charset]").attr("charset") || null,
+      security,
+      server: header("server"),
+      encoding: header("content-encoding"),
+      https: finalUrl.startsWith("https:"),
+      robots: robots != null,
+      robotsBlocksAll: blocksAll,
+      sitemap: sitemapOk,
+      noindex: /noindex/i.test(meta('meta[name="robots"]') || "") || /noindex/i.test(header("x-robots-tag") || ""),
     },
     headings: { h1: $("h1").length, h2: $("h2").length, h3: $("h3").length },
     firstH1: $("h1").first().text().trim().slice(0, 140) || null,
@@ -184,7 +290,7 @@ async function analyze(rawUrl) {
     imagesWithoutAlt: $("img:not([alt])").length,
     scripts: $("script[src]").length,
     stylesheets: $('link[rel="stylesheet"]').length,
-    stack: detectStack($, html, response.headers),
+    stack: await detectStack($, html, response.headers, finalUrl),
   };
 
   return { overview, resources: [...resources.values()] };

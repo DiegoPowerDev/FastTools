@@ -16,8 +16,12 @@ import {
   IconLoader2,
   IconSparkles,
 } from "@tabler/icons-react";
+import { IconArrowsMaximize, IconArrowsMinimize, IconPhoto, IconStack2 } from "@tabler/icons-react";
 import EmptyState from "@/components/ui/emptyState";
 import styles from "../style.module.css";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import ImageBatch, { baseName, canvasToBlob, loadBitmap } from "@/components/images/ImageBatch";
+import ZoomView, { CHECKER } from "@/components/images/ZoomView";
 
 const MAX_SIDE = 3072; // resolución de trabajo (y de exportación) máxima
 const AI_SIDE = 1024; // tamaño con el que se calcula la máscara
@@ -131,7 +135,61 @@ function colorMask(data, w, h, rgb, tol, soft, fromEdges) {
 // Pausa el video de fondo mientras la IA trabaja (lo escucha UserBackground)
 const heavy = (on) => window.dispatchEvent(new CustomEvent("ft:heavy-task", { detail: on }));
 
-export default function BackgroundRemover({ theme, textTheme, gradients = [] }) {
+// Opciones del lote: método IA, fondo y formato
+function BatchOptions({ value, onChange, status, theme, textTheme }) {
+  const chip = (on) => (on ? { backgroundColor: textTheme, color: theme } : { color: textTheme, outline: `1px solid ${textTheme}40` });
+  const pct = status?.total ? Math.round((status.loaded / status.total) * 100) : 0;
+  return (
+    <div className="flex flex-col gap-2 font-mono text-[11px]">
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="w-16 opacity-60">Método</span>
+        {MODES.filter((m) => m.id !== "color").map((m) => (
+          <button key={m.id} type="button" title={m.hint} onClick={() => onChange({ ...value, mode: m.id })} style={chip(value.mode === m.id)} className="rounded-[3px] px-2 py-0.5 font-bold">
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="w-16 opacity-60">Fondo</span>
+        {[
+          ["none", "Transparente"],
+          ["color", "Color"],
+        ].map(([v, l]) => (
+          <button key={v} type="button" onClick={() => onChange({ ...value, bg: v })} style={chip(value.bg === v)} className="rounded-[3px] px-2 py-0.5">
+            {l}
+          </button>
+        ))}
+        {value.bg === "color" && (
+          <input type="color" value={value.color} onChange={(e) => onChange({ ...value, color: e.target.value })} aria-label="Color de fondo" className="h-6 w-8 cursor-pointer" />
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="w-16 opacity-60">Formato</span>
+        {["png", "webp"].map((f) => (
+          <button key={f} type="button" onClick={() => onChange({ ...value, format: f })} style={chip(value.format === f)} className="rounded-[3px] px-2 py-0.5 font-bold uppercase">
+            {f}
+          </button>
+        ))}
+      </div>
+      {status?.state === "download" && (
+        <span role="status" className="opacity-80">
+          Descargando modelo {status.total ? `${pct}% · ${fmtMB(status.loaded)} de ${fmtMB(status.total)}` : "…"} (solo la primera vez)
+        </span>
+      )}
+      {status?.state === "working" && <span role="status" className="opacity-60">Quitando el fondo…{status.device === "webgpu" ? " · GPU" : ""}</span>}
+      <span className="opacity-50">{MODEL_INFO[value.mode].name} · {MODEL_INFO[value.mode].size} la primera vez</span>
+    </div>
+  );
+}
+
+export default function BackgroundRemover({ theme, textTheme, gradients = [], expanded: expandedProp = false, onToggleExpand }) {
+  const isMobile = useIsMobile();
+  const expanded = expandedProp && !isMobile;
+  const [batch, setBatch] = useState(false);
+  const [batchOpts, setBatchOpts] = useState({ mode: "general", bg: "none", color: "#ffffff", format: "png" });
+  const [batchStatus, setBatchStatus] = useState(null);
+  const batchWorker = useRef(null);
+  const batchJob = useRef(0);
   const [image, setImage] = useState(null); // { name, w, h, url }
   const [mode, setMode] = useState("general");
   const [status, setStatus] = useState({ state: "idle" }); // idle | download | working | done | error
@@ -207,14 +265,91 @@ export default function BackgroundRemover({ theme, textTheme, gradients = [] }) 
     drawRaf.current = requestAnimationFrame(() => {
       const orig = origRef.current;
       if (!orig || !viewRef.current) return;
-      const [w, h] = fit(orig.width, orig.height, VIEW_SIDE);
+      // Ampliado: a resolución completa para revisar bordes con zoom
+      const [w, h] = fit(orig.width, orig.height, expanded ? MAX_SIDE : VIEW_SIDE);
       composite(viewRef.current, w, h, { checker: true });
     });
-  }, [composite]);
+  }, [composite, expanded]);
 
   useEffect(() => {
     redraw();
-  }, [redraw, image, hasMask]);
+  }, [redraw, image, hasMask, batch]);
+
+  // Lote: un worker propio, una imagen cada vez
+  useEffect(() => () => batchWorker.current?.terminate(), []);
+  const processBatch = async (file, signal) => {
+    const bmp = await loadBitmap(file);
+    const [w, h] = fit(bmp.width, bmp.height, MAX_SIDE);
+    const orig = makeCanvas(w, h);
+    orig.getContext("2d").drawImage(bmp, 0, 0, w, h);
+    bmp.close();
+    const [sw, sh] = fit(w, h, AI_SIDE);
+    const small = makeCanvas(sw, sh);
+    const sctx = small.getContext("2d");
+    sctx.drawImage(orig, 0, 0, sw, sh);
+    const pixels = sctx.getImageData(0, 0, sw, sh).data.buffer;
+    if (!batchWorker.current) batchWorker.current = new Worker(new URL("./bgremove.worker.js", import.meta.url), { type: "module" });
+    const worker = batchWorker.current;
+    const id = ++batchJob.current;
+    const { mask, width, height } = await new Promise((resolve, reject) => {
+      const onAbort = () => {
+        worker.terminate();
+        batchWorker.current = null;
+        reject(new Error("Cancelado"));
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      worker.onmessage = ({ data }) => {
+        if (data.id !== undefined && data.id !== id) return;
+        if (data.type === "progress") setBatchStatus({ state: "download", loaded: data.loaded, total: data.total });
+        else if (data.type === "working") setBatchStatus({ state: "working", device: data.device });
+        else if (data.type === "done") {
+          signal?.removeEventListener("abort", onAbort);
+          setBatchStatus(null);
+          setCached((c) => ({ ...c, [batchOpts.mode]: true }));
+          resolve(data);
+        } else if (data.type === "error") {
+          signal?.removeEventListener("abort", onAbort);
+          setBatchStatus(null);
+          worker.terminate();
+          batchWorker.current = null;
+          reject(new Error(data.message || "No se pudo quitar el fondo"));
+        }
+      };
+      worker.onerror = (e) => {
+        setBatchStatus(null);
+        batchWorker.current = null;
+        reject(new Error(e.message || "Error del proceso"));
+      };
+      worker.postMessage({ type: "run", id, model: batchOpts.mode, pixels, width: sw, height: sh }, [pixels]);
+    });
+    // Máscara -> tamaño de trabajo y composición
+    const alpha = new Uint8ClampedArray(mask);
+    const m = makeCanvas(width, height);
+    const mctx = m.getContext("2d");
+    const img = mctx.createImageData(width, height);
+    for (let i = 0; i < width * height; i++) {
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255;
+      img.data[i * 4 + 3] = alpha[i];
+    }
+    mctx.putImageData(img, 0, 0);
+    const cut = makeCanvas(w, h);
+    const cctx = cut.getContext("2d");
+    cctx.drawImage(orig, 0, 0);
+    cctx.globalCompositeOperation = "destination-in";
+    cctx.imageSmoothingQuality = "high";
+    cctx.drawImage(m, 0, 0, w, h);
+    let out = cut;
+    if (batchOpts.bg === "color") {
+      out = makeCanvas(w, h);
+      const o = out.getContext("2d");
+      o.fillStyle = batchOpts.color;
+      o.fillRect(0, 0, w, h);
+      o.drawImage(cut, 0, 0);
+    }
+    const blob = await canvasToBlob(out, batchOpts.format === "webp" ? "image/webp" : "image/png", 0.95);
+    if (!blob) throw new Error("No se pudo crear la imagen");
+    return { blob, name: `${baseName(file.name)}-sin-fondo.${batchOpts.format}` };
+  };
 
   /* ---------- carga de imagen ---------- */
   const loadFile = useCallback((file) => {
@@ -536,13 +671,50 @@ export default function BackgroundRemover({ theme, textTheme, gradients = [] }) 
   return (
     <div style={{ border: `2px solid ${theme}`, color: textTheme }} className="flex h-full w-full flex-col overflow-hidden rounded-xl">
       <div style={{ backgroundColor: theme }} className="relative flex h-14 shrink-0 items-center justify-center px-2">
-        <div className="ft-title text-xl font-bold uppercase">Quitar fondo</div>
-        {image && (
-          <button type="button" onClick={reset} aria-label="Limpiar" title="Limpiar" className="absolute right-2 rounded p-2 hover:opacity-80 active:scale-110">
-            <BrushCleaningIcon color={textTheme} size={26} />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setBatch((b) => !b)}
+          aria-pressed={batch}
+          aria-label={batch ? "Volver a una imagen" : "Quitar el fondo a varias imágenes (lote)"}
+          title={batch ? "Una imagen" : "Lote: varias imágenes y descarga en ZIP"}
+          className="absolute left-2 rounded p-2 hover:opacity-80 active:scale-110"
+        >
+          {batch ? <IconPhoto size={24} /> : <IconStack2 size={24} />}
+        </button>
+        <div className="ft-title text-xl font-bold uppercase">{batch ? "Quitar fondo · lote" : "Quitar fondo"}</div>
+        <div className="absolute right-2 flex items-center">
+          {image && !batch && (
+            <button type="button" onClick={reset} aria-label="Limpiar" title="Limpiar" className="rounded p-2 hover:opacity-80 active:scale-110">
+              <BrushCleaningIcon color={textTheme} size={26} />
+            </button>
+          )}
+          {onToggleExpand && (
+            <button
+              type="button"
+              onClick={onToggleExpand}
+              aria-label={expanded ? "Reducir a una columna" : "Ampliar a dos columnas"}
+              title={expanded ? "Reducir" : "Ampliar: zoom a resolución completa para revisar bordes"}
+              className="hidden rounded p-2 hover:opacity-80 active:scale-110 md:block"
+            >
+              {expanded ? <IconArrowsMinimize size={22} /> : <IconArrowsMaximize size={22} />}
+            </button>
+          )}
+        </div>
       </div>
+
+      {batch && (
+        <ImageBatch
+          theme={theme}
+          textTheme={textTheme}
+          expanded={expanded}
+          checker
+          process={processBatch}
+          zipName="sin_fondo"
+          settingsKey={JSON.stringify(batchOpts)}
+          hint="La IA corre en tu navegador: tus imágenes no salen de tu equipo"
+          options={<BatchOptions value={batchOpts} onChange={setBatchOpts} status={batchStatus} theme={theme} textTheme={textTheme} />}
+        />
+      )}
 
       <input
         ref={fileRef}
@@ -555,7 +727,7 @@ export default function BackgroundRemover({ theme, textTheme, gradients = [] }) 
         }}
       />
 
-      {!image ? (
+      {batch ? null : !image ? (
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
@@ -579,6 +751,65 @@ export default function BackgroundRemover({ theme, textTheme, gradients = [] }) 
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 max-md:overflow-y-auto md:grid-cols-[minmax(0,1fr)_minmax(220px,40%)]">
           {/* Imagen + antes/después */}
           <div className="flex flex-col gap-2 md:min-h-0">
+            {expanded ? (
+              <ZoomView
+                width={image.w}
+                height={image.h}
+                pan={!picking && !clickTool}
+                textTheme={textTheme}
+                className="min-h-0 flex-1"
+                overlay={busy && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 font-mono text-xs" role="status" aria-live="polite">
+                    <IconLoader2 className="animate-spin" size={28} />
+                    {status.state === "download" ? (
+                      <>
+                        <span>Descargando modelo {status.total ? `${pct}% · ${fmtMB(status.loaded)} de ${fmtMB(status.total)}` : "…"}</span>
+                        <span className="h-1 w-40 overflow-hidden rounded bg-white/20">
+                          <span className="block h-full origin-left bg-white transition-transform" style={{ transform: `scaleX(${pct / 100})` }} />
+                        </span>
+                        <span className="opacity-60">Solo la primera vez</span>
+                      </>
+                    ) : (
+                      <span>
+                        {status.source === "sam"
+                          ? status.step === "decode"
+                            ? "Recortando el objeto…"
+                            : "Analizando la imagen…"
+                          : "Quitando el fondo…"}
+                      </span>
+                    )}
+                  </div>
+                )}
+              >
+                <div className="relative" style={{ ...CHECKER, width: image.w, height: image.h }}>
+                <canvas
+                  ref={viewRef}
+                  onPointerDown={onPointerDown}
+                  className={`block ${picking || clickTool ? "touch-none" : ""}`}
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    cursor: picking || clickTool ? "crosshair" : "default",
+                  }}
+                  aria-label="Vista previa"
+                />
+                {hasMask && compare < 100 && (
+                  // Antes: la imagen original recortada a la izquierda
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={image.url}
+                    alt=""
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                    style={{ clipPath: `inset(0 ${compare}% 0 0)` }}
+                  />
+                )}
+                {hasMask && compare < 100 && (
+                  <span className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_6px_#000]" style={{ left: `${100 - compare}%` }} />
+                )}
+                </div>
+              </ZoomView>
+            ) : (
             <div className="flex h-72 w-full shrink-0 items-center justify-center md:h-auto md:min-h-0 md:flex-1 md:shrink" style={{ containerType: "size" }}>
               <div
                 className="relative"
@@ -636,6 +867,7 @@ export default function BackgroundRemover({ theme, textTheme, gradients = [] }) 
                 )}
               </div>
             </div>
+            )}
             {hasMask && (
               <label className="flex shrink-0 items-center gap-2 font-mono text-[11px]">
                 <span className="opacity-60">Antes</span>

@@ -70,7 +70,7 @@ export const DEFAULT_API_ENV = {
 
 export const DEFAULT_TOOLBAR_AREA = [
   { id: 2, label: "calculator" },
-  { id: 3, label: "recorder" },
+  { id: 3, label: "studio" },
   { id: 4, label: "colorpicker" },
   { id: 5, label: "conversor" },
   { id: 7, label: "colors" },
@@ -128,7 +128,6 @@ export function createDefaultUserData(uid) {
     tabs: {
       header: true,
       calculator: false,
-      recorder: false,
       notes: false,
       conversor: false,
       links: false,
@@ -173,6 +172,30 @@ export function createDefaultUserData(uid) {
 }
 
 // Corrige datos antiguos sin perder nada. Devuelve solo los campos que cambian.
+// La "Grabadora de pantalla" se unió al "Estudio de cámara": donde estaba la
+// grabadora queda el estudio (mismo sitio y estado), o se quita si el estudio
+// ya existe. Devuelve null si no hay nada que cambiar.
+export function retireRecorder(header, toolbar) {
+  if (!Array.isArray(header) || !Array.isArray(toolbar)) return null;
+  const all = [...header, ...toolbar];
+  if (!all.some((b) => b?.label === "recorder")) return null;
+  const studioInHeader = header.find((b) => b?.label === "studio");
+  const studioActive = toolbar.some((b) => b?.label === "studio");
+  let placed = studioActive || (!!studioInHeader && !toolbar.some((b) => b?.label === "recorder"));
+  const swap = (b) => {
+    if (b?.label !== "recorder") return [b];
+    if (placed) return [];
+    placed = true;
+    // Si el estudio estaba en el header, se mueve aquí con su mismo id
+    return [studioInHeader ? { ...studioInHeader } : { ...b, label: "studio" }];
+  };
+  // La barra primero: si la grabadora estaba activa, el estudio queda activo
+  const toolbarArea = toolbar.flatMap(swap);
+  const movedStudio = studioInHeader && toolbarArea.some((b) => b?.label === "studio");
+  const headerArea = header.flatMap((b) => (movedStudio && b === studioInHeader ? [] : swap(b)));
+  return { headerArea, toolbarArea };
+}
+
 export function migrateUserData(data) {
   const fixes = {};
 
@@ -190,6 +213,9 @@ export function migrateUserData(data) {
   for (const key of ["background", "mobileBackground"]) {
     if (data[key] === "/background.png") fixes[key] = "/background.webp";
   }
+
+  const retired = retireRecorder(fixes.headerArea ?? data.headerArea, fixes.toolbarArea ?? data.toolbarArea);
+  if (retired) Object.assign(fixes, retired);
 
   // Herramientas nuevas: se agregan (desactivadas) al header de usuarios antiguos
   const header = fixes.headerArea ?? data.headerArea;

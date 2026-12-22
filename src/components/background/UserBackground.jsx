@@ -6,15 +6,6 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { rotationIndex, rotationPeriod } from "@/lib/rotation";
 
-// Optimiza URLs de Cloudinary (los videos de R2 se sirven tal cual)
-function getOptimizedVideoUrl(url, isMobile) {
-  if (!url || !url.includes("cloudinary.com")) return url;
-  const transformations = isMobile
-    ? "q_auto:low,w_800,c_scale,f_auto"
-    : "q_auto:eco,w_1920,c_scale,f_auto";
-  return url.replace("/upload/", `/upload/${transformations}/`);
-}
-
 function BackgroundVideo({ src, onFail }) {
   const videoRef = useRef(null);
   const [isVideoLoaded, setIsVideoLoaded] = useState(false);
@@ -142,7 +133,7 @@ export default function UserBackgroundImage() {
 
   if (rotated) {
     if (rotated.type === "video") {
-      return <BackgroundVideo src={getOptimizedVideoUrl(rotated.url, false)} onFail={() => markFailed(rotated.url)} />;
+      return <BackgroundVideo src={rotated.url} onFail={() => markFailed(rotated.url)} />;
     }
     return (
       // eslint-disable-next-line @next/next/no-img-element
@@ -159,7 +150,7 @@ export default function UserBackgroundImage() {
 
   // 1. Video de fondo (solo escritorio; en móvil se usa la imagen)
   if (backgroundType === "video" && background && !isMobile) {
-    return <BackgroundVideo src={getOptimizedVideoUrl(background, false)} />;
+    return <BackgroundVideo src={background} />;
   }
 
   // 2. Imagen de fondo. En móvil siempre imagen (vertical): no se descarga

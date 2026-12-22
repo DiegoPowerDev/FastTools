@@ -17,9 +17,15 @@ import { cn } from "@/lib/utils";
 import { authFetch } from "@/lib/authFetch";
 import { useFireStore } from "@/store/fireStore";
 import { Button } from "../ui/button";
+import { IconArrowsMaximize, IconArrowsMinimize } from "@tabler/icons-react";
+import dynamic from "next/dynamic";
+import { useIsMobile } from "@/hooks/useIsMobile";
+
+const PdfOrganizer = dynamic(() => import("./PdfOrganizer"), { ssr: false });
 
 // Operaciones disponibles (Adobe PDF Services)
 const OPS = [
+  { id: "organize", label: "Organizar", hint: "Ordena, gira, quita, une y divide páginas en tu equipo (sin gastar cuota)", local: true },
   { id: "extract", label: "Extraer texto", hint: "Texto y tablas a Markdown / JSON (ideal para RAG)", accept: ".pdf" },
   { id: "ocr", label: "OCR", hint: "Hace buscable un PDF escaneado", accept: ".pdf" },
   { id: "compress", label: "Comprimir", hint: "Reduce el peso del PDF", accept: ".pdf" },
@@ -36,7 +42,7 @@ const OPS = [
   { id: "html", label: "Web a PDF", hint: "Guarda una página web pública como PDF" },
 ];
 
-// Vercel corta cuerpos de ~4,5 MB: por encima se sube directo a Cloudinary
+// Vercel corta cuerpos de ~4,5 MB: por encima se sube directo a R2
 const DIRECT_LIMIT = 3.5 * 1024 * 1024;
 const USAGE_KEY = "ft-pdf-usage";
 
@@ -61,19 +67,21 @@ function addUsage() {
   return count;
 }
 
-const toBlob = (file) => {
-  if (file.url) return fetch(file.url).then((r) => r.blob());
-  const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
-  return Promise.resolve(new Blob([bytes], { type: file.mime }));
+const clickDownload = (href, name) => {
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 };
 
 async function saveFile(file) {
-  const blob = await toBlob(file);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  a.click();
+  // Resultado grande: enlace firmado de R2 que ya descarga con su nombre
+  if (file.url) return clickDownload(file.url, file.name);
+  const bytes = Uint8Array.from(atob(file.data), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: file.mime }));
+  clickDownload(url, file.name);
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
@@ -84,24 +92,19 @@ async function uploadLarge(file, uid) {
     body: JSON.stringify({ uid }),
   });
   if (!sig.ok) throw new Error("No se pudo preparar la subida");
-  const { signature, timestamp, cloudName, apiKey, folder, publicId } = await sig.json();
-  const form = new FormData();
-  form.append("file", file);
-  form.append("signature", signature);
-  form.append("timestamp", timestamp);
-  form.append("api_key", apiKey);
-  form.append("folder", folder);
-  form.append("public_id", publicId);
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/raw/upload`, {
-    method: "POST",
-    body: form,
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error?.message || "Falló la subida del archivo");
-  return { publicId: json.public_id, name: file.name };
+  const { uploadUrl, key, contentType } = await sig.json();
+  const res = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": contentType },
+    body: file,
+  }).catch(() => null);
+  if (!res?.ok) throw new Error("Falló la subida del archivo");
+  return { key, name: file.name };
 }
 
-export default function PdfTools({ theme, textTheme }) {
+export default function PdfTools({ theme, textTheme, expanded: expandedProp = false, onToggleExpand }) {
+  const isMobile = useIsMobile();
+  const expanded = expandedProp && !isMobile;
   const uid = useFireStore((s) => s.uid);
   const [op, setOp] = useState("extract");
   const [files, setFiles] = useState([]);
@@ -223,14 +226,33 @@ export default function PdfTools({ theme, textTheme }) {
     >
       <div
         style={{ backgroundColor: theme, color: textTheme }}
-        className="h-14 shrink-0 flex items-center justify-center w-full"
+        className="relative h-14 shrink-0 flex items-center justify-center w-full"
       >
         <div className="ft-title text-xl font-bold uppercase">PDF</div>
+        {onToggleExpand && (
+          <button
+            type="button"
+            onClick={() => {
+              // Al ampliar se abre el organizador con vista grande
+              if (!expanded && !files.length && !result) pickOp("organize");
+              onToggleExpand();
+            }}
+            aria-label={expanded ? "Reducir a una columna" : "Ampliar a dos columnas"}
+            title={expanded ? "Reducir" : "Ampliar: organizador con vista grande de páginas"}
+            className="absolute right-2 hidden rounded p-2 hover:opacity-80 active:scale-110 md:block"
+          >
+            {expanded ? <IconArrowsMinimize size={22} /> : <IconArrowsMaximize size={22} />}
+          </button>
+        )}
       </div>
 
       <div
         style={{ "--theme": textTheme }}
-        className={cn(styles.scrollContainer, "flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-3")}
+        className={cn(
+          styles.scrollContainer,
+          "flex-1 min-h-0 p-3 flex flex-col gap-3",
+          expanded && op === "organize" ? "overflow-hidden" : "overflow-y-auto",
+        )}
       >
         {/* Operaciones */}
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="Operación">
@@ -250,8 +272,12 @@ export default function PdfTools({ theme, textTheme }) {
         </div>
         <p className="font-mono text-[11px] opacity-60 -mt-1">{current.hint}</p>
 
-        {/* Entrada */}
-        {op === "html" ? (
+        {/* Organizador local: siempre montado para no perder el trabajo al cambiar de pestaña */}
+        <div className={op === "organize" ? "contents" : "hidden"}>
+          <PdfOrganizer theme={theme} textTheme={textTheme} expanded={expanded} />
+        </div>
+
+        {op === "organize" ? null : op === "html" ? (
           <input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
@@ -331,6 +357,8 @@ export default function PdfTools({ theme, textTheme }) {
           </>
         )}
 
+        {op !== "organize" && (
+        <>
         {/* Opciones */}
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
           {op === "ocr" &&
@@ -456,11 +484,13 @@ export default function PdfTools({ theme, textTheme }) {
             )}
           </div>
         )}
+        </>
+        )}
       </div>
 
       <div className="shrink-0 px-3 py-1.5 font-mono text-[10px] opacity-50 flex justify-between">
-        <span>Adobe PDF Services</span>
-        <span>{usage} usadas este mes en este equipo · ~500 gratis/mes</span>
+        <span>{op === "organize" ? "En tu equipo · no sube nada" : "Adobe PDF Services"}</span>
+        {op !== "organize" && <span>{usage} usadas este mes en este equipo · ~500 gratis/mes</span>}
       </div>
     </div>
   );

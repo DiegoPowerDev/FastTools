@@ -8,6 +8,17 @@ import { BrushCleaningIcon } from "lucide-react";
 import { IconCopy, IconDownload } from "@tabler/icons-react";
 import toast from "react-hot-toast";
 import styles from "../style.module.css";
+import dynamic from "next/dynamic";
+import { IconArrowsMaximize, IconArrowsMinimize } from "@tabler/icons-react";
+import { useIsMobile } from "@/hooks/useIsMobile";
+
+const QrReader = dynamic(() => import("./QrReader"), { ssr: false });
+const QrBatch = dynamic(() => import("./QrBatch"), { ssr: false });
+const MODES = [
+  ["create", "Crear"],
+  ["read", "Leer"],
+  ["batch", "Lote"],
+];
 
 const KINDS = [
   { id: "text", label: "URL / Texto" },
@@ -56,7 +67,10 @@ const luminance = (hex) => {
   return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
 };
 
-export default function QRGenerator({ theme, textTheme }) {
+export default function QRGenerator({ theme, textTheme, expanded: expandedProp = false, onToggleExpand }) {
+  const isMobile = useIsMobile();
+  const expanded = expandedProp && !isMobile;
+  const [mode, setMode] = useState("create");
   const canvasRef = useRef(null);
   const [text, setText] = useState("https://fasttools.vercel.app");
   const [size, setSize] = useState(512);
@@ -348,21 +362,62 @@ export default function QRGenerator({ theme, textTheme }) {
       >
         <div className="w-12 p-2"></div>
         <div className="ft-title text-xl  w-full font-bold uppercase flex justify-center items-center">
-          GENERADOR QR
+          {mode === "read" ? "LECTOR QR" : mode === "batch" ? "QR EN LOTE" : "GENERADOR QR"}
         </div>
-        <button
-          aria-label="Limpiar"
-          onClick={() => reset()}
-          className="w-12 h-12 font-bold   flex justify-center items-center p-2 rounded hover:opacity-80"
-        >
-          <BrushCleaningIcon color={textTheme} size={30} />
-        </button>
+        {mode === "create" ? (
+          <button
+            aria-label="Limpiar"
+            onClick={() => reset()}
+            className="w-12 h-12 font-bold   flex justify-center items-center p-2 rounded hover:opacity-80"
+          >
+            <BrushCleaningIcon color={textTheme} size={30} />
+          </button>
+        ) : (
+          <div className="w-12" />
+        )}
+        {onToggleExpand && (
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            aria-label={expanded ? "Reducir a una columna" : "Ampliar a dos columnas"}
+            title={expanded ? "Reducir" : "Ampliar"}
+            style={{ color: textTheme }}
+            className="hidden shrink-0 rounded p-2 hover:opacity-80 active:scale-110 md:block"
+          >
+            {expanded ? <IconArrowsMinimize size={22} /> : <IconArrowsMaximize size={22} />}
+          </button>
+        )}
       </div>
+      <div style={{ backgroundColor: `${theme}90` }} className="flex shrink-0 gap-1 px-2 pt-2" role="tablist" aria-label="Modo">
+        {MODES.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={mode === id}
+            onClick={() => setMode(id)}
+            style={mode === id ? { backgroundColor: textTheme, color: theme } : { color: textTheme, outline: `1px solid ${textTheme}40` }}
+            className="rounded-[3px] px-2.5 py-1 font-mono text-[11px] font-bold uppercase"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {mode === "read" && (
+        <div style={{ backgroundColor: `${theme}90` }} className="flex min-h-0 flex-1 flex-col">
+          <QrReader theme={theme} textTheme={textTheme} expanded={expanded} />
+        </div>
+      )}
+      {mode === "batch" && (
+        <div style={{ backgroundColor: `${theme}90` }} className="flex min-h-0 flex-1 flex-col">
+          <QrBatch theme={theme} textTheme={textTheme} fgColor={fgColor} bgColor={bgColor} size={size} expanded={expanded} />
+        </div>
+      )}
       {/* Izquierda: opciones (con su propio scroll). Derecha: el QR se
           ajusta al espacio y los botones quedan siempre visibles. */}
       <div
         style={{ border: `2px solid ${theme}`, backgroundColor: `${theme}90` }}
-        className="flex min-h-0 flex-1 gap-2 p-2"
+        className={`min-h-0 flex-1 gap-2 p-2 ${mode === "create" ? "flex" : "hidden"}`}
       >
         <div className={`flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto pr-1 ${styles.scrollContainer}`} style={{ "--theme": textTheme }}>
           <div className="flex flex-wrap gap-1" role="tablist" aria-label="Tipo de contenido del QR">

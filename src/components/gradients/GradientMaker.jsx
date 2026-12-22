@@ -11,6 +11,8 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import styles from "../style.module.css";
+import { IconArrowsMaximize, IconArrowsMinimize, IconDownload } from "@tabler/icons-react";
+import { useIsMobile } from "@/hooks/useIsMobile";
 
 /* ---------- utilidades ---------- */
 const clean = (c) => String(c || "").trim().replace(/^#+/, "").toLowerCase();
@@ -53,7 +55,153 @@ export const toCss = (g) => {
 const toSaved = (g) => ({ type: g.type, angle: g.angle, stops: g.stops.map((s) => [full(s.c), Math.round(s.p)]) });
 const randomHex = () => Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, "0");
 
-export default function GradientMaker({ theme, textTheme, colors = [], gradients = [], setGradients }) {
+// Clases de Tailwind nativas (solo lineal de 2–3 colores en ángulos de 45°)
+const TW_DIR = { 0: "t", 45: "tr", 90: "r", 135: "br", 180: "b", 225: "bl", 270: "l", 315: "tl", 360: "t" };
+function tailwindNative(g) {
+  if (g.type !== "linear" || g.stops.length > 3 || TW_DIR[g.angle] == null) return null;
+  const st = [...g.stops].sort((a, b) => a.p - b.p);
+  const parts = [`bg-gradient-to-${TW_DIR[g.angle]}`, `from-[#${full(st[0].c)}]`];
+  if (st.length === 3) parts.push(`via-[#${full(st[1].c)}]`);
+  parts.push(`to-[#${full(st[st.length - 1].c)}]`);
+  return parts.join(" ");
+}
+
+function toSvg(g, w = 1920, h = 1080) {
+  const st = [...g.stops].sort((a, b) => a.p - b.p).map((s) => `<stop offset="${s.p}%" stop-color="#${full(s.c)}"/>`).join("");
+  if (g.type === "radial") return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><radialGradient id="g" cx="50%" cy="50%" r="50%">${st}</radialGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`;
+  // Lineal (el cónico no existe en SVG: se aproxima con lineal)
+  const a = ((g.angle - 90) * Math.PI) / 180;
+  const x = Math.cos(a) * 50, y = Math.sin(a) * 50;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x1="${50 - x}%" y1="${50 - y}%" x2="${50 + x}%" y2="${50 + y}%">${st}</linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`;
+}
+
+// Pinta el degradado en un canvas (igual que el CSS) para descargarlo como PNG
+function toPng(g, w, h) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const st = [...g.stops].sort((a, b) => a.p - b.p);
+  let grad;
+  if (g.type === "radial") grad = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2);
+  else if (g.type === "conic") grad = ctx.createConicGradient(((g.angle - 90) * Math.PI) / 180, w / 2, h / 2);
+  else {
+    // Misma longitud de línea que usa CSS para el ángulo
+    const a = (g.angle * Math.PI) / 180;
+    const len = Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a));
+    const dx = (Math.sin(a) * len) / 2, dy = (-Math.cos(a) * len) / 2;
+    grad = ctx.createLinearGradient(w / 2 - dx, h / 2 - dy, w / 2 + dx, h / 2 + dy);
+  }
+  st.forEach((s) => grad.addColorStop(clamp(s.p / 100, 0, 1), `#${full(s.c)}`));
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+  return new Promise((r) => canvas.toBlob(r, "image/png"));
+}
+
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+const SIZES = [
+  ["1920×1080", 1920, 1080],
+  ["2560×1440", 2560, 1440],
+  ["1080×1920", 1080, 1920],
+  ["1200×630", 1200, 630],
+];
+
+// Vista ampliada: el degradado aplicado a piezas reales y más exportaciones
+function GradientShowcase({ g, css, copy, textTheme, theme }) {
+  const [size, setSize] = useState(0);
+  const native = tailwindNative(g);
+  const first = full([...g.stops].sort((a, b) => a.p - b.p)[0].c);
+  const chip = { color: textTheme, outline: `1px solid ${textTheme}40` };
+  const savePng = async () => {
+    const [label, w, h] = SIZES[size];
+    const blob = await toPng(g, w, h);
+    if (blob) downloadBlob(blob, `degradado_${label.replace("×", "x")}.png`);
+  };
+  return (
+    <div style={{ "--theme": textTheme }} className={`flex min-h-0 flex-col gap-3 overflow-y-auto border-l border-white/10 pl-3 ${styles.scrollContainer}`}>
+      <h3 className="ft-title text-sm font-bold uppercase">Aplicado</h3>
+      <div className="overflow-hidden rounded-[6px] border border-white/10 bg-[#0b0b0f] text-white">
+        <div className="flex h-28 flex-col justify-end p-3" style={{ background: css }}>
+          <span className="text-lg font-black drop-shadow">Lanza tu proyecto</span>
+          <span className="text-[11px] opacity-90 drop-shadow">Cabecera con el degradado de fondo</span>
+        </div>
+        <div className="flex flex-col gap-2 p-3">
+          <span className="text-2xl font-black" style={{ backgroundImage: css, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>
+            Texto degradado
+          </span>
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-[6px] px-3 py-1.5 text-xs font-bold" style={{ background: css }}>
+              Botón
+            </span>
+            <span className="rounded-[6px] p-[2px]" style={{ background: css }}>
+              <span className="block rounded-[4px] bg-[#0b0b0f] px-3 py-1 text-xs font-bold">Borde degradado</span>
+            </span>
+            <span className="h-8 w-8 rounded-full" style={{ background: css }} aria-hidden />
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+            <div className="h-full w-2/3 rounded-full" style={{ background: css }} />
+          </div>
+        </div>
+      </div>
+
+      <h3 className="ft-title text-sm font-bold uppercase">Exportar</h3>
+      {[
+        ["CSS", `background: ${css};`],
+        ["CSS con respaldo", `background: #${first};\nbackground: ${css};`],
+        ...(native ? [["Tailwind (clases)", native]] : []),
+        ["Tailwind (arbitrario)", `bg-[${css.replace(/\s+/g, "_")}]`],
+      ].map(([label, code]) => (
+        <div key={label} className="flex flex-col gap-1">
+          <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest opacity-70">
+            <span>{label}</span>
+            <button type="button" onClick={() => copy(code, label)} className="flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 font-bold hover:bg-white/10" style={chip}>
+              <IconCopy size={12} /> Copiar
+            </button>
+          </div>
+          <code className="block whitespace-pre-wrap break-all rounded-[4px] bg-black/50 p-2 font-mono text-[11px] text-white/80">{code}</code>
+        </div>
+      ))}
+      <div className="flex flex-col gap-1.5">
+        <span className="font-mono text-[10px] uppercase tracking-widest opacity-70">Imagen (fondo de pantalla, portada…)</span>
+        <div className="flex flex-wrap gap-1">
+          {SIZES.map(([label], i) => (
+            <button key={label} type="button" onClick={() => setSize(i)} aria-pressed={size === i} style={size === i ? { backgroundColor: textTheme, color: theme } : chip} className="rounded-[3px] px-2 py-1 font-mono text-[11px] font-bold">
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={savePng} style={{ backgroundColor: textTheme, color: theme }} className="flex flex-1 items-center justify-center gap-1 rounded-[4px] py-2 font-mono text-[11px] font-bold">
+            <IconDownload size={14} /> PNG
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadBlob(new Blob([toSvg(g, SIZES[size][1], SIZES[size][2])], { type: "image/svg+xml" }), "degradado.svg")}
+            style={chip}
+            title={g.type === "conic" ? "SVG no admite degradados cónicos: se exporta como lineal" : undefined}
+            className="flex flex-1 items-center justify-center gap-1 rounded-[4px] py-2 font-mono text-[11px] font-bold"
+          >
+            <IconDownload size={14} /> SVG
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function GradientMaker({ theme, textTheme, colors = [], gradients = [], setGradients, expanded: expandedProp = false, onToggleExpand }) {
+  const isMobile = useIsMobile();
+  const expanded = expandedProp && !isMobile;
   const [g, setG] = useState(() => withIds(PRESETS[0]));
   const [selected, setSelected] = useState(g.stops[0].id);
   const palette = useMemo(() => colors.filter((c) => c?.color && isHex(c.color)), [colors]);
@@ -155,11 +303,22 @@ export default function GradientMaker({ theme, textTheme, colors = [], gradients
 
   return (
     <div style={{ border: `2px solid ${theme}`, color: textTheme }} className="flex h-full w-full flex-col overflow-hidden rounded-xl">
-      <div style={{ backgroundColor: theme }} className="flex h-14 shrink-0 items-center justify-center px-2">
+      <div style={{ backgroundColor: theme }} className="relative flex h-14 shrink-0 items-center justify-center px-2">
         <div className="ft-title text-xl font-bold uppercase">Degradados</div>
+        {onToggleExpand && (
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            aria-label={expanded ? "Reducir a una columna" : "Ampliar a dos columnas"}
+            title={expanded ? "Reducir" : "Ampliar: vista aplicada y más formatos de exportación"}
+            className="absolute right-2 hidden rounded p-2 hover:opacity-80 active:scale-110 md:block"
+          >
+            {expanded ? <IconArrowsMinimize size={22} /> : <IconArrowsMaximize size={22} />}
+          </button>
+        )}
       </div>
 
-      <div style={{ "--theme": textTheme }} className={`flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 md:flex-row ${styles.scrollContainer}`}>
+      <div style={{ "--theme": textTheme }} className={`flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 md:flex-row ${expanded ? "md:overflow-hidden" : ""} ${styles.scrollContainer}`}>
         {/* Vista previa */}
         <div className="flex shrink-0 flex-col gap-2 md:min-h-0 md:flex-1 md:shrink">
           <div
@@ -222,7 +381,7 @@ export default function GradientMaker({ theme, textTheme, colors = [], gradients
         </div>
 
         {/* Controles */}
-        <div className="flex shrink-0 flex-col gap-3 md:w-[46%] md:min-h-0 md:overflow-y-auto">
+        <div className={`flex shrink-0 flex-col gap-3 md:min-h-0 md:overflow-y-auto ${expanded ? "md:w-[340px]" : "md:w-[46%]"}`}>
           <div className="flex items-center gap-2">
             <div role="radiogroup" aria-label="Tipo de degradado" className="flex flex-1 rounded-[3px] p-0.5" style={{ outline: `1px solid ${textTheme}40` }}>
               {TYPES.map((t) => (
@@ -350,6 +509,7 @@ export default function GradientMaker({ theme, textTheme, colors = [], gradients
             )}
           </div>
         </div>
+        {expanded && <div className="hidden min-h-0 md:flex md:w-[360px] md:shrink-0 md:flex-col"><GradientShowcase g={g} css={css} copy={copy} textTheme={textTheme} theme={theme} /></div>}
       </div>
     </div>
   );

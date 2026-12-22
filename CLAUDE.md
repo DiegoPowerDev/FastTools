@@ -30,6 +30,7 @@ Estas reglas no se rompen al hacer cambios.
 
 ## 4. Layout
 - Tarjetas en **2 columnas en escritorio** (`md:` y superior) y **1 columna en móvil**.
+- Una herramienta puede **ampliarse** (botón en su cabecera, solo escritorio): entra en **modo foco**, ocupa todo el ancho y alto disponibles y las demás activas se ocultan (siguen montadas). Se activa por herramienta en `EXPANDABLE` (`src/hooks/useExpandedTools.js`); la tarjeta recibe `expanded` y `onToggleExpand`. Es una preferencia del navegador (`localStorage` `ft-expanded`), no un dato de la cuenta. Si se desactiva estando ampliada, vuelve a abrirse en tamaño normal. El alto se ajusta al mostrar/ocultar el header (la tarjeta se busca por su id, no por ref, por `AnimatePresence` en `popLayout`).
 
 ## 5. Fondos de pantalla
 - Se mantiene el soporte de fondo como **imagen** y como **video** (`backgroundType`), con fondo separado para escritorio y móvil.
@@ -45,4 +46,7 @@ Estas reglas no se rompen al hacer cambios.
 - Dos modos con la misma interfaz: visitante (`/`, `src/store/PageStore.js`, localStorage) y con cuenta (`/welcome`, `src/store/fireStore.js`, Firestore). Un cambio de funcionalidad debe aplicarse a ambos cuando corresponda.
 - Campos nuevos que se guardan en la cuenta van en `PERSISTED_KEYS` (`src/store/defaults.js`), con valor por defecto en `createDefaultUserData` y validación en `src/lib/backup.js`. Herramientas nuevas: `migrateUserData` las agrega solas al header de usuarios antiguos.
 - La herramienta PDF (Adobe PDF Services, `ADOBE_CLIENT_ID`/`ADOBE_CLIENT_SECRET`) es solo para cuentas: sus rutas exigen `requireUser` para proteger la cuota (~500 operaciones/mes).
+- Sin Cloudinary: el almacenamiento es Cloudflare R2 (`src/lib/r2.js`; fondos, imágenes y temporales del PDF). El recortador de video procesa todo en el navegador (Mediabunny + WebCodecs, `src/components/videoTrimmer/engine.js`) y no sube nada.
+- También en el navegador, sin cuota ni subidas: el organizador de PDF (pdf.js + pdf-lib), los lotes de imágenes y QR (ZIP con fflate) y el lector QR (BarcodeDetector o jsQR).
+- La "Grabadora de pantalla" se unió al "Estudio de cámara": `retireRecorder` (`src/store/defaults.js`) cambia `recorder` por `studio` en ambos modos.
 - Nunca escribir credenciales en el código ni en archivos del repo; los secretos van en `.env.local` (ignorado por git).

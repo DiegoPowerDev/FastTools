@@ -2,7 +2,7 @@ import { createStore } from "zustand/vanilla";
 import { persist } from "zustand/middleware";
 
 import { useStore } from "zustand";
-import { DEFAULT_API_ENV, SLOT_MINIMUMS, extendSlots } from "@/store/defaults";
+import { DEFAULT_API_ENV, SLOT_MINIMUMS, extendSlots, retireRecorder } from "@/store/defaults";
 
 const arrayMove = (arr, from, to) => {
   const next = [...arr];
@@ -318,7 +318,6 @@ export const pageStore = createStore(
       headerArea: [
         { id: 7, label: "colors" },
         { id: 10, label: "editor" },
-        { id: 3, label: "recorder" },
         { id: 1, label: "notes" },
         { id: 6, label: "links" },
         { id: 8, label: "apiTester" },
@@ -327,6 +326,8 @@ export const pageStore = createStore(
         { id: 16, label: "currency" },
         { id: 17, label: "gradients" },
         { id: 18, label: "bgremove" },
+        { id: 19, label: "studio" },
+        { id: 20, label: "videoTrimmer" },
       ],
       // Bienvenida de la primera visita
       onboarded: false,
@@ -463,8 +464,11 @@ export const pageStore = createStore(
         const next = { ...current, ...persisted, authenticate: false };
         // Herramientas nuevas: se agregan (desactivadas) al header de
         // visitantes con datos guardados, sin tocar nada más
-        const header = persisted?.headerArea;
-        const toolbar = persisted?.toolbarArea;
+        // La grabadora se unió al estudio de cámara (conserva su sitio)
+        const retired = retireRecorder(persisted?.headerArea, persisted?.toolbarArea);
+        if (retired) Object.assign(next, retired);
+        const header = retired?.headerArea ?? persisted?.headerArea;
+        const toolbar = retired?.toolbarArea ?? persisted?.toolbarArea;
         if (Array.isArray(header) && Array.isArray(toolbar)) {
           const all = [...header, ...toolbar];
           const labels = new Set(all.map((b) => b?.label));

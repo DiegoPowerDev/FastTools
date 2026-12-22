@@ -44,6 +44,34 @@ const chip = (active, theme, textTheme) =>
 
 /* ---------------- Colecciones ---------------- */
 export function CollectionsDialog({ open, onOpenChange, collections, setCollections, onLoad, activeId, theme, textTheme }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent {...shell(theme, textTheme)} className="w-[95vw] max-w-lg max-h-[85dvh] flex flex-col gap-3">
+        <DialogTitle className="text-center font-bold" style={{ color: textTheme }}>
+          Colecciones
+        </DialogTitle>
+        <DialogDescription className="text-center font-mono text-[11px]" style={{ color: `${textTheme}a0` }}>
+          Peticiones guardadas · clic para cargarla
+        </DialogDescription>
+        <CollectionsList
+          collections={collections}
+          setCollections={setCollections}
+          onLoad={(r, c) => {
+            onLoad(r, c);
+            onOpenChange(false);
+          }}
+          activeId={activeId}
+          theme={theme}
+          textTheme={textTheme}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Lista de colecciones (buscar, cargar, renombrar, borrar, crear). Se usa en
+// el diálogo y en la barra lateral de la vista ampliada.
+export function CollectionsList({ collections, setCollections, onLoad, activeId, theme, textTheme, compact = false }) {
   const [query, setQuery] = useState("");
   const [newName, setNewName] = useState("");
   const q = query.trim().toLowerCase();
@@ -66,14 +94,7 @@ export function CollectionsDialog({ open, onOpenChange, collections, setCollecti
     );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent {...shell(theme, textTheme)} className="w-[95vw] max-w-lg max-h-[85dvh] flex flex-col gap-3">
-        <DialogTitle className="text-center font-bold" style={{ color: textTheme }}>
-          Colecciones
-        </DialogTitle>
-        <DialogDescription className="text-center font-mono text-[11px]" style={{ color: `${textTheme}a0` }}>
-          Peticiones guardadas · clic para cargarla
-        </DialogDescription>
+    <div className={`flex min-h-0 flex-1 flex-col ${compact ? "gap-2" : "gap-3"}`}>
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -117,10 +138,7 @@ export function CollectionsDialog({ open, onOpenChange, collections, setCollecti
                   >
                     <button
                       type="button"
-                      onClick={() => {
-                        onLoad(r, c);
-                        onOpenChange(false);
-                      }}
+                      onClick={() => onLoad(r, c)}
                       className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left"
                     >
                       <span className="w-12 shrink-0 font-mono text-[10px] font-bold" style={{ color: METHOD_COLOR[r.method] ?? textTheme }}>
@@ -154,20 +172,20 @@ export function CollectionsDialog({ open, onOpenChange, collections, setCollecti
             placeholder="Nueva colección"
             aria-label="Nombre de la nueva colección"
             style={fieldStyle(theme, textTheme)}
-            className="h-9 flex-1 rounded px-2 text-sm placeholder:opacity-40"
+            className="h-9 min-w-0 flex-1 rounded px-2 text-sm placeholder:opacity-40"
           />
           <button
             type="button"
             onClick={addCollection}
+            aria-label="Crear colección"
             disabled={!newName.trim()}
             style={{ color: theme, backgroundColor: textTheme }}
             className="flex items-center gap-1 rounded px-3 font-bold disabled:opacity-40"
           >
-            <IconPlus size={16} /> Crear
+            <IconPlus size={16} /> {compact ? "" : "Crear"}
           </button>
         </div>
-      </DialogContent>
-    </Dialog>
+    </div>
   );
 }
 

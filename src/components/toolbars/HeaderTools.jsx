@@ -30,7 +30,7 @@ export const TOOL_GROUPS = [
   {
     key: "bottom",
     title: "Desarrollo y medios",
-    labels: ["apiTester", "jwt", "webanalyzer", "qr", "recorder", "videoTrimmer"],
+    labels: ["apiTester", "jwt", "webanalyzer", "qr", "studio", "videoTrimmer"],
   },
 ];
 const GROUPED = new Set(TOOL_GROUPS.flatMap((g) => g.labels));

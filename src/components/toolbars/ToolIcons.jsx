@@ -4,7 +4,6 @@
 import {
   NotepadIcon,
   CalculatorIcon,
-  VideoCameraIcon,
   EyedropperIcon,
   ImagesSquareIcon,
   LinkSimpleIcon,
@@ -22,13 +21,13 @@ import {
   CurrencyCircleDollarIcon,
   GradientIcon,
   SelectionBackgroundIcon,
+  WebcamIcon,
 } from "@phosphor-icons/react";
 
 const ICONS = {
   header: LayoutIcon,
   notes: NotepadIcon,
   calculator: CalculatorIcon,
-  recorder: VideoCameraIcon,
   colorpicker: EyedropperIcon,
   conversor: ImagesSquareIcon,
   links: LinkSimpleIcon,
@@ -44,13 +43,13 @@ const ICONS = {
   currency: CurrencyCircleDollarIcon,
   gradients: GradientIcon,
   bgremove: SelectionBackgroundIcon,
+  studio: WebcamIcon,
 };
 
 // Etiqueta corta bajo el icono (el nombre completo sigue en el tooltip)
 export const TOOL_SHORT = {
   notes: "Notas",
   calculator: "Calc",
-  recorder: "Grabar",
   colorpicker: "Gotero",
   conversor: "Convertir",
   links: "Enlaces",
@@ -66,6 +65,7 @@ export const TOOL_SHORT = {
   currency: "Divisas",
   gradients: "Degradado",
   bgremove: "Sin fondo",
+  studio: "Estudio",
 };
 
 export function ToolIcon({ label, size = 28 }) {

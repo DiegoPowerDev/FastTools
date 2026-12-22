@@ -1,7 +1,7 @@
 import { requireUser } from "@/lib/serverAuth";
 import { createPDFServices, bufferToStream, streamToBuffer } from "@/lib/adobe";
 import { extractToMarkdown } from "@/lib/pdfMarkdown";
-import { v2 as cloudinary } from "cloudinary";
+import { getBuffer, putBuffer, presignGet, deleteKey, deletePrefix } from "@/lib/r2";
 import {
   MimeType,
   OCRJob,
@@ -43,13 +43,7 @@ import {
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
-
-// Por encima de esto la respuesta se sube a Cloudinary (Vercel corta en ~4,5 MB)
+// Por encima de esto la respuesta se deja en R2 como enlace temporal (Vercel corta en ~4,5 MB)
 const INLINE_LIMIT = 3 * 1024 * 1024;
 const MAX_INPUT = 100 * 1024 * 1024;
 
@@ -114,8 +108,8 @@ function parseRanges(text) {
   return ranges;
 }
 
-// Lee los archivos: directos en el formulario o subidos antes a Cloudinary
-async function readInputs(form, uid) {
+// Lee los archivos: directos en el formulario o subidos antes a R2
+async function readInputs(form, uid, uploaded) {
   const inputs = [];
   for (const file of form.getAll("files")) {
     if (typeof file === "string") continue;
@@ -124,24 +118,17 @@ async function readInputs(form, uid) {
   const refs = JSON.parse(form.get("refs") || "[]");
   const prefix = `fasttools/${uid}/pdf/in-`;
   for (const ref of refs) {
-    if (typeof ref?.publicId !== "string" || !ref.publicId.startsWith(prefix)) {
+    if (typeof ref?.key !== "string" || !ref.key.startsWith(prefix) || !/^[\w-]+$/.test(ref.key.slice(prefix.length))) {
       throw new Error("Archivo de origen no válido");
     }
-    let res = await fetch(
-      cloudinary.url(ref.publicId, { resource_type: "raw", secure: true })
-    );
-    if (!res.ok) {
-      // Cuentas con entrega restringida: descarga firmada
-      res = await fetch(
-        cloudinary.utils.private_download_url(ref.publicId, "", { resource_type: "raw" })
-      );
+    uploaded.push(ref.key);
+    let buffer;
+    try {
+      buffer = await getBuffer(ref.key);
+    } catch {
+      throw new Error("No se pudo leer el archivo subido");
     }
-    if (!res.ok) throw new Error("No se pudo leer el archivo subido");
-    inputs.push({
-      name: String(ref.name || "documento.pdf"),
-      buffer: Buffer.from(await res.arrayBuffer()),
-      publicId: ref.publicId,
-    });
+    inputs.push({ name: String(ref.name || "documento.pdf"), buffer });
   }
   const total = inputs.reduce((s, i) => s + i.buffer.length, 0);
   if (total > MAX_INPUT) throw new Error("Los archivos superan los 100 MB");
@@ -332,27 +319,13 @@ async function packFiles(files, uid) {
       data: f.buffer.toString("base64"),
     }));
   }
-  try {
-    await cloudinary.api.delete_resources_by_prefix(`fasttools/${uid}/pdf/out`, {
-      resource_type: "raw",
-    });
-  } catch {
-    // No había resultados anteriores
-  }
+  // Solo se guarda el último resultado grande de cada usuario
+  await deletePrefix(`fasttools/${uid}/pdf/out-`).catch(() => {});
   const packed = [];
   for (const f of files) {
-    const upload = await new Promise((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        {
-          folder: `fasttools/${uid}/pdf`,
-          public_id: `out-${crypto.randomUUID()}-${f.name}`,
-          resource_type: "raw",
-        },
-        (err, res) => (err ? reject(err) : resolve(res))
-      );
-      stream.end(f.buffer);
-    });
-    packed.push({ name: f.name, mime: f.mime, size: f.buffer.length, url: upload.secure_url });
+    const key = `fasttools/${uid}/pdf/out-${crypto.randomUUID()}`;
+    await putBuffer(key, f.buffer, f.mime || "application/octet-stream");
+    packed.push({ name: f.name, mime: f.mime, size: f.buffer.length, url: await presignGet(key, f.name) });
   }
   return packed;
 }
@@ -384,7 +357,7 @@ function adobeMessage(err) {
 }
 
 export async function POST(req) {
-  let inputs = [];
+  const uploaded = []; // claves de R2 subidas por el navegador, se borran siempre
   try {
     const form = await req.formData();
     const uid = String(form.get("uid") || "");
@@ -400,7 +373,7 @@ export async function POST(req) {
     if (op === "html") {
       output = await htmlToPdf(String(params.url || ""), pdf);
     } else {
-      inputs = await readInputs(form, uid);
+      const inputs = await readInputs(form, uid, uploaded);
       output = await runOp(op, params, inputs, pdf);
     }
 
@@ -410,13 +383,7 @@ export async function POST(req) {
     console.error("PDF:", err?.message || err);
     return fail(adobeMessage(err), 500);
   } finally {
-    // Borrar los originales subidos a Cloudinary
-    for (const input of inputs) {
-      if (input.publicId) {
-        cloudinary.uploader
-          .destroy(input.publicId, { resource_type: "raw" })
-          .catch(() => {});
-      }
-    }
+    // Borrar los originales subidos a R2
+    for (const key of uploaded) deleteKey(key).catch(() => {});
   }
 }
