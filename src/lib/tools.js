@@ -17,4 +17,5 @@ export const TOOL_NAMES = {
   vault: "Baúl de contraseñas",
   currency: "Conversor de moneda",
   gradients: "Degradados",
+  bgremove: "Quitar fondo",
 };

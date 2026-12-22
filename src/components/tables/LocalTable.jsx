@@ -66,6 +66,10 @@ const componentMap = {
     ssr: false,
     loading: () => <ComponentSkeleton height="350px" />,
   }),
+  bgremove: dynamic(() => import("@/components/bgremove/BackgroundRemover"), {
+    ssr: false,
+    loading: () => <ComponentSkeleton height="350px" />,
+  }),
   gradients: dynamic(() => import("@/components/gradients/GradientMaker"), {
     ssr: false,
     loading: () => <ComponentSkeleton height="350px" />,

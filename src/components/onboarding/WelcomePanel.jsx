@@ -18,8 +18,8 @@ const FEATURES = [
 const STEPS = [
   {
     icon: IconArrowBigUpLines,
-    text: "Haz clic en una herramienta del encabezado para agregarla; arrastra para reordenar",
-    mobile: "Toca «Herramientas» abajo y elige las que quieras; mantén pulsado para reordenar",
+    text: "Haz clic en una herramienta del encabezado para agregarla; arrastra las activas para reordenarlas",
+    mobile: "Toca «Herramientas» abajo y elige las que quieras; mantén pulsada una activa para reordenar",
   },
   { icon: IconHandFinger, text: "Úsala: tus datos se quedan en este navegador" },
   { icon: IconCloud, text: "Inicia sesión para sincronizarlos en todos tus dispositivos" },

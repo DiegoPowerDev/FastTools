@@ -277,6 +277,7 @@ export function parseBackup(text, { mode, current }) {
       enabled: !!src.rotation.enabled,
       minutes: Number.isFinite(src.rotation.minutes) ? Math.max(1, Math.min(1440, src.rotation.minutes)) : 30,
       source: ["all", "images", "videos"].includes(src.rotation.source) ? src.rotation.source : "all",
+      offset: Number.isFinite(src.rotation.offset) ? Math.max(0, Math.min(100000, Math.round(src.rotation.offset))) : 0,
       items: (Array.isArray(src.rotation.items) ? src.rotation.items : [])
         .filter((i) => isObj(i) && okUrl(i.url))
         .slice(0, 30)

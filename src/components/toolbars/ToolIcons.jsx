@@ -21,6 +21,7 @@ import {
   VaultIcon,
   CurrencyCircleDollarIcon,
   GradientIcon,
+  SelectionBackgroundIcon,
 } from "@phosphor-icons/react";
 
 const ICONS = {
@@ -42,6 +43,7 @@ const ICONS = {
   vault: VaultIcon,
   currency: CurrencyCircleDollarIcon,
   gradients: GradientIcon,
+  bgremove: SelectionBackgroundIcon,
 };
 
 // Etiqueta corta bajo el icono (el nombre completo sigue en el tooltip)
@@ -63,6 +65,7 @@ export const TOOL_SHORT = {
   vault: "Baúl",
   currency: "Divisas",
   gradients: "Degradado",
+  bgremove: "Sin fondo",
 };
 
 export function ToolIcon({ label, size = 28 }) {

@@ -351,13 +351,20 @@ html {
     outline-color: var(--ft-text);
   }
 
-  /* ---------- Logo con glitch al pasar el mouse ---------- */
+  /* ---------- Logo: efecto al pasar el mouse según el tema (FastLogo) ----------
+     data-fx: glitch | blade | scan | synth | flare | toxic | bloom | split
+     --logo-a / --logo-b: colores del efecto. Solo en hover. */
   .ft-logo {
+    --logo-a: #00f0ff;
+    --logo-b: #ff2bd6;
     position: relative;
     display: inline-block;
     letter-spacing: -0.02em;
     font-weight: 800;
     font-family: var(--font-display), sans-serif;
+    transition:
+      transform 0.3s var(--ft-ease),
+      color 0.2s;
   }
   .ft-logo::before,
   .ft-logo::after {
@@ -369,13 +376,76 @@ html {
     text-shadow: none;
   }
   .ft-logo::before {
-    color: #00f0ff;
+    color: var(--logo-a);
     clip-path: inset(0 0 55% 0);
   }
   .ft-logo::after {
-    color: #ff2bd6;
+    color: var(--logo-b);
     clip-path: inset(45% 0 0 0);
   }
+  /* Carmesí: corte diagonal */
+  .ft-logo[data-fx="blade"]::before {
+    clip-path: polygon(0 0, 100% 0, 100% 30%, 0 72%);
+  }
+  .ft-logo[data-fx="blade"]::after {
+    clip-path: polygon(0 72%, 100% 30%, 100% 100%, 0 100%);
+  }
+  /* Matrix: revelado + línea de escaneo */
+  .ft-logo[data-fx="scan"]::before {
+    clip-path: inset(0 0 100% 0);
+    text-shadow: 0 0 12px var(--logo-b);
+  }
+  .ft-logo[data-fx="scan"]::after {
+    content: "";
+    inset: 0 -4px auto;
+    height: 2px;
+    clip-path: none;
+    background: var(--logo-a);
+    box-shadow: 0 0 12px 2px var(--logo-b);
+  }
+  /* Synthwave / Sakura: copias completas del texto */
+  .ft-logo[data-fx="synth"]::before,
+  .ft-logo[data-fx="synth"]::after,
+  .ft-logo[data-fx="bloom"]::before,
+  .ft-logo[data-fx="bloom"]::after {
+    clip-path: none;
+  }
+  /* Ámbar: destello que cruza las letras + brillo */
+  .ft-logo[data-fx="flare"]::before {
+    clip-path: none;
+    color: transparent;
+    background: linear-gradient(
+      110deg,
+      transparent 35%,
+      var(--logo-a) 50%,
+      transparent 65%
+    );
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+  .ft-logo[data-fx="flare"]::after {
+    clip-path: none;
+    color: var(--logo-b);
+    text-shadow:
+      0 0 18px var(--logo-b),
+      0 0 42px var(--logo-b);
+  }
+  /* Tóxico: gotas que caen */
+  .ft-logo[data-fx="toxic"]::before {
+    clip-path: inset(55% 0 0 0);
+  }
+  .ft-logo[data-fx="toxic"]::after {
+    clip-path: inset(72% 0 0 0);
+  }
+  /* Mono: mitades que se separan */
+  .ft-logo[data-fx="split"]::before {
+    clip-path: inset(0 0 50% 0);
+  }
+  .ft-logo[data-fx="split"]::after {
+    clip-path: inset(50% 0 0 0);
+  }
+
   @media (hover: hover) {
     .ft-logo:hover::before {
       animation: ft-glitch 0.4s steps(3) 2;
@@ -383,6 +453,121 @@ html {
     .ft-logo:hover::after {
       animation: ft-glitch 0.4s steps(3) 2 reverse;
     }
+
+    .ft-logo[data-fx="blade"]:hover {
+      animation: ft-logo-shake 0.4s var(--ft-ease);
+    }
+    .ft-logo[data-fx="blade"]:hover::before {
+      animation: ft-slice-a 0.6s var(--ft-ease);
+    }
+    .ft-logo[data-fx="blade"]:hover::after {
+      animation: ft-slice-b 0.6s var(--ft-ease);
+    }
+
+    .ft-logo[data-fx="scan"]:hover::before {
+      animation: ft-scan-reveal 1s linear;
+    }
+    .ft-logo[data-fx="scan"]:hover::after {
+      animation: ft-scan-line 1s linear;
+    }
+
+    .ft-logo[data-fx="synth"]:hover {
+      transform: skewX(-8deg);
+    }
+    .ft-logo[data-fx="synth"]:hover::before {
+      animation: ft-echo-a 0.7s ease-out 2;
+    }
+    .ft-logo[data-fx="synth"]:hover::after {
+      animation: ft-echo-b 0.7s ease-out 0.1s 2 both;
+    }
+
+    .ft-logo[data-fx="flare"]:hover {
+      transform: translateY(-2px) scale(1.03);
+    }
+    .ft-logo[data-fx="flare"]:hover::before {
+      animation: ft-flare 0.9s ease-out;
+    }
+    .ft-logo[data-fx="flare"]:hover::after {
+      animation: ft-logo-glow 0.9s ease-out;
+    }
+
+    .ft-logo[data-fx="toxic"]:hover {
+      animation: ft-jelly 0.6s var(--ft-ease);
+    }
+    .ft-logo[data-fx="toxic"]:hover::before {
+      animation: ft-drip 0.8s ease-in 2;
+    }
+    .ft-logo[data-fx="toxic"]:hover::after {
+      animation: ft-drip 0.8s ease-in 0.3s 2 both;
+    }
+
+    .ft-logo[data-fx="bloom"]:hover {
+      transform: translateY(-3px);
+    }
+    .ft-logo[data-fx="bloom"]:hover::before {
+      animation: ft-bloom 0.9s ease-out 2;
+    }
+    .ft-logo[data-fx="bloom"]:hover::after {
+      animation: ft-bloom 0.9s ease-out 0.3s 2 both;
+    }
+
+    .ft-logo[data-fx="split"]:hover {
+      color: transparent;
+    }
+    .ft-logo[data-fx="split"]:hover::before {
+      animation: ft-split-a 0.45s var(--ft-ease) 2 alternate;
+    }
+    .ft-logo[data-fx="split"]:hover::after {
+      animation: ft-split-b 0.45s var(--ft-ease) 2 alternate;
+    }
+  }
+
+  /* ---------- Huecos fijos de herramientas en el header ---------- */
+  .ft-slot {
+    background-color: var(--ft-theme);
+    color: var(--ft-text);
+  }
+  /* Ya activa (está en tu panel): queda el hueco como fantasma */
+  .ft-slot[data-active="true"] {
+    background-color: transparent;
+    border-style: dashed;
+    box-shadow: none;
+    opacity: 0.4;
+  }
+  .ft-slot[data-active="true"]::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--ft-text);
+  }
+  @media (hover: hover) {
+    .ft-slot[data-active="true"]:hover {
+      opacity: 0.8;
+    }
+  }
+  /* Etiqueta de grupo: barra inclinada + texto */
+  .ft-group-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: var(--font-mono), monospace;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    opacity: 0.6;
+    white-space: nowrap;
+  }
+  .ft-group-label::before {
+    content: "";
+    width: 3px;
+    height: 0.75rem;
+    background: currentColor;
+    transform: skewX(-20deg);
   }
 }
 
@@ -699,6 +884,175 @@ html {
   100% {
     opacity: 0;
     transform: translate(0, 0);
+  }
+}
+
+@keyframes ft-logo-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateX(-3px) skewX(-6deg);
+  }
+  45% {
+    transform: translateX(3px) skewX(4deg);
+  }
+  70% {
+    transform: translateX(-1px);
+  }
+}
+@keyframes ft-slice-a {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  35% {
+    opacity: 1;
+    transform: translate(-7px, -3px);
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes ft-slice-b {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  35% {
+    opacity: 1;
+    transform: translate(7px, 3px);
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes ft-scan-reveal {
+  0% {
+    opacity: 1;
+    clip-path: inset(0 0 100% 0);
+  }
+  65% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+  100% {
+    opacity: 0;
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes ft-scan-line {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(1em);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(1em);
+  }
+}
+@keyframes ft-echo-a {
+  0% {
+    opacity: 0.9;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-6px, 5px);
+  }
+}
+@keyframes ft-echo-b {
+  0% {
+    opacity: 0.8;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-12px, 10px);
+  }
+}
+@keyframes ft-flare {
+  0% {
+    opacity: 1;
+    background-position: 140% 0;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    background-position: -40% 0;
+  }
+}
+@keyframes ft-logo-glow {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.55;
+  }
+}
+@keyframes ft-jelly {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: scale(1.06, 0.94);
+  }
+  50% {
+    transform: scale(0.96, 1.04);
+  }
+  70% {
+    transform: scale(1.02, 0.98);
+  }
+}
+@keyframes ft-drip {
+  0% {
+    opacity: 0.95;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(0.3em);
+  }
+}
+@keyframes ft-bloom {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+@keyframes ft-split-a {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(-10px);
+  }
+}
+@keyframes ft-split-b {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(10px);
   }
 }
 

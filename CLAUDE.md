@@ -22,9 +22,11 @@ Estas reglas no se rompen al hacer cambios.
 - Previews de video: `preload="metadata"`, sin autoplay.
 
 ## 3. Activar con clic, reordenar arrastrando
-- Un **clic** en el botón de una herramienta la mueve del **header** (`headerArea`) a la **barra** (`toolbarArea`) y viceversa (activar / desactivar). En táctil: toque = activar, mantener pulsado = arrastrar.
-- El **arrastre** (dnd-kit) sirve para reordenar dentro de cada área (y sigue permitiendo moverlas entre áreas).
+- Un **clic** en el botón de una herramienta la mueve del **header** (`headerArea`) a la **barra** (`toolbarArea`) y viceversa (activar / desactivar). En táctil: toque = activar, mantener pulsada una activa = arrastrar.
+- En el header cada herramienta tiene un **hueco fijo** en 3 grupos (`TOOL_GROUPS` en `src/components/toolbars/HeaderTools.jsx`): izquierda del logo, derecha y abajo. Si está activa, su hueco queda como fantasma (clic = ocultar). La distribución se calcula al mostrar; no cambia el orden guardado de `headerArea`.
+- El **arrastre** (dnd-kit) es solo para las herramientas **activas** y solo para reordenarlas dentro de la barra.
 - Cada herramienta en `toolbarArea` se muestra como tarjeta. Esta mecánica se mantiene.
+- El logo "FAST TOOLS" (`FastLogo`) tiene un efecto hover distinto según el tema; temas personalizados lo derivan del tono de `textTheme`.
 
 ## 4. Layout
 - Tarjetas en **2 columnas en escritorio** (`md:` y superior) y **1 columna en móvil**.

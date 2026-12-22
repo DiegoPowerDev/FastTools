@@ -23,8 +23,7 @@ import {
   useSensors,
   DragOverlay,
   useDroppable,
-  rectIntersection,
-  pointerWithin,
+  closestCenter,
 } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -35,6 +34,8 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { TOOL_NAMES } from "@/lib/tools";
 import { ToolGlyph } from "./ToolIcons";
+import HeaderTools, { MobileAvailable } from "./HeaderTools";
+import FastLogo from "./FastLogo";
 import {
   IconRocket,
   IconCloud,
@@ -110,7 +111,7 @@ function SortableButton({ id, label, theme, textTheme, area, onToggle, big = fal
         <TooltipContent onPointerEnter={() => setOpen(false)}>
           <p className="select-none uppercase">{TOOL_NAMES[label] ?? label}</p>
           <p className="select-none font-mono text-[10px] normal-case opacity-60">
-            {area === "headerArea" ? "Clic para agregar" : "Clic para ocultar"} · arrastra para reordenar
+            Clic para ocultar · arrastra para reordenar
           </p>
         </TooltipContent>
       </Tooltip>
@@ -190,7 +191,6 @@ export default function Toolbar() {
     moveButton,
     tabs,
     setTabs,
-    setHeaderArea,
     setToolbarArea,
     setTheme,
     setTextTheme,
@@ -207,7 +207,7 @@ export default function Toolbar() {
         distance: 8,
       },
     }),
-    // En táctil: toque = activar/desactivar, mantener pulsado = arrastrar para reordenar
+    // En táctil: toque = activar/desactivar, mantener pulsada una activa = reordenar
     useSensor(TouchSensor, {
       activationConstraint: {
         delay: 200,
@@ -223,100 +223,29 @@ export default function Toolbar() {
   if (!mounted) return null;
 
   const activeItem = activeId
-    ? [...headerArea, ...toolbarArea].find((item) => item.id === activeId)
+    ? toolbarArea.find((item) => item.id === activeId)
     : null;
 
-  // Estrategia de detección de colisión personalizada
-  const customCollisionDetection = (args) => {
-    // Primero intenta detectar colisiones con elementos dentro de las áreas (más preciso)
-    const pointerCollisions = pointerWithin(args);
-
-    if (pointerCollisions.length > 0) {
-      // Filtra solo las colisiones con botones o contenedores
-      const validCollisions = pointerCollisions.filter((collision) => {
-        const id = collision.id;
-        return (
-          id === "headerArea" ||
-          id === "toolbarArea" ||
-          headerArea.some((item) => item.id === id) ||
-          toolbarArea.some((item) => item.id === id)
-        );
-      });
-
-      if (validCollisions.length > 0) {
-        return validCollisions;
-      }
-    }
-
-    // Si no hay colisión directa, usa intersección de rectángulos
-    const intersectionCollisions = rectIntersection(args);
-
-    if (intersectionCollisions.length > 0) {
-      // Filtra solo colisiones válidas
-      const validCollisions = intersectionCollisions.filter((collision) => {
-        const id = collision.id;
-        return (
-          id === "headerArea" ||
-          id === "toolbarArea" ||
-          headerArea.some((item) => item.id === id) ||
-          toolbarArea.some((item) => item.id === id)
-        );
-      });
-
-      return validCollisions;
-    }
-
-    return [];
-  };
+  // Solo las herramientas activas (barra) se arrastran, y solo para reordenar
+  const customCollisionDetection = (args) =>
+    closestCenter({
+      ...args,
+      droppableContainers: args.droppableContainers.filter((c) =>
+        toolbarArea.some((t) => t.id === c.id),
+      ),
+    });
 
   const handleDragStart = (event) => {
     setActiveId(event.active.id);
   };
 
-  const handleDragEnd = (event) => {
-    const { active, over } = event;
+  const handleDragEnd = ({ active, over }) => {
     setActiveId(null);
-
-    if (!over) return;
-
-    const activeId = active.id;
-    const overId = over.id;
-
-    // Determinar área de origen
-    const isFromHeader = headerArea.some((b) => b.id === activeId);
-    const from = isFromHeader ? "headerArea" : "toolbarArea";
-
-    // Determinar área de destino
-    let to = null;
-
-    // Si overId es el ID de un área droppable
-    if (overId === "headerArea" || overId === "toolbarArea") {
-      to = overId;
-    }
-    // Si overId es el ID de un botón
-    else if (toolbarArea.some((b) => b.id === overId)) {
-      to = "toolbarArea";
-    } else if (headerArea.some((b) => b.id === overId)) {
-      to = "headerArea";
-    }
-
-    if (!to) return;
-
-    // Mismo contenedor: reordenar
-    if (from === to && activeId !== overId) {
-      const sourceItems = from === "headerArea" ? headerArea : toolbarArea;
-      const setter = from === "headerArea" ? setHeaderArea : setToolbarArea;
-
-      const oldIndex = sourceItems.findIndex((item) => item.id === activeId);
-      const newIndex = sourceItems.findIndex((item) => item.id === overId);
-
-      if (oldIndex !== -1 && newIndex !== -1) {
-        setter(arrayMove(sourceItems, oldIndex, newIndex));
-      }
-    }
-    // Diferente contenedor: mover
-    else if (from !== to) {
-      moveButton(activeId, from, to);
+    if (!over || active.id === over.id) return;
+    const oldIndex = toolbarArea.findIndex((item) => item.id === active.id);
+    const newIndex = toolbarArea.findIndex((item) => item.id === over.id);
+    if (oldIndex !== -1 && newIndex !== -1) {
+      setToolbarArea(arrayMove(toolbarArea, oldIndex, newIndex));
     }
   };
 
@@ -368,16 +297,25 @@ export default function Toolbar() {
           toolbarArea={toolbarArea}
           headerArea={headerArea}
           hint={!onboarded}
-          renderArea={(id) => (
+          textTheme={textTheme}
+          renderArea={(id) =>
+            id === "headerArea" ? (
+              <MobileAvailable
+                headerArea={headerArea}
+                toolbarArea={toolbarArea}
+                onToggle={toggleTool}
+              />
+            ) : (
             <DroppableArea
               id={id}
-              items={id === "headerArea" ? headerArea : toolbarArea}
+              items={toolbarArea}
               theme={theme}
               textTheme={textTheme}
               onToggle={toggleTool}
               big
             />
-          )}
+            )
+          }
           settings={settingsContent}
           navItems={[
             {
@@ -441,25 +379,22 @@ export default function Toolbar() {
                     duration: 0.4,
                     ease: "easeInOut",
                   }}
-                  className="w-screen flex flex-col items-center justify-center "
+                  className="min-w-0 flex-1"
                 >
-                  <span
-                    style={{ textShadow: `0 0 15px  ${textTheme}` }}
-                    data-text="FAST TOOLS"
-                    className="ft-logo text-5xl font-bold text-center"
-                  >
-                    FAST TOOLS
-                  </span>
-
-                  <DroppableArea
-                    id="headerArea"
-                    items={headerArea}
-                    theme={theme}
-                    textTheme={textTheme}
+                  <HeaderTools
+                    headerArea={headerArea}
+                    toolbarArea={toolbarArea}
                     onToggle={toggleTool}
                     hint={!onboarded}
+                    logo={
+                      <FastLogo
+                        textTheme={textTheme}
+                        style={{ textShadow: `0 0 15px ${textTheme}` }}
+                        className="text-5xl font-bold text-center"
+                      />
+                    }
                   />
-                </motion.div>{" "}
+                </motion.div>
                 <div className="w-24 flex h-full items-center justify-center p-2"></div>
               </div>
             </AnimatePresence>

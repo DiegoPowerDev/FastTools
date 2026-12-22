@@ -54,7 +54,7 @@ export function extendSlots(key, list) {
 
 // Valores iniciales de las funciones nuevas (los usuarios antiguos no tienen
 // estos campos: se usan estos hasta que los cambien, sin migrar nada).
-export const DEFAULT_ROTATION = { enabled: false, minutes: 30, source: "all", items: [] };
+export const DEFAULT_ROTATION = { enabled: false, minutes: 30, source: "all", items: [], offset: 0 };
 export const DEFAULT_API_ENV = {
   active: 0,
   envs: [
@@ -89,6 +89,7 @@ export const DEFAULT_HEADER_AREA = [
   { id: 15, label: "vault" },
   { id: 16, label: "currency" },
   { id: 17, label: "gradients" },
+  { id: 18, label: "bgremove" },
 ];
 
 export function createDefaultUserData(uid) {

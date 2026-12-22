@@ -4,6 +4,7 @@ import { useFireStore } from "@/store/fireStore";
 import { useShallow } from "zustand/react/shallow";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { rotationIndex, rotationPeriod } from "@/lib/rotation";
 
 // Optimiza URLs de Cloudinary (los videos de R2 se sirven tal cual)
 function getOptimizedVideoUrl(url, isMobile) {
@@ -14,7 +15,7 @@ function getOptimizedVideoUrl(url, isMobile) {
   return url.replace("/upload/", `/upload/${transformations}/`);
 }
 
-function BackgroundVideo({ src }) {
+function BackgroundVideo({ src, onFail }) {
   const videoRef = useRef(null);
   const [isVideoLoaded, setIsVideoLoaded] = useState(false);
 
@@ -27,8 +28,22 @@ function BackgroundVideo({ src }) {
       if (document.hidden) video.pause();
       else video.play().catch(() => {});
     };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    // Tareas pesadas (p. ej. quitar fondo con IA): pausar mientras duran
+    let heavy = false;
+    const onHeavy = (e) => {
+      heavy = !!e.detail;
+      if (heavy) video.pause();
+      else if (!document.hidden) video.play().catch(() => {});
+    };
+    const onVisibilityGuarded = () => {
+      if (!heavy) onVisibility();
+    };
+    document.addEventListener("visibilitychange", onVisibilityGuarded);
+    window.addEventListener("ft:heavy-task", onHeavy);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityGuarded);
+      window.removeEventListener("ft:heavy-task", onHeavy);
+    };
   }, [src]);
 
   return (
@@ -53,6 +68,7 @@ function BackgroundVideo({ src }) {
         onError={(e) => {
           console.error("Video load error:", e);
           setIsVideoLoaded(true);
+          onFail?.();
         }}
       />
     </div>
@@ -61,24 +77,43 @@ function BackgroundVideo({ src }) {
 
 // Índice del fondo que toca según la hora (mismo en todos los dispositivos).
 // Solo re-renderiza este componente pequeño al cambiar de turno.
+// Además de un temporizador hasta el próximo cambio, se recalcula al volver a
+// la pestaña y cada minuto: los navegadores congelan los temporizadores de las
+// pestañas en segundo plano o con el equipo suspendido, y entonces el fondo se
+// quedaba fijo. setSlot con el mismo valor no vuelve a renderizar nada.
 function useRotationSlot(minutes, count) {
-  const period = Math.max(1, Number(minutes) || 30) * 60 * 1000;
+  const period = rotationPeriod(minutes);
   const [slot, setSlot] = useState(() => Math.floor(Date.now() / period));
   useEffect(() => {
     if (count < 2) return;
     let timer;
+    const sync = () => setSlot(Math.floor(Date.now() / period));
     const arm = () => {
+      clearTimeout(timer);
       const wait = period - (Date.now() % period) + 50;
       timer = setTimeout(() => {
-        setSlot(Math.floor(Date.now() / period));
+        sync();
         arm();
       }, wait);
     };
-    setSlot(Math.floor(Date.now() / period));
+    const wake = () => {
+      if (document.hidden) return;
+      sync();
+      arm();
+    };
+    sync();
     arm();
-    return () => clearTimeout(timer);
+    const check = setInterval(sync, 60_000);
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(check);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("focus", wake);
+    };
   }, [period, count]);
-  return count ? slot % count : 0;
+  return slot;
 }
 
 export default function UserBackgroundImage() {
@@ -92,18 +127,22 @@ export default function UserBackgroundImage() {
   );
   const isMobile = useIsMobile();
 
+  // Fondos que fallaron al cargar (borrados o caídos): se saltan
+  const [failed, setFailed] = useState(() => new Set());
+  const markFailed = (url) => setFailed((f) => (f.has(url) ? f : new Set(f).add(url)));
+
   // Rotación: en móvil solo imágenes
   const items = useMemo(() => {
     if (!rotation?.enabled) return [];
     const list = Array.isArray(rotation.items) ? rotation.items : [];
-    return isMobile ? list.filter((i) => i.type === "image") : list;
-  }, [rotation, isMobile]);
-  const index = useRotationSlot(rotation?.minutes, items.length);
-  const rotated = items.length >= 2 ? items[index] : null;
+    return list.filter((i) => i?.url && !failed.has(i.url) && (!isMobile || i.type === "image"));
+  }, [rotation, isMobile, failed]);
+  const slot = useRotationSlot(rotation?.minutes, items.length);
+  const rotated = items.length >= 2 ? items[rotationIndex(slot, rotation?.offset, items.length)] : null;
 
   if (rotated) {
     if (rotated.type === "video") {
-      return <BackgroundVideo src={getOptimizedVideoUrl(rotated.url, false)} />;
+      return <BackgroundVideo src={getOptimizedVideoUrl(rotated.url, false)} onFail={() => markFailed(rotated.url)} />;
     }
     return (
       // eslint-disable-next-line @next/next/no-img-element
@@ -112,6 +151,7 @@ export default function UserBackgroundImage() {
         src={rotated.url}
         alt=""
         decoding="async"
+        onError={() => markFailed(rotated.url)}
         className="fixed inset-0 w-full max-w-screen h-full object-cover -z-10 select-none pointer-events-none"
       />
     );

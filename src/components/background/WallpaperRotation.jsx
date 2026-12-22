@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useFireStore } from "@/store/fireStore";
 import { authFetch } from "@/lib/authFetch";
+import { rotationIndex, rotationPeriod, rotationSlot } from "@/lib/rotation";
 
 const INTERVALS = [
   { value: 5, label: "5 min" },
@@ -31,6 +32,48 @@ async function fetchVideos(uid) {
     if (m && Number(m[1]) >= 1 && Number(m[1]) <= 6) list[Number(m[1]) - 1] = e.secure_url;
   });
   return list.filter(Boolean);
+}
+
+const pad = (n) => String(n).padStart(2, "0");
+const fmtLeft = (ms) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s / 3600);
+  return h ? `${h} h ${pad(Math.floor((s % 3600) / 60))} min` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+};
+
+// Estado en vivo: qué fondo se ve y cuánto falta. Reloj aislado en este
+// componente pequeño (solo existe con la configuración abierta).
+function RotationStatus({ rotation, items, textTheme, onNext }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const count = items.length;
+  const index = rotationIndex(rotationSlot(rotation.minutes, now), rotation.offset, count);
+  const left = rotationPeriod(rotation.minutes) - (now % rotationPeriod(rotation.minutes));
+  const current = items[index];
+  return (
+    <div className="flex items-center gap-2 rounded-[3px] px-2 py-1.5 font-mono text-[11px]" style={{ outline: `1px solid ${textTheme}30` }} role="status">
+      {current?.type === "image" ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={current.url} alt="" className="h-7 w-12 shrink-0 rounded-[2px] object-cover" />
+      ) : (
+        <span className="flex h-7 w-12 shrink-0 items-center justify-center rounded-[2px] bg-white/10 text-[9px] uppercase">video</span>
+      )}
+      <span className="min-w-0 flex-1">
+        Ahora: fondo {index + 1} de {count} · cambia en <b className="tabular-nums">{fmtLeft(left)}</b>
+      </span>
+      <button
+        type="button"
+        onClick={onNext}
+        className="shrink-0 rounded-[3px] px-2 py-1 font-bold uppercase hover:bg-white/10"
+        style={{ outline: `1px solid ${textTheme}50` }}
+      >
+        Siguiente
+      </button>
+    </div>
+  );
 }
 
 export default function WallpaperRotation({ uid, images, theme, textTheme }) {
@@ -102,6 +145,14 @@ export default function WallpaperRotation({ uid, images, theme, textTheme }) {
           </button>
         ))}
       </div>
+      {r.enabled && (r.items?.length ?? 0) >= 2 && (
+        <RotationStatus
+          rotation={r}
+          items={r.items}
+          textTheme={textTheme}
+          onNext={() => setRotation({ offset: (Number(r.offset) || 0) + 1 })}
+        />
+      )}
       <p className="text-xs opacity-60">
         {r.enabled && pool.length < 2
           ? "Guarda al menos 2 fondos para que haya rotación."

@@ -4,13 +4,15 @@
 //   rápidos a las herramientas activas;
 // - navegación inferior al alcance del pulgar;
 // - panel deslizable "Herramientas": toque = activar / quitar,
-//   mantener pulsado = arrastrar para reordenar (mismas áreas dnd-kit).
+//   mantener pulsada una activa = arrastrar para reordenar (dnd-kit);
+//   las disponibles se agrupan por categoría y no se arrastran.
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { GearSixIcon, XIcon, ToolboxIcon } from "@phosphor-icons/react";
 import { TOOL_NAMES } from "@/lib/tools";
 import { ToolIcon, TOOL_SHORT } from "./ToolIcons";
+import FastLogo from "./FastLogo";
 
 // Herramientas que no funcionan en móvil (necesitan capturar la pantalla)
 export const MOBILE_HIDDEN = new Set(["recorder", "colorpicker"]);
@@ -60,6 +62,7 @@ export default function MobileShell({
   showRail = true,
   onOpenTools,
   hint = false,
+  textTheme,
 }) {
   const [open, setOpen] = useState(false);
 
@@ -88,12 +91,10 @@ export default function MobileShell({
       {/* ===== Barra superior ===== */}
       <header className="ft-mbar fixed inset-x-0 top-0 z-40">
         <div className="flex h-14 items-center gap-2 px-3">
-          <span
-            data-text="FAST TOOLS"
-            className="ft-logo text-2xl font-bold leading-none whitespace-nowrap"
-          >
-            FAST TOOLS
-          </span>
+          <FastLogo
+            textTheme={textTheme}
+            className="text-2xl font-bold leading-none whitespace-nowrap"
+          />
           <div className="flex min-w-0 flex-1 justify-center">{center}</div>
           <Dialog>
             <DialogTrigger aria-label="Configuración" className="ft-mbtn">
@@ -200,7 +201,7 @@ export default function MobileShell({
                 </button>
               </div>
               <p className="px-4 pt-1 font-mono text-[11px] text-white/60">
-                Toca para activar o quitar · mantén pulsado para reordenar
+                Toca para activar o quitar · mantén pulsada una activa para reordenar
               </p>
 
               <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4">

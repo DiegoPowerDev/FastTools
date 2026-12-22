@@ -326,6 +326,7 @@ export const pageStore = createStore(
         { id: 12, label: "webanalyzer" },
         { id: 16, label: "currency" },
         { id: 17, label: "gradients" },
+        { id: 18, label: "bgremove" },
       ],
       // Bienvenida de la primera visita
       onboarded: false,
