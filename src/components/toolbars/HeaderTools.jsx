@@ -20,7 +20,7 @@ export const TOOL_GROUPS = [
   {
     key: "left",
     title: "Productividad",
-    labels: ["notes", "links", "calculator", "currency", "vault", "pdf"],
+    labels: ["notes", "voice", "links", "calculator", "currency", "vault", "pdf"],
   },
   {
     key: "right",

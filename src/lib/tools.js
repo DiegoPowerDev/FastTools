@@ -18,4 +18,5 @@ export const TOOL_NAMES = {
   gradients: "Degradados",
   bgremove: "Quitar fondo",
   studio: "Estudio de cámara",
+  voice: "Voz a texto",
 };

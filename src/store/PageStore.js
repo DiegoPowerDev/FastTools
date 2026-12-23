@@ -328,6 +328,7 @@ export const pageStore = createStore(
         { id: 18, label: "bgremove" },
         { id: 19, label: "studio" },
         { id: 20, label: "videoTrimmer" },
+        { id: 21, label: "voice" },
       ],
       // Bienvenida de la primera visita
       onboarded: false,

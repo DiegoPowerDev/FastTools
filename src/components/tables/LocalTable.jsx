@@ -79,6 +79,10 @@ const componentMap = {
     ssr: false,
     loading: () => <ComponentSkeleton height="350px" />,
   }),
+  voice: dynamic(() => import("@/components/voice/VoiceTool"), {
+    ssr: false,
+    loading: () => <ComponentSkeleton height="350px" />,
+  }),
   studio: dynamic(() => import("@/components/studio/CameraStudio"), {
     ssr: false,
     loading: () => <ComponentSkeleton height="350px" />,

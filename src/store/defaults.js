@@ -90,6 +90,7 @@ export const DEFAULT_HEADER_AREA = [
   { id: 16, label: "currency" },
   { id: 17, label: "gradients" },
   { id: 18, label: "bgremove" },
+  { id: 21, label: "voice" },
 ];
 
 export function createDefaultUserData(uid) {

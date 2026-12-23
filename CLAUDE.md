@@ -48,5 +48,6 @@ Estas reglas no se rompen al hacer cambios.
 - La herramienta PDF (Adobe PDF Services, `ADOBE_CLIENT_ID`/`ADOBE_CLIENT_SECRET`) es solo para cuentas: sus rutas exigen `requireUser` para proteger la cuota (~500 operaciones/mes).
 - Sin Cloudinary: el almacenamiento es Cloudflare R2 (`src/lib/r2.js`; fondos, imágenes y temporales del PDF). El recortador de video procesa todo en el navegador (Mediabunny + WebCodecs, `src/components/videoTrimmer/engine.js`) y no sube nada.
 - También en el navegador, sin cuota ni subidas: el organizador de PDF (pdf.js + pdf-lib), los lotes de imágenes y QR (ZIP con fflate) y el lector QR (BarcodeDetector o jsQR).
+- "Voz a texto" (`src/components/voice/`): Whisper con transformers.js en un worker (WebGPU o WASM, modelo en caché del navegador) o Web Speech como modo rápido. El audio nunca se sube ni se guarda; las transcripciones se guardan como nota solo en un hueco vacío (las de reunión en la carpeta "Reuniones").
 - La "Grabadora de pantalla" se unió al "Estudio de cámara": `retireRecorder` (`src/store/defaults.js`) cambia `recorder` por `studio` en ambos modos.
 - Nunca escribir credenciales en el código ni en archivos del repo; los secretos van en `.env.local` (ignorado por git).

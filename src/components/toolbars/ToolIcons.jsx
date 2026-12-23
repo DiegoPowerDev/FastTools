@@ -22,6 +22,7 @@ import {
   GradientIcon,
   SelectionBackgroundIcon,
   WebcamIcon,
+  MicrophoneIcon,
 } from "@phosphor-icons/react";
 
 const ICONS = {
@@ -44,6 +45,7 @@ const ICONS = {
   gradients: GradientIcon,
   bgremove: SelectionBackgroundIcon,
   studio: WebcamIcon,
+  voice: MicrophoneIcon,
 };
 
 // Etiqueta corta bajo el icono (el nombre completo sigue en el tooltip)
@@ -66,6 +68,7 @@ export const TOOL_SHORT = {
   gradients: "Degradado",
   bgremove: "Sin fondo",
   studio: "Estudio",
+  voice: "Voz",
 };
 
 export function ToolIcon({ label, size = 28 }) {

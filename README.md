@@ -37,6 +37,7 @@ Developers jump between a dozen single-purpose websites every day: one to decode
 | **Camera Studio** | Mirror, floating camera, and screen or camera recording with mic and system audio (Light, Normal and 60 fps quality) |
 | **Video Trimmer** | Trim one or several segments and export MP4, WEBM, GIF or audio, entirely in the browser |
 | **Web Analyzer** | Tech stack, SEO report, metadata, security headers, share previews, and the images, videos and fonts of any public page |
+| **Voice to Text** | Dictation and Google Meet transcripts (tab audio + mic, timestamped) with Whisper running locally (WebGPU or WASM) or the browser's speech engine; saves as a note |
 | **Notes · Links · Colors** | Personal boards with drag-to-reorder |
 | **Calculator** | With operator precedence and parentheses |
 

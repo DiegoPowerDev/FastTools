@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 const KEY = "ft-expanded";
 // Herramientas que tienen vista ampliada
-export const EXPANDABLE = new Set(["studio", "videoTrimmer", "apiTester", "notes", "colors", "gradients", "pdf", "conversor", "bgremove", "editor", "currency", "webanalyzer", "qr"]);
+export const EXPANDABLE = new Set(["studio", "videoTrimmer", "apiTester", "notes", "colors", "gradients", "pdf", "conversor", "bgremove", "editor", "currency", "webanalyzer", "qr", "voice"]);
 
 const store = (v) => {
   try {
