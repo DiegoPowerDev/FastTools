@@ -8,7 +8,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
-  IconAlertTriangle,
   IconArrowsMaximize,
   IconArrowsMinimize,
   IconCopy,
@@ -23,7 +22,7 @@ import {
 import styles from "../style.module.css";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { isFilled } from "../block/notesShared";
-import { cleanText, fmtClock, startCapture } from "./capture";
+import { cleanText, fmtClock, preloadVad, startCapture } from "./capture";
 import { WHISPER, useWhisper } from "./useWhisper";
 
 const PREFS_KEY = "ft-voice-prefs";
@@ -106,6 +105,8 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [text, setText] = useState("");
   const [interim, setInterim] = useState("");
+  const [live, setLive] = useState({}); // texto provisional por canal: { dictate | Tú | Reunión: { seg, t, text } }
+  const doneSeg = useRef({}); // último fragmento final de cada canal (descarta parciales viejas)
   const [meeting, setMeeting] = useState({ title: "", startedAt: 0, duration: 0, entries: [] });
   const [active, setActive] = useState(null); // null | { kind: "dictate" | "meeting", since }
   const [title, setTitle] = useState("");
@@ -167,6 +168,7 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
     s.streams?.forEach((st) => st.getTracks().forEach((t) => t.stop()));
     if (s.kind === "meeting") setMeeting((m) => ({ ...m, duration: Math.round((Date.now() - m.startedAt) / 1000) }));
     setInterim("");
+    setLive({});
     setActive(null);
     whisper.setBusy(false);
     heavy(false);
@@ -187,11 +189,38 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
   }, [active]);
 
   const lang = LANGS[prefs.lang];
-  const transcribeTo = (onText) => (audio) =>
-    whisper
-      .transcribe(audio, lang.whisper)
-      .then((t) => onText(cleanText(t)))
-      .catch((e) => e.message !== "Detenido" && toast.error("No se pudo transcribir un fragmento", { id: "voice-err" }));
+  // Cada canal recibe frases completas (texto final) y, mientras se habla,
+  // trozos de la frase en curso (texto provisional que se ve en gris)
+  const listen = (key, onFinal) => {
+    doneSeg.current[key] = -1;
+    const dropLive = (seg) =>
+      setLive((l) => {
+        if (!l[key] || l[key].seg > seg) return l;
+        const { [key]: _, ...rest } = l;
+        return rest;
+      });
+    return {
+      onSegment: (audio, start, seg) =>
+        whisper
+          .transcribe(audio, lang.whisper)
+          .then((t) => {
+            doneSeg.current[key] = Math.max(doneSeg.current[key], seg);
+            dropLive(seg);
+            const text = cleanText(t);
+            if (text) onFinal(text, start, seg);
+          })
+          .catch((e) => e.message !== "Detenido" && toast.error("No se pudo transcribir un fragmento", { id: "voice-err" })),
+      onPartial: (getAudio, start, seg) =>
+        whisper
+          .transcribe(getAudio, lang.whisper, { partial: true })
+          .then((t) => {
+            if (t == null || doneSeg.current[key] >= seg) return;
+            const text = cleanText(t);
+            if (text) setLive((l) => ({ ...l, [key]: { seg, t: Math.max(0, Math.round(start)), text } }));
+          })
+          .catch(() => {}),
+    };
+  };
 
   /* ---------- dictar ---------- */
   const startDictation = async () => {
@@ -204,7 +233,8 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
     }
     whisper.load();
     whisper.setBusy(true);
-    const capture = await startCapture(mic, transcribeTo((t) => t && setText((x) => join(x, t))), { onLevel: setLevel(micLevel), silenceMs: 600 });
+    const ch = listen("dictate", (t) => setText((x) => join(x, t)));
+    const capture = await startCapture(mic, ch.onSegment, { onPartial: ch.onPartial, onLevel: setLevel(micLevel), silenceMs: 500 });
     session.current = { kind: "dictate", captures: [capture], streams: [mic] };
     setActive({ kind: "dictate", since: Date.now() });
     heavy(true);
@@ -252,6 +282,9 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
 
   /* ---------- reunión ---------- */
   const startMeeting = async () => {
+    // El modelo carga mientras se elige la pestaña
+    whisper.load();
+    preloadVad();
     let screen;
     try {
       screen = await navigator.mediaDevices.getDisplayMedia({
@@ -281,18 +314,18 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
     whisper.setBusy(true);
     const t0 = performance.now();
     const startedAt = Date.now();
-    const add = (who) => (audio, start) =>
-      transcribeTo((t) => {
-        if (!t) return;
+    const channel = (who, stream, levelRef) => {
+      const ch = listen(who, (text, start) =>
         // Los dos canales llegan intercalados: se insertan en orden de tiempo
         setMeeting((m) => {
-          const entries = [...m.entries, { id: `${who}-${start}`, t: Math.max(0, Math.round(start)), who, text: t }].sort((a, b) => a.t - b.t);
+          const entries = [...m.entries, { id: `${who}-${start}-${Math.random().toString(36).slice(2, 6)}`, t: Math.max(0, Math.round(start)), who, text }].sort((a, b) => a.t - b.t);
           return { ...m, entries };
-        });
-      })(audio);
-    const tabStream = new MediaStream(screen.getAudioTracks());
-    const captures = [await startCapture(tabStream, add("Reunión"), { onLevel: setLevel(tabLevel), silenceMs: 750, t0 })];
-    if (mic) captures.push(await startCapture(mic, add("Tú"), { onLevel: setLevel(micLevel), silenceMs: 750, t0 }));
+        }),
+      );
+      return startCapture(stream, ch.onSegment, { onPartial: ch.onPartial, onLevel: setLevel(levelRef), silenceMs: 600, t0 });
+    };
+    const captures = [await channel("Reunión", new MediaStream(screen.getAudioTracks()), tabLevel)];
+    if (mic) captures.push(await channel("Tú", mic, micLevel));
     // "Dejar de compartir" en la barra del navegador termina la sesión
     screen.getVideoTracks()[0]?.addEventListener("ended", () => stop());
     screen.getAudioTracks()[0]?.addEventListener("ended", () => stop());
@@ -307,7 +340,7 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
   // La lista sigue al último texto mientras se graba
   useEffect(() => {
     if (active?.kind === "meeting" && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [meeting.entries.length, active]);
+  }, [meeting.entries.length, live, active]);
 
   /* ---------- salida ---------- */
   const meetingMarkdown = () => {
@@ -372,7 +405,9 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
 
   const modelStatus = usingWhisper && (
     <p className="font-mono text-[10px] opacity-70" role="status" aria-live="polite">
-      {st.status === "download" ? (
+      {st.status === "download" && (whisper.cached || (st.total && st.loaded >= st.total)) ? (
+        <>Preparando el modelo…</>
+      ) : st.status === "download" ? (
         <>Descargando modelo {st.total ? `${pct}% · ${fmtMB(st.loaded)} de ${fmtMB(st.total)}` : "…"} (solo la primera vez)</>
       ) : st.status === "ready" ? (
         <>Modelo listo · {st.device === "webgpu" ? "GPU" : "CPU"} · en tu equipo</>
@@ -430,10 +465,20 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
     </div>
   );
 
+  // Al acercarse al botón se prepara el modelo (si ya está descargado), para
+  // que la primera frase no espere a que cargue
+  const warmUp = () => {
+    if (recording || !whisper.cached || (mode === "dictate" && prefs.engine === "browser")) return;
+    whisper.load();
+    preloadVad();
+  };
+
   const startBtn = (
     <button
       type="button"
       onClick={() => (recording ? stop() : mode === "dictate" ? startDictation() : startMeeting())}
+      onPointerEnter={warmUp}
+      onFocus={warmUp}
       disabled={!recording && mode === "meeting" && !canMeeting}
       aria-label={recording ? "Detener" : mode === "dictate" ? "Empezar a dictar" : "Transcribir una pestaña"}
       style={recording ? { border: `2px solid ${textTheme}`, color: textTheme } : { backgroundColor: textTheme, color: theme }}
@@ -484,11 +529,11 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
           onChange={(e) => setText(e.target.value)}
           aria-label="Texto dictado"
           spellCheck
-          placeholder={recording ? "Habla con normalidad: el texto aparece al hacer una pausa…" : "Pulsa «Dictar» y habla. Puedes editar el texto cuando quieras."}
+          placeholder={recording ? "Habla con normalidad: el texto aparece mientras hablas…" : "Pulsa «Dictar» y habla. Puedes editar el texto cuando quieras."}
           style={{ color: textTheme, "--theme": textTheme }}
           className={`min-h-[140px] flex-1 resize-none rounded-[4px] bg-black/40 p-3 leading-relaxed outline-none placeholder:opacity-40 focus:shadow-[0_0_0_1px_var(--ft-text)] ${expanded ? "text-lg" : "text-sm"} ${styles.scrollContainer}`}
         />
-        {interim && <p className="truncate font-mono text-xs italic opacity-60">{interim}…</p>}
+        {(interim || live.dictate) && <p className="line-clamp-3 font-mono text-xs italic opacity-60">{interim || live.dictate.text}…</p>}
         <div className="flex justify-between font-mono text-[10px] opacity-60">
           <span>{text.trim() ? text.trim().split(/\s+/).length : 0} palabras</span>
           {prefs.engine === "browser" && <span>Di «punto», «coma», «nueva línea» o «punto y aparte»</span>}
@@ -497,17 +542,14 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
     </>
   );
 
+  // Frases en curso (provisionales), al final de la lista
+  const liveEntries = ["Reunión", "Tú"]
+    .filter((k) => live[k])
+    .map((k) => ({ id: `live-${k}`, who: k, t: live[k].t, text: live[k].text, live: true }))
+    .sort((a, b) => a.t - b.t);
+
   const meetingView = (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      {!recording && !meeting.entries.length && (
-        <div className="flex gap-2 rounded-[4px] border border-amber-400/40 bg-amber-400/10 p-2 font-mono text-[11px] leading-relaxed text-amber-100">
-          <IconAlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-300" />
-          <span>
-            Avisa a los participantes de que vas a transcribir la reunión. Al empezar, elige la <b>pestaña de Meet</b> y marca <b>«Compartir audio de la pestaña»</b>. Usa auriculares para que tu micrófono no recoja a los demás.
-            {!canMeeting && <b> Este navegador no permite compartir pestañas.</b>}
-          </span>
-        </div>
-      )}
       {(recording || meeting.entries.length > 0) && (
         <input
           value={meeting.title}
@@ -518,9 +560,9 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
         />
       )}
       <ol ref={listRef} style={{ "--theme": textTheme }} className={`flex min-h-[140px] flex-1 flex-col gap-2 overflow-y-auto rounded-[4px] bg-black/40 p-3 ${styles.scrollContainer}`} aria-live="polite">
-        {!meeting.entries.length && <li className="m-auto font-mono text-xs opacity-50">{recording ? "Escuchando… el texto aparece tras cada pausa" : "Aquí aparecerá la transcripción"}</li>}
-        {meeting.entries.map((e) => (
-          <li key={e.id} className={`flex gap-2 ${expanded ? "text-base" : "text-sm"}`}>
+        {!meeting.entries.length && !liveEntries.length && <li className="m-auto font-mono text-xs opacity-50">{recording ? "Escuchando…" : canMeeting ? "Aquí aparecerá la transcripción" : "Este navegador no permite compartir pestañas"}</li>}
+        {[...meeting.entries, ...liveEntries].map((e) => (
+          <li key={e.id} className={`flex gap-2 ${expanded ? "text-base" : "text-sm"} ${e.live ? "italic opacity-60" : ""}`}>
             <span className="w-12 shrink-0 pt-0.5 text-right font-mono text-[10px] opacity-50">{fmtClock(e.t)}</span>
             <span className="min-w-0">
               <span className="mr-1.5 rounded-[3px] px-1.5 py-px font-mono text-[10px] font-bold uppercase" style={e.who === "Tú" ? { backgroundColor: textTheme, color: theme } : { outline: `1px solid ${textTheme}70` }}>

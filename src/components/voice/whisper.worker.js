@@ -49,7 +49,8 @@ async function load(key, forceWasm = false) {
     try {
       const pipe = await pipeline("automatic-speech-recognition", id, { device, dtype: DTYPE[device], progress_callback });
       // Calentamiento: la primera inferencia en GPU compila los shaders
-      if (device === "webgpu") await pipe(new Float32Array(16000), { language: "spanish", task: "transcribe" });
+      // (pocos tokens: con silencio Whisper puede ponerse a inventar texto largo)
+      if (device === "webgpu") await pipe(new Float32Array(16000), { language: "spanish", task: "transcribe", max_new_tokens: 4 });
       loaded = { key, pipe, device };
       return loaded;
     } catch (error) {
@@ -83,7 +84,9 @@ async function transcribe({ id, audio, language, model }) {
 
 self.onmessage = ({ data }) => {
   if (data.type === "load") {
-    loading = load(data.model)
+    // Varias peticiones seguidas comparten la misma carga
+    loading = (loading || Promise.resolve())
+      .then(() => load(data.model))
       .then((l) => postMessage({ type: "ready", device: l.device, model: data.model }))
       .catch((error) => postMessage({ type: "error", message: String(error?.message || error) }))
       .finally(() => (loading = null));

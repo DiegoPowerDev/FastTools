@@ -27,6 +27,12 @@ export function useWhisper(model) {
   const [pending, setPending] = useState(0);
   const [cached, setCached] = useState(false);
   const busyRef = useRef(false);
+  const slowRef = useRef(0); // ms de la última transcripción (para limitar las parciales)
+  const statusRef = useRef("idle");
+  useEffect(() => {
+    statusRef.current = state.status;
+  }, [state.status]);
+  const countFinal = () => [...jobs.current.values()].filter((j) => !j.partial).length;
 
   useEffect(() => {
     let alive = true;
@@ -41,6 +47,7 @@ export function useWhisper(model) {
     worker.current = null;
     jobs.current.forEach((j) => j.reject(new Error("Detenido")));
     jobs.current.clear();
+    slowRef.current = 0;
     setPending(0);
     setState({ status: "idle" });
   }, []);
@@ -66,7 +73,8 @@ export function useWhisper(model) {
           return;
         }
         jobs.current.delete(data.id);
-        setPending(jobs.current.size);
+        if (data.ms) slowRef.current = data.ms;
+        setPending(countFinal());
         if (data.type === "done") job.resolve(data.text);
         else job.reject(new Error(data.message));
         scheduleUnload();
@@ -83,19 +91,25 @@ export function useWhisper(model) {
   // Cargar (o descargar) el modelo antes de empezar a hablar
   const load = useCallback(() => {
     clearTimeout(idle.current);
+    if (worker.current && (statusRef.current === "ready" || statusRef.current === "download")) return;
     setState((s) => (s.status === "ready" ? s : { status: "download", loaded: 0, total: 0 }));
     getWorker().postMessage({ type: "load", model });
   }, [getWorker, model]);
 
+  // partial: texto provisional mientras se habla. Solo si el modelo está listo,
+  // no hay nada en cola y el equipo es lo bastante rápido; si no, devuelve null
   const transcribe = useCallback(
-    (audio, language) =>
-      new Promise((resolve, reject) => {
+    (audio, language, { partial = false } = {}) => {
+      if (partial && (jobs.current.size || statusRef.current !== "ready" || slowRef.current > 2500)) return Promise.resolve(null);
+      return new Promise((resolve, reject) => {
         clearTimeout(idle.current);
         const id = ++nextId.current;
-        jobs.current.set(id, { resolve, reject });
-        setPending(jobs.current.size);
-        getWorker().postMessage({ type: "run", id, audio: audio.buffer, language, model }, [audio.buffer]);
-      }),
+        const buf = audio instanceof Float32Array ? audio : audio();
+        jobs.current.set(id, { resolve, reject, partial });
+        setPending(countFinal());
+        getWorker().postMessage({ type: "run", id, audio: buf.buffer, language, model }, [buf.buffer]);
+      });
+    },
     [getWorker, model],
   );
 
