@@ -117,7 +117,7 @@ export default function QrBatch({ theme, textTheme, fgColor, bgColor, size, expa
           value={text}
           onChange={(e) => setText(e.target.value)}
           spellCheck={false}
-          style={{ color: textTheme, outline: `1px solid ${textTheme}50`, backgroundColor: "rgba(0,0,0,.4)" }}
+          style={{ color: "var(--ft-ink)", outline: `1px solid ${textTheme}50`, backgroundColor: "rgba(0,0,0,.4)" }}
           className={`w-full resize-none rounded-[4px] p-2 text-xs leading-relaxed ${expanded ? "min-h-0 flex-1" : "h-36"}`}
           placeholder={named ? "Mesa 1, https://menu.com/m1" : "https://…"}
         />
@@ -143,7 +143,7 @@ export default function QrBatch({ theme, textTheme, fgColor, bgColor, size, expa
           {previews.map((p, i) => (
             <figure key={i} className="flex flex-col gap-1 rounded-[4px] bg-black/40 p-1.5">
               {p.error ? (
-                <div className="flex aspect-square items-center justify-center text-center font-mono text-[10px] text-red-400">Demasiado largo</div>
+                <div className="flex aspect-square items-center justify-center text-center font-mono text-[10px] text-ft-danger">Demasiado largo</div>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.url} alt={`QR ${i + 1}`} className="aspect-square w-full rounded-[2px]" />

@@ -77,6 +77,11 @@ export const fireStore = createStore((set, get) => {
 
     setTheme: (color) => setAndSave({ theme: `#${color}` }),
     setTextTheme: (color) => setAndSave({ textTheme: `#${color}` }),
+    // Acento secundario y texto de lectura: "" = automático
+    setAccent2Theme: (color) => setAndSave({ accent2Theme: color ? `#${color.replace("#", "")}` : "" }),
+    setInkTheme: (color) => setAndSave({ inkTheme: color ? `#${color.replace("#", "")}` : "" }),
+    // Un tema completo de una vez (una sola escritura)
+    setPalette: ({ theme, textTheme, accent2Theme = "", inkTheme = "" }) => setAndSave({ theme, textTheme, accent2Theme, inkTheme }),
 
     loadUserData: () => {
       const uid = auth.currentUser?.uid;

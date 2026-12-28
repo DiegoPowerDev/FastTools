@@ -200,7 +200,7 @@ export default function MobileShell({
                   <XIcon size={22} weight="bold" aria-hidden />
                 </button>
               </div>
-              <p className="px-4 pt-1 font-mono text-[11px] text-white/60">
+              <p className="px-4 pt-1 font-mono text-[11px] text-ft-ink/60">
                 Toca para activar o quitar · mantén pulsada una activa para reordenar
               </p>
 
@@ -208,7 +208,7 @@ export default function MobileShell({
                 <div className="ft-section-label">En tu panel · {active.length}</div>
                 {renderArea("toolbarArea")}
                 {active.length === 0 && (
-                  <p className="pt-2 text-center font-mono text-[11px] text-white/50">
+                  <p className="pt-2 text-center font-mono text-[11px] text-ft-ink/50">
                     Toca una herramienta de abajo para añadirla
                   </p>
                 )}
@@ -216,14 +216,14 @@ export default function MobileShell({
                 <div className="ft-section-label mt-6">Disponibles · {available.length}</div>
                 {renderArea("headerArea")}
                 {available.length === 0 && (
-                  <p className="pt-2 text-center font-mono text-[11px] text-white/50">
+                  <p className="pt-2 text-center font-mono text-[11px] text-ft-ink/50">
                     Ya tienes todas activas
                   </p>
                 )}
 
                 <a
                   href="https://diegotorres-portfoliodev.vercel.app"
-                  className="mt-8 block text-center font-mono text-[10px] uppercase tracking-widest text-white/40"
+                  className="mt-8 block text-center font-mono text-[10px] uppercase tracking-widest text-ft-ink/40"
                 >
                   Diseñado y desarrollado por Diego Torres
                 </a>

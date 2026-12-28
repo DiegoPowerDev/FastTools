@@ -162,7 +162,7 @@ export default function ImageBatch({
                     {fmt(it.out.blob.size)}
                   </>
                 )}
-                {it.status === "error" && <span className="text-red-400"> · {it.error}</span>}
+                {it.status === "error" && <span className="text-ft-danger"> · {it.error}</span>}
                 {it.status === "stale" && <span className="opacity-80"> · opciones cambiadas</span>}
               </span>
             </span>
@@ -170,7 +170,7 @@ export default function ImageBatch({
           {it.status === "working" && <IconLoader2 size={16} className="shrink-0 animate-spin" aria-label="Procesando" />}
           {it.status === "done" && (
             <>
-              <IconCheck size={14} className="shrink-0 text-green-400" aria-label="Lista" />
+              <IconCheck size={14} className="shrink-0 text-ft-ok" aria-label="Lista" />
               <button type="button" aria-label={`Descargar ${it.out.name}`} onClick={() => downloadBlob(it.out.blob, it.out.name)} className="shrink-0 rounded p-1 opacity-70 hover:bg-white/10 hover:opacity-100">
                 <IconDownload size={14} />
               </button>

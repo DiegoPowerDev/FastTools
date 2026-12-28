@@ -357,7 +357,7 @@ export default function ImageCropper({ theme, textTheme, expanded: expandedProp 
               <img src={imageUrl} alt="imagen a recortar" onLoad={onImgLoad} className="block w-auto" style={{ maxWidth: "100cqw", maxHeight: "100cqh" }} />
             </ReactCrop>
             </div>
-            <div className="font-mono text-[11px] text-white/60">
+            <div className="font-mono text-[11px] text-ft-ink/60">
               {pixel ? `${pixel.width} × ${pixel.height} px` : "—"}
               <span className="opacity-60"> de {natural.w} × {natural.h}</span>
             </div>
@@ -432,7 +432,7 @@ export default function ImageCropper({ theme, textTheme, expanded: expandedProp 
                 disabled={!imageReady}
                 onClick={download}
                 style={{ color: theme, backgroundColor: textTheme }}
-                className="h-11 hover:opacity-80 w-full font-bold"
+                className="ft-grad h-11 hover:opacity-80 w-full font-bold"
               >
                 DESCARGAR <IconDeviceFloppy size={18} />
               </Button>

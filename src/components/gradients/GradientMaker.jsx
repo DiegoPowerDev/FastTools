@@ -168,7 +168,7 @@ function GradientShowcase({ g, css, copy, textTheme, theme }) {
               <IconCopy size={12} /> Copiar
             </button>
           </div>
-          <code className="block whitespace-pre-wrap break-all rounded-[4px] bg-black/50 p-2 font-mono text-[11px] text-white/80">{code}</code>
+          <code className="block whitespace-pre-wrap break-all rounded-[4px] bg-black/50 p-2 font-mono text-[11px] text-ft-ink/80">{code}</code>
         </div>
       ))}
       <div className="flex flex-col gap-1.5">
@@ -374,7 +374,7 @@ export default function GradientMaker({ theme, textTheme, colors = [], gradients
                 </button>
               </span>
             </div>
-            <code className="block break-all rounded-[4px] bg-black/50 p-2 font-mono text-[11px] leading-relaxed text-white/80">
+            <code className="block break-all rounded-[4px] bg-black/50 p-2 font-mono text-[11px] leading-relaxed text-ft-ink/80">
               background: {css};
             </code>
           </div>

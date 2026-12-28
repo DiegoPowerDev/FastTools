@@ -65,7 +65,7 @@ export default function DataBackup({ store, mode }) {
           <IconUpload size={18} /> Importar JSON
         </button>
       </div>
-      <p className="mt-2 font-mono text-[11px] text-white/45">
+      <p className="mt-2 font-mono text-[11px] text-ft-ink/45">
         Notas, enlaces, colores, tema y distribución{mode === "user" ? " y tareas" : ""}. Los archivos no salen de tu dispositivo.
       </p>
       <input
@@ -77,18 +77,18 @@ export default function DataBackup({ store, mode }) {
       />
 
       <AlertDialog open={!!pending} onOpenChange={(open) => !open && !busy && setPending(null)}>
-        <AlertDialogContent className="bg-black text-white border-[color:var(--ft-text)]">
+        <AlertDialogContent className="bg-black text-ft-ink border-[color:var(--ft-text)]">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[color:var(--ft-text)]">¿Importar copia de seguridad?</AlertDialogTitle>
-            <AlertDialogDescription className="text-white/70">
+            <AlertDialogDescription className="text-ft-ink/70">
               <span className="font-mono text-xs">{pending?.fileName}</span>
               <br />
-              Esto <strong className="text-white">reemplazará</strong> lo que tienes ahora:{" "}
+              Esto <strong className="text-ft-ink">reemplazará</strong> lo que tienes ahora:{" "}
               {pending?.summary.join(", ")}. Exporta una copia antes si quieres conservarlo.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy} className="bg-transparent text-white border-white/30 hover:bg-white/10 hover:text-white">
+            <AlertDialogCancel disabled={busy} className="bg-transparent text-ft-ink border-white/30 hover:bg-white/10 hover:text-ft-ink">
               Cancelar
             </AlertDialogCancel>
             <AlertDialogAction

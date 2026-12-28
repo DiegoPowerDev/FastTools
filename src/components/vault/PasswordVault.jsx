@@ -550,7 +550,7 @@ export default function PasswordVault({ theme, textTheme }) {
         <DialogContent style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }} className="max-w-md">
           <DialogTitle className="ft-title uppercase">Nota · {noteOf?.name || hostOf(noteOf?.url)}</DialogTitle>
           <DialogDescription className="sr-only">Nota guardada con esta contraseña</DialogDescription>
-          <p className="max-h-[50dvh] overflow-y-auto whitespace-pre-wrap break-words rounded-[4px] bg-black/40 p-3 font-mono text-sm text-white/85">{noteOf?.note}</p>
+          <p className="max-h-[50dvh] overflow-y-auto whitespace-pre-wrap break-words rounded-[4px] bg-black/40 p-3 font-mono text-sm text-ft-ink/85">{noteOf?.note}</p>
           <div className="flex justify-end gap-2">
             {hrefOf(noteOf?.url) && (
               <a href={hrefOf(noteOf.url)} target="_blank" rel="noopener noreferrer" style={{ color: textTheme, border: `1px solid ${textTheme}60` }} className="flex items-center gap-1.5 rounded-[4px] px-3 py-2 font-mono text-xs font-bold uppercase">
@@ -662,13 +662,13 @@ function MasterForm({ mode, onSubmit, theme, textTheme }) {
               <span className="font-mono text-[10px]" style={{ color: st.color }}>{st.label}</span>
             </div>
           )}
-          <p className="max-w-xs text-center font-mono text-[10px] text-amber-300">
+          <p className="max-w-xs text-center font-mono text-[10px] text-ft-warn">
             Si la olvidas no hay forma de recuperar el contenido: nadie más la conoce.
           </p>
         </>
       )}
-      {error && <p className="font-mono text-xs text-red-400">⚠ {error}</p>}
-      <Button type="submit" disabled={busy || !pw} style={{ color: theme, backgroundColor: textTheme }} className="h-10 w-full max-w-xs font-bold">
+      {error && <p className="font-mono text-xs text-ft-danger">⚠ {error}</p>}
+      <Button type="submit" disabled={busy || !pw} style={{ color: theme, backgroundColor: textTheme }} className="ft-grad h-10 w-full max-w-xs font-bold">
         {busy ? "Un momento…" : create ? "CREAR BAÚL" : "DESBLOQUEAR"}
       </Button>
     </form>
@@ -755,7 +755,7 @@ function ItemEditor({ kind, item, onSave, onDelete, onClose, theme, textTheme })
                   <span className="font-mono text-[10px]" style={{ color: st.color }}>{st.label}</span>
                 </div>
               )}
-              <textarea value={draft.note} onChange={(e) => set("note", e.target.value)} placeholder="Notas (opcional)" aria-label="Notas" rows={2} maxLength={2000} style={field} className="w-full resize-none rounded p-2 font-mono text-xs placeholder:opacity-40" />
+              <textarea value={draft.note} onChange={(e) => set("note", e.target.value)} placeholder="Notas (opcional)" aria-label="Notas" rows={2} maxLength={2000} style={{ ...field, color: "var(--ft-ink)" }} className="w-full resize-none rounded p-2 font-mono text-xs placeholder:opacity-40" />
             </>
           ) : (
             <>
@@ -767,7 +767,7 @@ function ItemEditor({ kind, item, onSave, onDelete, onClose, theme, textTheme })
                 aria-label="Códigos de recuperación"
                 rows={7}
                 spellCheck={false}
-                style={field}
+                style={{ ...field, color: "var(--ft-ink)" }}
                 className="w-full resize-none rounded p-2 font-mono text-xs placeholder:opacity-40"
               />
               <span className="-mt-1 font-mono text-[10px] opacity-60">{parseCodes(draft.codesText).length} códigos</span>
@@ -780,7 +780,7 @@ function ItemEditor({ kind, item, onSave, onDelete, onClose, theme, textTheme })
                 <TrashIcon size={17} /> Eliminar
               </Button>
             )}
-            <Button type="submit" style={{ color: theme, backgroundColor: textTheme }} className="h-10 flex-1 font-bold">
+            <Button type="submit" style={{ color: theme, backgroundColor: textTheme }} className="ft-grad h-10 flex-1 font-bold">
               <KeyIcon size={17} weight="duotone" /> Guardar
             </Button>
           </div>
@@ -829,7 +829,7 @@ function ChangeMaster({ open, onOpenChange, onSubmit, theme, textTheme }) {
           <input type="password" value={cur} onChange={(e) => setCur(e.target.value)} placeholder="Contraseña actual" aria-label="Contraseña actual" autoComplete="current-password" style={field} className="h-9 rounded px-2 font-mono text-sm placeholder:opacity-40" />
           <input type="password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="Nueva contraseña" aria-label="Nueva contraseña" autoComplete="new-password" style={field} className="h-9 rounded px-2 font-mono text-sm placeholder:opacity-40" />
           <input type="password" value={next2} onChange={(e) => setNext2(e.target.value)} placeholder="Repite la nueva" aria-label="Repetir nueva contraseña" autoComplete="new-password" style={field} className="h-9 rounded px-2 font-mono text-sm placeholder:opacity-40" />
-          <Button type="submit" disabled={busy || !cur || !next} style={{ color: theme, backgroundColor: textTheme }} className="h-10 font-bold">
+          <Button type="submit" disabled={busy || !cur || !next} style={{ color: theme, backgroundColor: textTheme }} className="ft-grad h-10 font-bold">
             {busy ? "Cifrando…" : "Cambiar"}
           </Button>
         </form>

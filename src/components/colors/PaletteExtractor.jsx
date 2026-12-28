@@ -7,85 +7,7 @@ import { Check, Copy, ImageUp, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "../ui/button";
 
-const toHex = ([r, g, b]) =>
-  [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
-const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-
-// k-means++ sobre una muestra de píxeles; devuelve [{ rgb, share }]
-function kmeans(pixels, k) {
-  if (!pixels.length) return [];
-  const centers = [pixels[Math.floor(Math.random() * pixels.length)]];
-  while (centers.length < k) {
-    const d = pixels.map((p) => Math.min(...centers.map((c) => dist2(p, c))));
-    const total = d.reduce((s, v) => s + v, 0);
-    if (!total) break;
-    let r = Math.random() * total;
-    let idx = 0;
-    while ((r -= d[idx]) > 0 && idx < d.length - 1) idx++;
-    centers.push(pixels[idx]);
-  }
-  const assign = new Array(pixels.length).fill(0);
-  for (let iter = 0; iter < 12; iter++) {
-    let moved = false;
-    for (let i = 0; i < pixels.length; i++) {
-      let best = 0;
-      let bestD = Infinity;
-      for (let c = 0; c < centers.length; c++) {
-        const dd = dist2(pixels[i], centers[c]);
-        if (dd < bestD) {
-          bestD = dd;
-          best = c;
-        }
-      }
-      if (assign[i] !== best) {
-        assign[i] = best;
-        moved = true;
-      }
-    }
-    const sums = centers.map(() => [0, 0, 0, 0]);
-    pixels.forEach((p, i) => {
-      const s = sums[assign[i]];
-      s[0] += p[0];
-      s[1] += p[1];
-      s[2] += p[2];
-      s[3]++;
-    });
-    sums.forEach((s, c) => s[3] && (centers[c] = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]));
-    if (!moved) break;
-  }
-  const counts = centers.map(() => 0);
-  assign.forEach((c) => counts[c]++);
-  return centers
-    .map((rgb, c) => ({ rgb, share: counts[c] / pixels.length }))
-    .filter((c) => c.share > 0)
-    .sort((a, b) => b.share - a.share);
-}
-
-async function samplePixels(src) {
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  img.decoding = "async";
-  await new Promise((resolve, reject) => {
-    img.onload = resolve;
-    img.onerror = () => reject(new Error("No se pudo leer la imagen"));
-    img.src = src;
-  });
-  const scale = Math.min(1, 140 / Math.max(img.naturalWidth, img.naturalHeight));
-  const w = Math.max(1, Math.round(img.naturalWidth * scale));
-  const h = Math.max(1, Math.round(img.naturalHeight * scale));
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(img, 0, 0, w, h);
-  const data = ctx.getImageData(0, 0, w, h).data;
-  const pixels = [];
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] < 128) continue; // transparente
-    pixels.push([data[i], data[i + 1], data[i + 2]]);
-  }
-  return pixels;
-}
+import { dist2, kmeans, rgbHex as toHex, samplePixels } from "@/lib/imagePalette";
 
 export default function PaletteExtractor({ open, onOpenChange, colors, setColors, theme, textTheme }) {
   const [src, setSrc] = useState(null);
@@ -317,7 +239,7 @@ export default function PaletteExtractor({ open, onOpenChange, colors, setColors
                     className="flex items-center gap-2 rounded-[4px] bg-black/40 p-1.5 text-left font-mono text-xs"
                   >
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px]" style={{ backgroundColor: hex }}>
-                      {on && <Check className="h-4 w-4 mix-blend-difference text-white" strokeWidth={3} />}
+                      {on && <Check className="h-4 w-4 mix-blend-difference text-ft-ink" strokeWidth={3} />}
                     </span>
                     <span className="flex-1">{hex}</span>
                     <span className="opacity-50">{Math.round(c.share * 100)}%</span>

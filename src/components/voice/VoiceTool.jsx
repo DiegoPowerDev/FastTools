@@ -412,7 +412,7 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
       ) : st.status === "ready" ? (
         <>Modelo listo · {st.device === "webgpu" ? "GPU" : "CPU"} · en tu equipo</>
       ) : st.status === "error" ? (
-        <span className="text-red-400">No se pudo cargar el modelo: {st.message}</span>
+        <span className="text-ft-danger">No se pudo cargar el modelo: {st.message}</span>
       ) : whisper.cached ? (
         <>Modelo descargado · se procesa en tu equipo</>
       ) : (
@@ -482,7 +482,7 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
       disabled={!recording && mode === "meeting" && !canMeeting}
       aria-label={recording ? "Detener" : mode === "dictate" ? "Empezar a dictar" : "Transcribir una pestaña"}
       style={recording ? { border: `2px solid ${textTheme}`, color: textTheme } : { backgroundColor: textTheme, color: theme }}
-      className="flex h-11 items-center justify-center gap-2 rounded-[4px] px-4 text-sm font-bold transition-transform active:scale-95 disabled:opacity-40"
+      className={`${recording ? "" : "ft-grad "}flex h-11 items-center justify-center gap-2 rounded-[4px] px-4 text-sm font-bold transition-transform active:scale-95 disabled:opacity-40`}
     >
       {recording ? <IconPlayerStopFilled size={18} /> : mode === "dictate" ? <IconMicrophone size={18} /> : <IconScreenShare size={18} />}
       {recording ? "Detener" : mode === "dictate" ? "Dictar" : "Transcribir pestaña"}
@@ -530,7 +530,7 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
           aria-label="Texto dictado"
           spellCheck
           placeholder={recording ? "Habla con normalidad: el texto aparece mientras hablas…" : "Pulsa «Dictar» y habla. Puedes editar el texto cuando quieras."}
-          style={{ color: textTheme, "--theme": textTheme }}
+          style={{ color: "var(--ft-ink)", "--theme": textTheme }}
           className={`min-h-[140px] flex-1 resize-none rounded-[4px] bg-black/40 p-3 leading-relaxed outline-none placeholder:opacity-40 focus:shadow-[0_0_0_1px_var(--ft-text)] ${expanded ? "text-lg" : "text-sm"} ${styles.scrollContainer}`}
         />
         {(interim || live.dictate) && <p className="line-clamp-3 font-mono text-xs italic opacity-60">{interim || live.dictate.text}…</p>}
@@ -565,10 +565,10 @@ export default function VoiceTool({ theme, textTheme, expanded: expandedProp = f
           <li key={e.id} className={`flex gap-2 ${expanded ? "text-base" : "text-sm"} ${e.live ? "italic opacity-60" : ""}`}>
             <span className="w-12 shrink-0 pt-0.5 text-right font-mono text-[10px] opacity-50">{fmtClock(e.t)}</span>
             <span className="min-w-0">
-              <span className="mr-1.5 rounded-[3px] px-1.5 py-px font-mono text-[10px] font-bold uppercase" style={e.who === "Tú" ? { backgroundColor: textTheme, color: theme } : { outline: `1px solid ${textTheme}70` }}>
+              <span className="mr-1.5 rounded-[3px] px-1.5 py-px font-mono text-[10px] font-bold uppercase" style={e.who === "Tú" ? { backgroundColor: textTheme, color: theme } : { outline: "1px solid var(--ft-accent-2)", color: "var(--ft-accent-2)" }}>
                 {e.who}
               </span>
-              <span className="leading-relaxed text-white/90">{e.text}</span>
+              <span className="leading-relaxed text-ft-ink/90">{e.text}</span>
             </span>
           </li>
         ))}

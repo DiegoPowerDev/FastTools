@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/tooltip";
 import toast from "react-hot-toast";
 
-export default function ColorGrillMobile({ colors, theme, setTheme, mode }) {
+export default function ColorGrillMobile({ colors, theme, setTheme, mode, label }) {
   return (
     // Solo los colores guardados, en filas que se ajustan al ancho del modal
     // (las casillas vacías no se muestran: antes ensanchaban el modal)
@@ -22,7 +22,7 @@ export default function ColorGrillMobile({ colors, theme, setTheme, mode }) {
                     setTheme(`${e.color}`);
                     toast(() => (
                       <span className="flex items-center justify-center gap-4">
-                        Color de {mode === "Theme" ? "tema" : "texto"} actualizado
+                        Color de {label || (mode === "Theme" ? "tema" : "texto")} actualizado
                         <div
                           className="h-4 w-4"
                           style={{ backgroundColor: `#${e.color}` }}
@@ -33,7 +33,7 @@ export default function ColorGrillMobile({ colors, theme, setTheme, mode }) {
                 }}
                 style={{
                   backgroundColor: `#${e.color}`,
-                  outline: theme === `#${e.color}` ? `2px solid white` : "",
+                  outline: theme?.toLowerCase() === `#${e.color}`.toLowerCase() ? `2px solid white` : "",
                   borderRadius: "5px",
                 }}
                 className="w-4 h-4"

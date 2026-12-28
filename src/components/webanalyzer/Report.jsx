@@ -17,16 +17,16 @@ function Row({ ok, warn, title, detail }) {
   const Icon = ok ? Check : warn ? AlertTriangle : X;
   return (
     <li className="flex items-start gap-2 rounded-[3px] bg-black/30 px-2 py-1.5">
-      <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${ok ? "text-green-400" : warn ? "text-amber-300" : "text-red-400"}`} aria-label={ok ? "Correcto" : warn ? "Mejorable" : "Falla"} />
+      <Icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${ok ? "text-ft-ok" : warn ? "text-ft-warn" : "text-ft-danger"}`} aria-label={ok ? "Correcto" : warn ? "Mejorable" : "Falla"} />
       <span className="min-w-0">
-        <span className="block text-white/90">{title}</span>
-        {detail && <span className="block break-words text-[11px] text-white/50">{detail}</span>}
+        <span className="block text-ft-ink/90">{title}</span>
+        {detail && <span className="block break-words text-[11px] text-ft-ink/50">{detail}</span>}
       </span>
     </li>
   );
 }
 
-const Label = ({ children }) => <div className="mb-1.5 text-[10px] uppercase tracking-widest text-white/40">{children}</div>;
+const Label = ({ children }) => <div className="mb-1.5 text-[10px] uppercase tracking-widest text-ft-ink/40">{children}</div>;
 
 // Lista de comprobaciones SEO (se usa también para la puntuación)
 export function seoChecks(o) {
@@ -71,7 +71,7 @@ export function SeoReport({ o, textTheme, wide }) {
           </div>
           <div>
             <div className="font-display text-sm font-bold">Puntuación SEO</div>
-            <div className="text-white/50">
+            <div className="text-ft-ink/50">
               {passed} de {checks.length} comprobaciones superadas
             </div>
           </div>
@@ -90,10 +90,10 @@ export function SeoReport({ o, textTheme, wide }) {
               const skip = i > 0 && h.level > outline[i - 1].level + 1;
               return (
                 <li key={i} style={{ paddingLeft: (h.level - 1) * 14 }} className="flex gap-2">
-                  <span className={`shrink-0 rounded-[2px] px-1 text-[10px] font-bold ${skip ? "bg-amber-400 text-black" : "bg-white/10"}`} title={skip ? "Salta un nivel" : undefined}>
+                  <span className={`shrink-0 rounded-[2px] px-1 text-[10px] font-bold ${skip ? "bg-ft-warn text-black" : "bg-white/10"}`} title={skip ? "Salta un nivel" : undefined}>
                     H{h.level}
                   </span>
-                  <span className="truncate text-white/80" title={h.text}>
+                  <span className="truncate text-ft-ink/80" title={h.text}>
                     {h.text}
                   </span>
                 </li>
@@ -101,7 +101,7 @@ export function SeoReport({ o, textTheme, wide }) {
             })}
           </ol>
         ) : (
-          <p className="text-white/40">Sin encabezados</p>
+          <p className="text-ft-ink/40">Sin encabezados</p>
         )}
         {o.report?.hreflang?.length > 0 && (
           <div className="mt-4">
@@ -149,13 +149,13 @@ export function MetaReport({ o, wide }) {
             <tbody>
               {tags.map((t, i) => (
                 <tr key={i} className="border-t border-white/5 first:border-0 align-top">
-                  <td className="w-[38%] break-words bg-black/40 px-2 py-1 text-white/60">{t.key}</td>
-                  <td className="break-words px-2 py-1 text-white/90">{t.value || <span className="text-white/30">(vacío)</span>}</td>
+                  <td className="w-[38%] break-words bg-black/40 px-2 py-1 text-ft-ink/60">{t.key}</td>
+                  <td className="break-words px-2 py-1 text-ft-ink/90">{t.value || <span className="text-ft-ink/30">(vacío)</span>}</td>
                 </tr>
               ))}
               {!tags.length && (
                 <tr>
-                  <td className="px-2 py-3 text-center text-white/40">La página no tiene etiquetas meta</td>
+                  <td className="px-2 py-3 text-center text-ft-ink/40">La página no tiene etiquetas meta</td>
                 </tr>
               )}
             </tbody>
@@ -189,8 +189,8 @@ export function MetaReport({ o, wide }) {
               ["Canónica", o.canonical],
             ].map(([k, v]) => (
               <div key={k} className="contents">
-                <dt className="text-white/50">{k}</dt>
-                <dd className="break-all text-white/90">{v || <span className="text-white/30">—</span>}</dd>
+                <dt className="text-ft-ink/50">{k}</dt>
+                <dd className="break-all text-ft-ink/90">{v || <span className="text-ft-ink/30">—</span>}</dd>
               </div>
             ))}
           </dl>
@@ -220,7 +220,7 @@ function Thumb({ src, className = "", ratio = "1.91/1" }) {
     // eslint-disable-next-line @next/next/no-img-element
     <img src={src} alt="" referrerPolicy="no-referrer" loading="lazy" className={`block w-full object-cover ${className}`} style={{ aspectRatio: ratio }} />
   ) : (
-    <div className={`flex w-full items-center justify-center bg-white/5 text-[10px] text-white/30 ${className}`} style={{ aspectRatio: ratio }}>
+    <div className={`flex w-full items-center justify-center bg-white/5 text-[10px] text-ft-ink/30 ${className}`} style={{ aspectRatio: ratio }}>
       sin imagen
     </div>
   );

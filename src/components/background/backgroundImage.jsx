@@ -14,6 +14,7 @@ export default function BackgroundImage() {
 
       {/* Fallback */}
       <img
+        data-ft-bg
         src={background}
         alt={background}
         className="fixed inset-0 w-full max-w-screen h-full object-cover

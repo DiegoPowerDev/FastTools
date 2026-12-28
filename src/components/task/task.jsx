@@ -183,11 +183,11 @@ export default function TaskDialog({ task, open, setOpen }) {
                   value={draft.descrition}
                   onChange={(e) => setDraft((d) => ({ ...d, descrition: e.target.value }))}
                   onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && saveEdit()}
-                  style={{ color: textTheme, borderColor: `${textTheme}60`, "--theme": textTheme }}
+                  style={{ color: "var(--ft-ink)", borderColor: `${textTheme}60`, "--theme": textTheme }}
                   className={cn(styles.scrollContainer, "resize-none")}
                 />
               ) : (
-                <div style={{ ...box, "--theme": textTheme }} className={cn(styles.scrollContainer, "max-h-48 min-h-16 overflow-y-auto whitespace-pre-wrap break-words rounded-[4px] p-2 text-sm")}>
+                <div style={{ ...box, "--theme": textTheme, color: "var(--ft-ink)" }} className={cn(styles.scrollContainer, "max-h-48 min-h-16 overflow-y-auto whitespace-pre-wrap break-words rounded-[4px] p-2 text-sm")}>
                   {task.descrition ? <Linkified text={task.descrition} color={textTheme} /> : <span className="opacity-40">Sin descripción</span>}
                 </div>
               )}
@@ -543,7 +543,7 @@ function NoteForm({ taskId, addNote, textTheme, theme }) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && submit()}
-            style={field}
+            style={{ ...field, color: "var(--ft-ink)" }}
             className={cn(styles.scrollContainer, "resize-none")}
           />
           {image && (

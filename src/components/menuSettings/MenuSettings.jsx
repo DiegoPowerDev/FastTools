@@ -11,10 +11,9 @@ import {
 import { getAuth } from "firebase/auth";
 import { useFireStore } from "@/store/fireStore";
 import toast from "react-hot-toast";
-import ColorGrill from "./colorGrill";
 import { cn } from "@/lib/utils";
-import ColorGrillMobile from "./colorGrillMobile";
 import ThemePresets from "./ThemePresets";
+import ThemeEditor from "./ThemeEditor";
 import DataBackup from "./DataBackup";
 import { fireStore } from "@/store/fireStore";
 import { RestModeSetting } from "../RestMode";
@@ -27,6 +26,11 @@ export default function MenuSettings() {
     setTheme,
     textTheme,
     setTextTheme,
+    accent2Theme,
+    inkTheme,
+    setAccent2Theme,
+    setInkTheme,
+    setPalette,
     setBackground,
     setMobileBackground,
     mobileBackground,
@@ -38,7 +42,6 @@ export default function MenuSettings() {
   const [video, setVideo] = useState(false);
   const [loading, setLoading] = useState(false);
   const [editable, setEditable] = useState(false);
-  const [mode, setMode] = useState("Text");
   const [images, setImages] = useState([]);
   const [isDesktop, setIsDesktop] = useState(false);
   const auth = getAuth();
@@ -88,105 +91,22 @@ export default function MenuSettings() {
           <ThemePresets
             theme={theme}
             textTheme={textTheme}
+            accent2Theme={accent2Theme}
+            inkTheme={inkTheme}
+            setPalette={setPalette}
+          />
+          <ThemeEditor
+            colors={colors}
+            theme={theme}
+            textTheme={textTheme}
+            accent2Theme={accent2Theme}
+            inkTheme={inkTheme}
             setTheme={setTheme}
             setTextTheme={setTextTheme}
+            setAccent2Theme={setAccent2Theme}
+            setInkTheme={setInkTheme}
+            isDesktop={isDesktop}
           />
-          <div className="ft-section-label w-full !mb-0">Personalizado</div>
-          <div className="flex w-full h-full gap-2 items-center">
-            <Button
-              style={{
-                backgroundColor: theme,
-                color: textTheme,
-                outline:
-                  mode != "Theme"
-                    ? `2px solid ${textTheme}`
-                    : `1px solid ${textTheme}40`,
-              }}
-              className={cn(mode === "Theme" && "opacity-50", "font-bold")}
-              onClick={() => {
-                setMode("Text");
-              }}
-            >
-              TEXTO
-            </Button>
-            <Button
-              style={{
-                backgroundColor: theme,
-                color: textTheme,
-                outline:
-                  mode === "Theme"
-                    ? `2px solid ${textTheme}`
-                    : `1px solid ${textTheme}40`,
-              }}
-              className={cn(
-                mode != "Theme" && "opacity-50",
-                "hover:animate-in font-bold "
-              )}
-              onClick={() => {
-                setMode("Theme");
-              }}
-            >
-              TEMA
-            </Button>
-          </div>
-          {mode === "Theme" && (
-            <>
-              {isDesktop ? (
-                <div
-                  style={{ border: `1px solid ${textTheme}` }}
-                  className=" w-full h-full items-center justify-center  rounded p-2 flex"
-                >
-                  <ColorGrill
-                    colors={colors}
-                    theme={theme}
-                    setTheme={setTheme}
-                    mode={mode}
-                  />
-                </div>
-              ) : (
-                <div
-                  style={{ border: `1px solid ${textTheme}` }}
-                  className="flex w-full h-full items-center justify-center  rounded p-2 "
-                >
-                  <ColorGrillMobile
-                    colors={colors}
-                    theme={theme}
-                    setTheme={setTheme}
-                    mode={mode}
-                  />
-                </div>
-              )}
-            </>
-          )}
-          {mode === "Text" && (
-            <>
-              {isDesktop ? (
-                <div
-                  style={{ border: `1px solid ${textTheme}` }}
-                  className=" w-full h-full items-center justify-center rounded p-2 flex "
-                >
-                  <ColorGrill
-                    mode={mode}
-                    colors={colors}
-                    theme={textTheme}
-                    setTheme={setTextTheme}
-                  />
-                </div>
-              ) : (
-                <div
-                  style={{ border: `1px solid ${textTheme}` }}
-                  className="flex w-full h-full items-center justify-center rounded p-2 "
-                >
-                  <ColorGrillMobile
-                    mode={mode}
-                    colors={colors}
-                    theme={textTheme}
-                    setTheme={setTextTheme}
-                  />
-                </div>
-              )}
-            </>
-          )}
         </div>
 
         <div className="w-full h-full flex flex-col items-center justify-center gap-2">
@@ -243,7 +163,7 @@ export default function MenuSettings() {
             </Button>
           </div>
 
-          <p className="md:hidden w-full font-mono text-[11px] text-white/60">
+          <p className="md:hidden w-full font-mono text-[11px] text-ft-ink/60">
             En el móvil el fondo es una imagen: elige una vertical. No cambia el
             fondo del escritorio.
           </p>

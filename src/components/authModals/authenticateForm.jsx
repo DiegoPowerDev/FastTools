@@ -104,7 +104,7 @@ export default function AuthenticateForm() {
           <div className="w-full h-full flex flex-col gap-4 items-center justify-center">
             <button
               onClick={handleGoogleLogin}
-              className="flex w-full items-center font-bold gap-2 border text-white p-2 rounded hover:bg-white hover:text-black"
+              className="flex w-full items-center font-bold gap-2 border text-ft-ink p-2 rounded hover:bg-white hover:text-black"
             >
               <img src="/google.svg" className="w-5" />
               Entrar con Google
@@ -149,7 +149,7 @@ export default function AuthenticateForm() {
             ) : (
               <button
                 onClick={handleGithubLogin}
-                className="flex w-full items-center gap-2 font-bold text-white border p-2 shadow-white rounded hover:outline-2 hover:outline hover:outline-white hover:bg-white hover:text-black"
+                className="flex w-full items-center gap-2 font-bold text-ft-ink border p-2 shadow-white rounded hover:outline-2 hover:outline hover:outline-white hover:bg-white hover:text-black"
               >
                 <IconBrandGithubFilled />
                 Entrar con GitHub

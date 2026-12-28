@@ -38,8 +38,8 @@ function highlight(code, lang) {
         TOKEN_RE.lastIndex = m.index + 1;
         continue;
       }
-      cls = "text-white/40 italic";
-    } else if (str) cls = "text-emerald-300";
+      cls = "text-ft-muted italic";
+    } else if (str) cls = "text-ft-accent2";
     else if (num) cls = "text-amber-300";
     else if (word && KEYWORDS.has(lang === "sql" ? word.toLowerCase() : word)) cls = "text-fuchsia-300 font-semibold";
     else if (word && code[m.index + word.length] === "(") cls = "text-sky-300";
@@ -74,7 +74,7 @@ function CodeBlock({ code, lang }) {
           {copied ? "Copiado" : "Copiar"}
         </button>
       </div>
-      <pre className="overflow-x-auto p-2 font-mono text-[12px] leading-relaxed text-white/90">
+      <pre className="overflow-x-auto p-2 font-mono text-[12px] leading-relaxed text-ft-ink/90">
         <code>{highlight(code, lang)}</code>
       </pre>
     </div>
@@ -199,19 +199,19 @@ const H_CLASS = ["text-xl font-extrabold uppercase", "text-lg font-bold", "text-
 export default function Markdown({ text, color }) {
   const blocks = parseBlocks(text || "");
   return (
-    <div className="flex flex-col gap-2 break-words">
+    <div className="flex flex-col gap-2 break-words text-ft-ink">
       {blocks.map((b, k) => {
         switch (b.type) {
           case "code":
             return <CodeBlock key={k} code={b.text} lang={b.lang} />;
           case "h":
             return (
-              <div key={k} role="heading" aria-level={b.level} className={`${H_CLASS[b.level - 1]} mt-1`}>
+              <div key={k} role="heading" aria-level={b.level} className={`${H_CLASS[b.level - 1]} mt-1`} style={{ color }}>
                 <Inline text={b.text} color={color} />
               </div>
             );
           case "hr":
-            return <hr key={k} className="border-white/15" />;
+            return <hr key={k} className="border-ft-ink/15" />;
           case "quote":
             return (
               <blockquote key={k} style={{ borderColor: color }} className="border-l-2 pl-3 opacity-80 whitespace-pre-wrap">

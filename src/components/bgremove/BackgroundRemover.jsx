@@ -979,13 +979,13 @@ export default function BackgroundRemover({ theme, textTheme, gradients = [], ex
                   onClick={runAI}
                   disabled={busy}
                   style={{ backgroundColor: textTheme, color: theme }}
-                  className="flex h-11 items-center justify-center gap-2 rounded-[3px] text-sm font-bold hover:opacity-80 disabled:opacity-50"
+                  className="ft-grad flex h-11 items-center justify-center gap-2 rounded-[3px] text-sm font-bold hover:opacity-80 disabled:opacity-50"
                 >
                   {busy ? <IconLoader2 className="animate-spin" size={18} /> : <IconSparkles size={18} />}
                   {busy ? "Procesando…" : cached[mode] ? "Quitar fondo" : `Descargar modelo y quitar fondo`}
                 </button>
                 {status.state === "error" && status.source !== "sam" && (
-                  <p className="font-mono text-[11px] text-red-400">
+                  <p className="font-mono text-[11px] text-ft-danger">
                     {status.message?.slice(0, 160)}. Prueba con «IA personas» o «Quitar color».
                   </p>
                 )}
@@ -1034,7 +1034,7 @@ export default function BackgroundRemover({ theme, textTheme, gradients = [], ex
                 {!cached.sam && ` · la primera vez se descarga ${MODEL_INFO.sam.name} (~${MODEL_INFO.sam.size})`}
               </span>
               {status.state === "error" && status.source === "sam" && (
-                <p className="font-mono text-[11px] text-red-400">{status.message?.slice(0, 160)}</p>
+                <p className="font-mono text-[11px] text-ft-danger">{status.message?.slice(0, 160)}</p>
               )}
             </div>
 
@@ -1110,7 +1110,7 @@ export default function BackgroundRemover({ theme, textTheme, gradients = [], ex
                     type="button"
                     onClick={download}
                     style={{ backgroundColor: textTheme, color: theme }}
-                    className="flex h-11 items-center justify-center gap-2 rounded-[3px] text-sm font-bold hover:opacity-80"
+                    className="ft-grad flex h-11 items-center justify-center gap-2 rounded-[3px] text-sm font-bold hover:opacity-80"
                   >
                     <IconDownload size={18} /> DESCARGAR
                   </button>

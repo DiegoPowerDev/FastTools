@@ -292,7 +292,7 @@ function Slot({ t, index, now, textTheme, theme, onOpen, onToggle }) {
               <PixelIcon id={iconFor(t.name, routine)} size={56} className={cn("transition-transform duration-200 group-hover:scale-110", done && "opacity-60 grayscale")} />
               {/* contador de notas, como una pila de objetos */}
               {notes > 0 && (
-                <span className="absolute bottom-1 right-1 font-mono text-xs font-black leading-none text-white" style={{ textShadow: "1px 1px 0 #3f3f3f" }}>
+                <span className="absolute bottom-1 right-1 font-mono text-xs font-black leading-none text-ft-ink" style={{ textShadow: "1px 1px 0 #3f3f3f" }}>
                   {notes}
                 </span>
               )}

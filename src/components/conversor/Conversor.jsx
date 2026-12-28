@@ -635,7 +635,7 @@ export default function Conversor({ theme, textTheme, expanded: expandedProp = f
                     </span>
                   </div>
                   {unsupported && (
-                    <div className="mt-1 text-amber-300">
+                    <div className="mt-1 text-ft-warn">
                       ⚠ Este navegador no puede codificar {format.toUpperCase()}; se guardará como{" "}
                       {estimate.type.split("/")[1].toUpperCase()}.
                     </div>
@@ -647,7 +647,7 @@ export default function Conversor({ theme, textTheme, expanded: expandedProp = f
             <Button
               onClick={format === "URL" ? copyDataURL : download}
               style={{ color: theme, backgroundColor: textTheme }}
-              className="mt-auto hover:opacity-80 w-full font-bold"
+              className="ft-grad mt-auto hover:opacity-80 w-full font-bold"
             >
               {format === "URL" ? (
                 <>

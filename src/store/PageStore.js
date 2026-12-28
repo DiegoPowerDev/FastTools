@@ -19,6 +19,9 @@ export const pageStore = createStore(
       images: [],
       theme: "#000000",
       textTheme: "#b91c1c",
+      // Opcionales: vacío = automático (src/lib/palette.js)
+      accent2Theme: "",
+      inkTheme: "",
       backgroundType: "image",
       lastTaskId: 0,
       displayColors: true,
@@ -403,6 +406,15 @@ export const pageStore = createStore(
       },
       setTextTheme: (color) => {
         set({ textTheme: `#${color}` });
+      },
+      setAccent2Theme: (color) => {
+        set({ accent2Theme: color ? `#${color.replace("#", "")}` : "" });
+      },
+      setInkTheme: (color) => {
+        set({ inkTheme: color ? `#${color.replace("#", "")}` : "" });
+      },
+      setPalette: ({ theme, textTheme, accent2Theme = "", inkTheme = "" }) => {
+        set({ theme, textTheme, accent2Theme, inkTheme });
       },
       setTabs: (tab) => {
         const tabList = get().tabs;

@@ -10,6 +10,8 @@ export const PERSISTED_KEYS = [
   "images",
   "theme",
   "textTheme",
+  "accent2Theme",
+  "inkTheme",
   "displayColors",
   "displayLinks",
   "task",
@@ -101,6 +103,9 @@ export function createDefaultUserData(uid) {
     mobileBackground: "/background.webp",
     theme: "#b91c1c",
     textTheme: "#fafafa",
+    // Opcionales: vacío = automático (src/lib/palette.js)
+    accent2Theme: "",
+    inkTheme: "",
     displayColors: true,
     displayLinks: true,
     period: "all",

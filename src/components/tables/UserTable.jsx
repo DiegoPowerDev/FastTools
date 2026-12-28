@@ -115,6 +115,8 @@ export default function UserTable() {
     setTheme,
     setTextTheme,
     textTheme,
+    accent2Theme,
+    inkTheme,
     moveColor,
     moveLink,
     moveNotes,
@@ -149,6 +151,8 @@ export default function UserTable() {
       setTheme: s.setTheme,
       setTextTheme: s.setTextTheme,
       textTheme: s.textTheme,
+      accent2Theme: s.accent2Theme,
+      inkTheme: s.inkTheme,
       moveColor: s.moveColor,
       moveLink: s.moveLink,
       moveNotes: s.moveNotes,
@@ -184,7 +188,7 @@ export default function UserTable() {
       layout
       className={`${focus ? "" : "2xl:w-9/12"} w-full overflow-hidden grid grid-cols-1 md:grid-cols-2 items-start justify-center gap-y-4 md:gap-5 p-3 md:p-4 max-md:pb-28`}
     >
-      <ThemeVars theme={theme} textTheme={textTheme} />
+      <ThemeVars theme={theme} textTheme={textTheme} accent2Theme={accent2Theme} inkTheme={inkTheme} />
       <AnimatePresence mode="popLayout">
         {componentsArray.map((component, i) => (
           <motion.div

@@ -97,7 +97,7 @@ function LinkChip(props) {
       <TooltipContent side="top" className="max-w-[240px] text-center">
         <div className="font-semibold normal-case tracking-normal">{link.nombre || hostOf(link.link)}</div>
         <div className="text-[10px] opacity-60">{hostOf(link.link)}</div>
-        {props.down && <div className="mt-1 text-[10px] font-bold text-amber-300">⚠ No funciona: {props.down.reason}</div>}
+        {props.down && <div className="mt-1 text-[10px] font-bold text-ft-warn">⚠ No funciona: {props.down.reason}</div>}
       </TooltipContent>
     </Tooltip>
   );
@@ -128,7 +128,7 @@ const LinkChipBody = forwardRef(function LinkChipBody({ link, textTheme, showNam
       {filled && down && (
         <span
           aria-label={`Enlace caído: ${down.reason}`}
-          className="absolute -right-1 -top-1 z-10 flex h-4 w-4 items-center justify-center rounded-[3px] bg-amber-400 text-[11px] font-black leading-none text-black shadow"
+          className="absolute -right-1 -top-1 z-10 flex h-4 w-4 items-center justify-center rounded-[3px] bg-ft-warn text-[11px] font-black leading-none text-black shadow"
         >
           !
         </span>
@@ -312,7 +312,7 @@ export default function LinksBoard({ links = [], setLinks, moveLink, theme, text
                 onClick={recheck}
                 disabled={checking}
                 title="Volver a comprobar"
-                className="rounded-[2px] bg-amber-400 px-1 font-bold text-black disabled:opacity-60"
+                className="rounded-[2px] bg-ft-warn px-1 font-bold text-black disabled:opacity-60"
               >
                 {checking ? "comprobando…" : `⚠ ${downCount} ${downCount === 1 ? "caído" : "caídos"}`}
               </button>
@@ -417,7 +417,7 @@ export default function LinksBoard({ links = [], setLinks, moveLink, theme, text
           </DialogTitle>
           <DialogDescription className="sr-only">Editor de enlaces</DialogDescription>
           {downOf(current) && draft.link === current?.link && (
-            <div className="rounded-[4px] border border-amber-400/60 bg-amber-950/50 p-2 font-mono text-xs text-amber-200">
+            <div className="rounded-[4px] border border-ft-warn/60 bg-ft-warn/10 p-2 font-mono text-xs text-ft-warn">
               ⚠ Este enlace no funciona: {downOf(current).reason}. Revisa la URL o elimínalo.
             </div>
           )}
@@ -483,7 +483,7 @@ export default function LinksBoard({ links = [], setLinks, moveLink, theme, text
                 </Button>
               </>
             )}
-            <Button onClick={save} className="h-10 flex-1 font-bold" style={{ color: theme, backgroundColor: textTheme }}>
+            <Button onClick={save} className="ft-grad h-10 flex-1 font-bold" style={{ color: theme, backgroundColor: textTheme }}>
               <IconDeviceFloppy size={18} /> Guardar
             </Button>
           </div>

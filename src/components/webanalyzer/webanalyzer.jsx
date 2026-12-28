@@ -28,8 +28,8 @@ function TechStack({ stack = [], theme, textTheme }) {
   if (!list.length) {
     return (
       <div>
-        <div className="mb-1 text-[10px] uppercase tracking-widest text-white/40">Tecnologías</div>
-        <p className="text-white/50">No se reconoció ninguna tecnología (la página puede estar protegida o cargarse solo con JavaScript).</p>
+        <div className="mb-1 text-[10px] uppercase tracking-widest text-ft-ink/40">Tecnologías</div>
+        <p className="text-ft-ink/50">No se reconoció ninguna tecnología (la página puede estar protegida o cargarse solo con JavaScript).</p>
       </div>
     );
   }
@@ -39,10 +39,10 @@ function TechStack({ stack = [], theme, textTheme }) {
     .filter((g) => g.items.length);
   return (
     <div className="flex flex-col gap-2">
-      <div className="text-[10px] uppercase tracking-widest text-white/40">Tecnologías · {list.length}</div>
+      <div className="text-[10px] uppercase tracking-widest text-ft-ink/40">Tecnologías · {list.length}</div>
       {main.length > 0 && (
         <div className="rounded-[4px] px-3 py-2" style={{ border: `1px solid ${textTheme}`, boxShadow: `inset 0 0 18px -10px ${textTheme}` }}>
-          <div className="text-[10px] uppercase tracking-widest text-white/50">Construida con</div>
+          <div className="text-[10px] uppercase tracking-widest text-ft-ink/50">Construida con</div>
           <div className="mt-0.5 font-sans text-base font-bold" style={{ color: textTheme }}>
             {main.map((t) => (t.version ? `${t.name} ${t.version}` : t.name)).join(" · ")}
           </div>
@@ -51,7 +51,7 @@ function TechStack({ stack = [], theme, textTheme }) {
       <div className="flex flex-col gap-1.5">
         {groups.map((g) => (
           <div key={g.id} className="flex flex-wrap items-baseline gap-1">
-            <span className="w-full text-[10px] uppercase tracking-widest text-white/40 sm:w-36 sm:shrink-0">{g.label}</span>
+            <span className="w-full text-[10px] uppercase tracking-widest text-ft-ink/40 sm:w-36 sm:shrink-0">{g.label}</span>
             {g.items.map((t) => (
               <span
                 key={t.name}
@@ -120,7 +120,7 @@ function FontPreview({ url, textTheme }) {
       type="button"
       onClick={load}
       disabled={state === "loading"}
-      className="font-mono text-[11px] text-white/50 underline-offset-2 hover:text-white hover:underline"
+      className="font-mono text-[11px] text-ft-ink/50 underline-offset-2 hover:text-ft-ink hover:underline"
     >
       {state === "loading" ? "Cargando…" : state === "error" ? "Vista previa no disponible" : "Ver fuente"}
     </button>
@@ -130,8 +130,8 @@ function FontPreview({ url, textTheme }) {
 function Check2({ ok, children }) {
   return (
     <li className="flex items-start gap-2">
-      {ok ? <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-green-400" /> : <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />}
-      <span className={ok ? "text-white/80" : "text-white/60"}>{children}</span>
+      {ok ? <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ft-ok" /> : <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ft-danger" />}
+      <span className={ok ? "text-ft-ink/80" : "text-ft-ink/60"}>{children}</span>
     </li>
   );
 }
@@ -149,18 +149,18 @@ function Overview({ o, theme, textTheme }) {
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 font-mono text-xs">
       {/* Vista previa social */}
       <div className="rounded-[4px] border border-white/10 bg-black/50 overflow-hidden">
-        <div className="px-3 pt-2 text-[10px] uppercase tracking-widest text-white/40">Vista previa social</div>
+        <div className="px-3 pt-2 text-[10px] uppercase tracking-widest text-ft-ink/40">Vista previa social</div>
         <div className="m-3 rounded-[4px] border border-white/15 overflow-hidden bg-black">
           {og.image ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={og.image} alt="" className="w-full aspect-[1.91/1] object-cover bg-white/5" loading="lazy" />
           ) : (
-            <div className="w-full aspect-[1.91/1] flex items-center justify-center text-white/30">sin og:image</div>
+            <div className="w-full aspect-[1.91/1] flex items-center justify-center text-ft-ink/30">sin og:image</div>
           )}
           <div className="p-2 font-sans">
-            <div className="text-[11px] uppercase text-white/40">{og.siteName || host}</div>
-            <div className="font-semibold text-white line-clamp-1">{og.title || o.title || "Sin título"}</div>
-            <div className="text-white/60 line-clamp-2 text-xs">{og.description || o.description || "Sin descripción"}</div>
+            <div className="text-[11px] uppercase text-ft-ink/40">{og.siteName || host}</div>
+            <div className="font-semibold text-ft-ink line-clamp-1">{og.title || o.title || "Sin título"}</div>
+            <div className="text-ft-ink/60 line-clamp-2 text-xs">{og.description || o.description || "Sin descripción"}</div>
           </div>
         </div>
       </div>
@@ -186,7 +186,7 @@ function Overview({ o, theme, textTheme }) {
         <TechStack stack={o.stack} theme={theme} textTheme={textTheme} />
 
         <div>
-          <div className="mb-1 text-[10px] uppercase tracking-widest text-white/40">Checklist SEO</div>
+          <div className="mb-1 text-[10px] uppercase tracking-widest text-ft-ink/40">Checklist SEO</div>
           <ul className="flex flex-col gap-1">
             <Check2 ok={!!o.title && o.title.length <= 60}>
               Título {o.title ? `(${o.title.length} caracteres)` : "falta"}
@@ -206,7 +206,7 @@ function Overview({ o, theme, textTheme }) {
           </ul>
         </div>
 
-        <div className="text-white/50">
+        <div className="text-ft-ink/50">
           {o.links.total} enlaces ({o.links.internal} internos) · {o.scripts} scripts · {o.stylesheets} hojas de estilo
         </div>
       </div>
@@ -359,14 +359,14 @@ export default function WebAnalyzer({ theme, textTheme, expanded: expandedProp =
       </div>
 
       {data?.error && (
-        <div className="mx-3 rounded-[4px] border border-red-500/60 bg-red-950/50 p-3 font-mono text-xs text-red-300">
+        <div className="mx-3 rounded-[4px] border border-ft-danger/60 bg-ft-danger/10 p-3 font-mono text-xs text-ft-danger">
           ⚠ {data.error}
         </div>
       )}
 
       {!data && !loading && (
         <div className={cn(styles.scrollContainer, "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3")} style={{ "--theme": textTheme }}>
-          <div className="font-mono text-[11px] text-white/40">
+          <div className="font-mono text-[11px] text-ft-ink/40">
             SEO y vista previa social · stack tecnológico · imágenes, fuentes, videos y audio de cualquier página pública.
           </div>
           {recent.length > 0 && (
@@ -384,7 +384,7 @@ export default function WebAnalyzer({ theme, textTheme, expanded: expandedProp =
                       )}
                       <span className="min-w-0 leading-tight">
                         <span className="block truncate text-xs font-semibold">{r.title || r.url}</span>
-                        <span className="block truncate font-mono text-[10px] text-white/40">
+                        <span className="block truncate font-mono text-[10px] text-ft-ink/40">
                           {r.url} · {r.count} recursos
                         </span>
                       </span>
@@ -462,7 +462,7 @@ export default function WebAnalyzer({ theme, textTheme, expanded: expandedProp =
                             <Icon className="h-6 w-6 opacity-60" />
                           </div>
                         )}
-                        <p className="truncate font-mono text-[11px] text-white/80" title={r.url}>
+                        <p className="truncate font-mono text-[11px] text-ft-ink/80" title={r.url}>
                           {r.filename}
                         </p>
                         <div className="flex gap-1">
@@ -480,7 +480,7 @@ export default function WebAnalyzer({ theme, textTheme, expanded: expandedProp =
                     );
                   })}
                 </div>
-                {visible.length === 0 && <div className="py-8 text-center font-mono text-xs text-white/40">Nada coincide con “{query}”</div>}
+                {visible.length === 0 && <div className="py-8 text-center font-mono text-xs text-ft-ink/40">Nada coincide con “{query}”</div>}
               </>
             )}
           </div>

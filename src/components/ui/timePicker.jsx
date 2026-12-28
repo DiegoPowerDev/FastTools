@@ -69,6 +69,11 @@ export function TimePicker({ setNewDate, initial }) {
               selected={date}
               captionLayout="dropdown"
               locale={es}
+              // Con el desplegable de años, react-day-picker termina por defecto en
+              // diciembre del año actual: se abre el rango a los próximos 10 años
+              defaultMonth={date}
+              startMonth={new Date(Math.min(Date.now(), date?.getTime() ?? Date.now()))}
+              endMonth={new Date(new Date().getFullYear() + 10, 11)}
               disabled={{ before: new Date(new Date().setHours(0, 0, 0, 0)) }}
               onSelect={(date) => {
                 setDate(date);

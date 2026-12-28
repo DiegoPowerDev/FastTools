@@ -31,7 +31,7 @@ export default class ToolErrorBoundary extends Component {
       <div className="h-full w-full flex flex-col items-center justify-center gap-3 p-6 text-center bg-black/70">
         <IconAlertTriangle size={40} stroke={1.5} />
         <div className="ft-title uppercase">{this.props.name} falló</div>
-        <p className="font-mono text-xs text-white/60 max-w-sm break-words">
+        <p className="font-mono text-xs text-ft-ink/60 max-w-sm break-words">
           {String(this.state.error?.message || this.state.error).slice(0, 160)}
         </p>
         <button

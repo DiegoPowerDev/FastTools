@@ -46,16 +46,16 @@ export default function WelcomePanel({ onDismiss, onSignIn }) {
         <IconX size={20} />
       </button>
 
-      <p className="font-mono text-xs tracking-widest uppercase text-white/50">
+      <p className="font-mono text-xs tracking-widest uppercase text-ft-ink/50">
         Kit para desarrolladores
       </p>
       <h1
         id="welcome-title"
-        className="mt-2 text-3xl md:text-4xl font-extrabold tracking-tight text-white"
+        className="mt-2 text-3xl md:text-4xl font-extrabold tracking-tight text-ft-ink"
       >
         Tus herramientas de desarrollo, <span className="text-[color:var(--ft-text)]">a un clic.</span>
       </h1>
-      <p className="mt-3 max-w-2xl text-sm md:text-base text-white/70 leading-relaxed">
+      <p className="mt-3 max-w-2xl text-sm md:text-base text-ft-ink/70 leading-relaxed">
         Códigos QR, JWT, peticiones a APIs, selector de color, conversión de imágenes y más,
         en un espacio personalizable pensado para desarrolladores y diseñadores.
       </p>
@@ -74,7 +74,7 @@ export default function WelcomePanel({ onDismiss, onSignIn }) {
             <span className="ft-tool shrink-0 h-9 w-9 flex items-center justify-center font-mono text-sm">
               {i + 1}
             </span>
-            <span className="flex items-center gap-2 text-sm text-white/80 pt-1.5">
+            <span className="flex items-center gap-2 text-sm text-ft-ink/80 pt-1.5">
               <Icon size={18} className="shrink-0 text-[color:var(--ft-text)]" />
               {mobile ? (
                 <>

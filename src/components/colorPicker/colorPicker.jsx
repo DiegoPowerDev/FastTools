@@ -342,7 +342,7 @@ export default function ImageColorPicker({ theme, textTheme }) {
                     boxShadow: color ? `0 0 18px -4px ${color}` : undefined,
                   }}
                 />
-                <div className="font-mono text-[11px] uppercase tracking-widest text-white/50">
+                <div className="font-mono text-[11px] uppercase tracking-widest text-ft-ink/50">
                   {color ? "clic en un valor para copiarlo" : "haz clic en la imagen"}
                 </div>
               </div>
@@ -355,7 +355,7 @@ export default function ImageColorPicker({ theme, textTheme }) {
                     onClick={() => copyText(f.value)}
                     className="group flex items-center gap-2 rounded-[3px] bg-black/40 px-2 py-1.5 text-left font-mono text-xs hover:bg-black/70 disabled:opacity-40"
                   >
-                    <span className="w-8 text-white/40">{f.label}</span>
+                    <span className="w-8 text-ft-ink/40">{f.label}</span>
                     <span className="flex-1 truncate">{f.value ?? "—"}</span>
                     <IconCopy size={14} className="opacity-0 group-hover:opacity-70" />
                   </button>
@@ -364,7 +364,7 @@ export default function ImageColorPicker({ theme, textTheme }) {
 
               {recent.length > 0 && (
                 <div>
-                  <div className="mb-1 font-mono text-[10px] uppercase tracking-widest text-white/40">recientes</div>
+                  <div className="mb-1 font-mono text-[10px] uppercase tracking-widest text-ft-ink/40">recientes</div>
                   <div className="flex flex-wrap gap-1.5">
                     {recent.map((c) => (
                       <button

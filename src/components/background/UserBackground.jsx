@@ -40,6 +40,7 @@ function BackgroundVideo({ src, onFail }) {
   return (
     <div className="fixed inset-0 -z-10 pointer-events-none select-none overflow-hidden bg-black">
       <video
+        data-ft-bg
         ref={videoRef}
         key={src}
         src={src}
@@ -138,6 +139,7 @@ export default function UserBackgroundImage() {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
+        data-ft-bg
         key={rotated.url}
         src={rotated.url}
         alt=""
@@ -162,6 +164,7 @@ export default function UserBackgroundImage() {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
+        data-ft-bg
         key={src}
         src={src}
         alt=""
@@ -177,6 +180,7 @@ export default function UserBackgroundImage() {
         <source media="(max-width: 767px)" srcSet={mobileBackground} />
         <source media="(min-width: 768px)" srcSet={background} />
         <img
+        data-ft-bg
           src={background}
           alt=""
           decoding="async"

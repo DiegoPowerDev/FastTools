@@ -371,16 +371,16 @@ export default function Rest({
         <textarea
           id="header"
           rows={expanded ? 5 : 2}
-          style={fieldStyle}
+          style={{ ...fieldStyle, color: "var(--ft-ink)" }}
           value={headers}
           onChange={(e) => {
             setHeaders(e.target.value);
             validate(e.target.value, setHeadersError);
           }}
-          className={`placeholder:opacity-40 ${styles.scrollContainer} p-2 resize-none w-full rounded border font-mono text-sm ${headersError ? "border-red-500" : "border-transparent"}`}
+          className={`placeholder:opacity-40 ${styles.scrollContainer} p-2 resize-none w-full rounded border font-mono text-sm ${headersError ? "border-ft-danger" : "border-transparent"}`}
           placeholder='{"Authorization": "Bearer {{token}}"}'
         />
-        {headersError && <p className="text-red-400 text-xs font-mono truncate">⚠ {headersError}</p>}
+        {headersError && <p className="text-ft-danger text-xs font-mono truncate">⚠ {headersError}</p>}
       </div>
 
       {/* BODY */}
@@ -397,16 +397,16 @@ export default function Rest({
           id="body"
           rows={expanded ? 12 : 3}
           value={body}
-          style={fieldStyle}
+          style={{ ...fieldStyle, color: "var(--ft-ink)" }}
           onChange={(e) => {
             setBody(e.target.value);
             validate(e.target.value, setBodyError);
           }}
           disabled={!hasBody}
-          className={`placeholder:opacity-40 ${styles.scrollContainer} resize-none w-full p-2 rounded border font-mono text-sm disabled:opacity-20 ${bodyError ? "border-red-500" : "border-transparent"}`}
+          className={`placeholder:opacity-40 ${styles.scrollContainer} resize-none w-full p-2 rounded border font-mono text-sm disabled:opacity-20 ${bodyError ? "border-ft-danger" : "border-transparent"}`}
           placeholder='{"name": "Diego", "age": 32}'
         />
-        {bodyError && <p className="text-red-400 text-xs font-mono truncate">⚠ {bodyError}</p>}
+        {bodyError && <p className="text-ft-danger text-xs font-mono truncate">⚠ {bodyError}</p>}
       </div>
 
       <div className="flex gap-2">
@@ -415,7 +415,7 @@ export default function Rest({
           onClick={handleSend}
           disabled={loading}
           style={{ color: theme, backgroundColor: textTheme }}
-          className="flex-1 flex items-center justify-center gap-2 hover:opacity-80 p-2 rounded font-bold disabled:opacity-50"
+          className="ft-grad flex-1 flex items-center justify-center gap-2 hover:opacity-80 p-2 rounded font-bold disabled:opacity-50"
         >
           {loading && <IconLoader2 size={18} className="animate-spin" />}
           ENVIAR PETICIÓN
@@ -441,7 +441,7 @@ export default function Rest({
   const compactResponse = (
     <div style={{ border: `1px solid ${textTheme}35` }} className="flex min-h-[150px] flex-1 flex-col overflow-hidden rounded-[4px] bg-black/40">
       <div className="flex shrink-0 items-center gap-2 border-b border-white/10 px-2 py-1.5 font-mono text-[11px]">
-        <span className="uppercase tracking-widest text-white/40">Respuesta</span>
+        <span className="uppercase tracking-widest text-ft-ink/40">Respuesta</span>
         {response && !response.error && <StatusBadges response={response} />}
         {response && (
           <button
@@ -456,17 +456,17 @@ export default function Rest({
         )}
       </div>
       {loading ? (
-        <div className="flex flex-1 items-center justify-center gap-2 font-mono text-xs text-white/60">
+        <div className="flex flex-1 items-center justify-center gap-2 font-mono text-xs text-ft-ink/60">
           <IconLoader2 size={16} className="animate-spin" /> Esperando respuesta…
         </div>
       ) : response?.error ? (
-        <p className="ft-rise p-3 font-mono text-xs text-red-300">⚠ {response.error}</p>
+        <p className="ft-rise p-3 font-mono text-xs text-ft-danger">⚠ {response.error}</p>
       ) : response ? (
-        <pre className={`ft-rise ${styles.scrollContainer} min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-all p-2 font-mono text-[11px] text-white/80`}>
-          {bodyText ? (bodyText.length > 20000 ? `${bodyText.slice(0, 20000)}\n… (recortado: pulsa Ampliar)` : bodyText) : <span className="text-white/30">(cuerpo vacío)</span>}
+        <pre className={`ft-rise ${styles.scrollContainer} min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-all p-2 font-mono text-[11px] text-ft-ink/80`}>
+          {bodyText ? (bodyText.length > 20000 ? `${bodyText.slice(0, 20000)}\n… (recortado: pulsa Ampliar)` : bodyText) : <span className="text-ft-ink/30">(cuerpo vacío)</span>}
         </pre>
       ) : (
-        <div className="flex flex-1 items-center justify-center p-3 text-center font-mono text-[11px] text-white/35">
+        <div className="flex flex-1 items-center justify-center p-3 text-center font-mono text-[11px] text-ft-ink/35">
           Envía una petición para ver aquí el estado, el tiempo y el cuerpo de la respuesta
         </div>
       )}
@@ -542,12 +542,12 @@ export default function Rest({
         </DialogContent>
       </Dialog>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="w-[95vw] max-w-3xl max-h-[90dvh] bg-black border-white border-2 text-white flex flex-col">
+        <DialogContent className="w-[95vw] max-w-3xl max-h-[90dvh] bg-black border-white border-2 text-ft-ink flex flex-col">
           <DialogHeader>
             <DialogTitle className="text-center font-black" style={{ color: textTheme }}>
               Respuesta
             </DialogTitle>
-            <DialogDescription className="text-center font-mono text-xs text-white/40 truncate">
+            <DialogDescription className="text-center font-mono text-xs text-ft-ink/40 truncate">
               {method} {resolvedUrl}
             </DialogDescription>
           </DialogHeader>
@@ -613,8 +613,8 @@ function StatusBadges({ response }) {
       <span className="ft-rise rounded-[3px] px-1.5 py-0.5 font-bold text-black" style={{ backgroundColor: statusColor(response.status) }}>
         {response.status} {response.statusText}
       </span>
-      {response.ms !== undefined && <span className="text-white/60">{response.ms} ms</span>}
-      {response.size !== undefined && <span className="text-white/60">{formatBytes(response.size)}</span>}
+      {response.ms !== undefined && <span className="text-ft-ink/60">{response.ms} ms</span>}
+      {response.size !== undefined && <span className="text-ft-ink/60">{formatBytes(response.size)}</span>}
     </>
   );
 }
@@ -640,7 +640,7 @@ function ResponseView({ response, loading, pinned, onPin, onUnpin, codeRequest, 
         {response && !response.error && (
           <>
             <StatusBadges response={response} />
-            {response.contentType && <span className="max-w-[200px] truncate text-white/50">{response.contentType.split(";")[0]}</span>}
+            {response.contentType && <span className="max-w-[200px] truncate text-ft-ink/50">{response.contentType.split(";")[0]}</span>}
           </>
         )}
         {response && !response.error && (
@@ -667,7 +667,7 @@ function ResponseView({ response, loading, pinned, onPin, onUnpin, codeRequest, 
               aria-selected={tab === t}
               onClick={() => setTab(t)}
               style={tab === t ? { color: textTheme, borderColor: textTheme } : undefined}
-              className="border-b-2 border-transparent px-3 py-1 font-mono text-xs uppercase tracking-widest text-white/50"
+              className="border-b-2 border-transparent px-3 py-1 font-mono text-xs uppercase tracking-widest text-ft-ink/50"
             >
               {label}
               {t === "compare" && pinned && <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ backgroundColor: textTheme }} />}
@@ -676,7 +676,7 @@ function ResponseView({ response, loading, pinned, onPin, onUnpin, codeRequest, 
         </div>
         <div className="flex gap-1">
           {tab === "body" && (
-            <button type="button" onClick={() => setWrap((w) => !w)} aria-pressed={wrap} title="Ajustar líneas" aria-label="Ajustar líneas" className={`rounded-[3px] p-1.5 hover:bg-white/10 ${wrap ? "text-white" : "text-white/40"}`}>
+            <button type="button" onClick={() => setWrap((w) => !w)} aria-pressed={wrap} title="Ajustar líneas" aria-label="Ajustar líneas" className={`rounded-[3px] p-1.5 hover:bg-white/10 ${wrap ? "text-ft-ink" : "text-ft-ink/40"}`}>
               <IconTextWrap size={18} />
             </button>
           )}
@@ -686,7 +686,7 @@ function ResponseView({ response, loading, pinned, onPin, onUnpin, codeRequest, 
               title="Copiar"
               aria-label="Copiar"
               onClick={() => (tab === "body" ? copy(bodyText, "Cuerpo") : copy(JSON.stringify(response.headers ?? {}, null, 2), "Cabeceras"))}
-              className="rounded-[3px] p-1.5 text-white/70 hover:bg-white/10 hover:text-white"
+              className="rounded-[3px] p-1.5 text-ft-ink/70 hover:bg-white/10 hover:text-ft-ink"
             >
               <IconCopy size={18} />
             </button>
@@ -699,18 +699,18 @@ function ResponseView({ response, loading, pinned, onPin, onUnpin, codeRequest, 
       ) : tab === "compare" ? (
         <CompareView pinned={pinned} response={response} onUnpin={onUnpin} textTheme={textTheme} />
       ) : loading ? (
-        <div className="flex flex-1 items-center justify-center gap-2 font-mono text-sm text-white/60">
+        <div className="flex flex-1 items-center justify-center gap-2 font-mono text-sm text-ft-ink/60">
           <IconLoader2 className="animate-spin" /> Esperando respuesta…
         </div>
       ) : response?.error ? (
-        <div className="rounded-[4px] border border-red-500/50 bg-red-950/40 p-4 font-mono text-sm text-red-300">⚠ {response.error}</div>
+        <div className="rounded-[4px] border border-ft-danger/60 bg-ft-danger/10 p-4 font-mono text-sm text-ft-danger">⚠ {response.error}</div>
       ) : !response ? (
-        <div className="flex flex-1 items-center justify-center rounded-[4px] bg-black/30 p-3 text-center font-mono text-[11px] text-white/35">
+        <div className="flex flex-1 items-center justify-center rounded-[4px] bg-black/30 p-3 text-center font-mono text-[11px] text-ft-ink/35">
           Envía una petición (⌘/Ctrl + Enter) para ver aquí el estado, el tiempo y el cuerpo
         </div>
       ) : tab === "body" ? (
-        <pre style={{ color: textTheme }} className={`${box} md:text-sm ${wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"}`}>
-          {bodyText || <span className="text-white/30">(cuerpo vacío)</span>}
+        <pre style={{ color: "var(--ft-ink)" }} className={`${box} md:text-sm ${wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"}`}>
+          {bodyText || <span className="text-ft-ink/30">(cuerpo vacío)</span>}
         </pre>
       ) : (
         <div className={box}>
@@ -721,7 +721,7 @@ function ResponseView({ response, loading, pinned, onPin, onUnpin, codeRequest, 
                   <td className="py-1 pr-4 whitespace-nowrap" style={{ color: textTheme }}>
                     {k}
                   </td>
-                  <td className="py-1 break-all text-white/70">{v}</td>
+                  <td className="py-1 break-all text-ft-ink/70">{v}</td>
                 </tr>
               ))}
             </tbody>
@@ -735,7 +735,7 @@ function ResponseView({ response, loading, pinned, onPin, onUnpin, codeRequest, 
 function CodeView({ request, copy, textTheme, theme }) {
   const [lang, setLang] = useState("curl");
   if (!request) return <p className="py-6 text-center font-mono text-xs opacity-60">Escribe una URL para generar el código.</p>;
-  if (request.invalid) return <p className="py-6 text-center font-mono text-xs text-red-300">Corrige el JSON de las cabeceras para generar el código.</p>;
+  if (request.invalid) return <p className="py-6 text-center font-mono text-xs text-ft-danger">Corrige el JSON de las cabeceras para generar el código.</p>;
   const code = generateCode(request, lang);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
@@ -762,7 +762,7 @@ function CodeView({ request, copy, textTheme, theme }) {
           <IconCopy size={14} /> Copiar
         </button>
       </div>
-      <pre style={{ "--theme": textTheme }} className={`${styles.scrollContainer} min-h-[160px] flex-1 overflow-auto whitespace-pre rounded-[4px] bg-black/60 p-3 font-mono text-xs text-white/85`}>
+      <pre style={{ "--theme": textTheme }} className={`${styles.scrollContainer} min-h-[160px] flex-1 overflow-auto whitespace-pre rounded-[4px] bg-black/60 p-3 font-mono text-xs text-ft-ink/85`}>
         {code}
       </pre>
     </div>
@@ -777,7 +777,7 @@ function CompareView({ pinned, response, onUnpin, textTheme }) {
 
   if (!pinned) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[4px] bg-black/30 p-4 text-center font-mono text-[11px] text-white/50">
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-[4px] bg-black/30 p-4 text-center font-mono text-[11px] text-ft-ink/50">
         <IconPin size={22} />
         Pulsa <b>Fijar</b> en una respuesta y envía otra petición: aquí verás las diferencias línea a línea.
       </div>
@@ -788,16 +788,16 @@ function CompareView({ pinned, response, onUnpin, textTheme }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-        <span className="text-white/50">Fijada:</span>
+        <span className="text-ft-ink/50">Fijada:</span>
         <span className="rounded-[3px] px-1.5 py-0.5 font-bold text-black" style={{ backgroundColor: statusColor(pinned.status) }}>
           {pinned.status}
         </span>
-        <span className="min-w-0 max-w-[45%] truncate text-white/60" title={pinned.label}>
+        <span className="min-w-0 max-w-[45%] truncate text-ft-ink/60" title={pinned.label}>
           {pinned.label}
         </span>
         {lines && (
-          <span className="text-white/60">
-            <span className="text-green-400">+{added}</span> <span className="text-red-400">−{removed}</span>
+          <span className="text-ft-ink/60">
+            <span className="text-ft-ok">+{added}</span> <span className="text-ft-danger">−{removed}</span>
           </span>
         )}
         <button type="button" onClick={onUnpin} style={{ color: textTheme, outline: `1px solid ${textTheme}50` }} className="ml-auto flex items-center gap-1 rounded-[3px] px-2 py-0.5 font-bold uppercase hover:opacity-80">
@@ -805,13 +805,13 @@ function CompareView({ pinned, response, onUnpin, textTheme }) {
         </button>
       </div>
       {!lines ? (
-        <p className="flex flex-1 items-center justify-center rounded-[4px] bg-black/30 font-mono text-[11px] text-white/50">Envía otra petición para compararla con la fijada.</p>
+        <p className="flex flex-1 items-center justify-center rounded-[4px] bg-black/30 font-mono text-[11px] text-ft-ink/50">Envía otra petición para compararla con la fijada.</p>
       ) : added + removed === 0 ? (
-        <p className="flex flex-1 items-center justify-center rounded-[4px] bg-black/30 font-mono text-xs text-green-400">Las dos respuestas tienen el mismo cuerpo ✓</p>
+        <p className="flex flex-1 items-center justify-center rounded-[4px] bg-black/30 font-mono text-xs text-ft-ok">Las dos respuestas tienen el mismo cuerpo ✓</p>
       ) : (
         <div style={{ "--theme": textTheme }} className={`${styles.scrollContainer} min-h-[200px] flex-1 overflow-auto rounded-[4px] bg-black/60 py-2 font-mono text-[11px]`}>
           {lines.map((l, i) => (
-            <div key={i} className={`flex whitespace-pre ${l.t === "+" ? "bg-green-500/15 text-green-300" : l.t === "-" ? "bg-red-500/15 text-red-300" : "text-white/55"}`}>
+            <div key={i} className={`flex whitespace-pre ${l.t === "+" ? "bg-ft-ok/15 text-ft-ok" : l.t === "-" ? "bg-ft-danger/15 text-ft-danger" : "text-ft-ink/55"}`}>
               <span className="w-9 shrink-0 select-none pr-1 text-right opacity-40">{l.a ?? ""}</span>
               <span className="w-9 shrink-0 select-none pr-1 text-right opacity-40">{l.b ?? ""}</span>
               <span className="w-4 shrink-0 select-none text-center">{l.t}</span>

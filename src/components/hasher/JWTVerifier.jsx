@@ -136,7 +136,7 @@ export default function JWTVerifier({ theme, textTheme }) {
         <button
           onClick={handleVerify}
           style={{ color: theme, backgroundColor: textTheme }}
-          className="rounded p-2 font-bold w-full h-10 mt-2 hover:opacity-90"
+          className="ft-grad rounded p-2 font-bold w-full h-10 mt-2 hover:opacity-90"
         >
           VERIFICAR FIRMA
         </button>
@@ -208,7 +208,7 @@ export default function JWTVerifier({ theme, textTheme }) {
                       backgroundColor: theme,
                       border: `1px solid ${textTheme}`,
                     }}
-                    className="flex flex-col  justify-center gap-2 w-full md:w-80 h-[80vh] 2xl:h-[60vh] 2xl:w-[90vw] bg-black border-white border-2 text-white overflow-hidden"
+                    className="flex flex-col  justify-center gap-2 w-full md:w-80 h-[80vh] 2xl:h-[60vh] 2xl:w-[90vw] bg-black border-white border-2 text-ft-ink overflow-hidden"
                   >
                     <DialogHeader></DialogHeader>
                     <DialogTitle
@@ -249,7 +249,7 @@ export default function JWTVerifier({ theme, textTheme }) {
       {/* Estado: formato, tiempo y firma */}
       <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[11px]">
         {decodeError ? (
-          <span className="rounded-[3px] border border-red-500/60 bg-red-950/50 px-2 py-1 text-red-300">
+          <span className="rounded-[3px] border border-ft-danger/60 bg-ft-danger/10 px-2 py-1 text-ft-danger">
             ⚠ {decodeError}
           </span>
         ) : headerResult ? (
@@ -275,7 +275,7 @@ export default function JWTVerifier({ theme, textTheme }) {
             )}
           </>
         ) : (
-          <span className="text-white/40">Pega un token: se decodifica en tu navegador, no se envía nada.</span>
+          <span className="text-ft-ink/40">Pega un token: se decodifica en tu navegador, no se envía nada.</span>
         )}
       </div>
 
@@ -283,11 +283,11 @@ export default function JWTVerifier({ theme, textTheme }) {
         <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-1 font-mono text-[11px]">
           {TIME_CLAIMS.filter(([k]) => typeof payloadResult[k] === "number").map(([k, label]) => (
             <div key={k} className="rounded-[3px] bg-black/40 px-2 py-1">
-              <div className="text-white/40">
+              <div className="text-ft-ink/40">
                 {label} <span className="opacity-60">({k})</span>
               </div>
               <div>{new Date(payloadResult[k] * 1000).toLocaleString("es")}</div>
-              <div className="text-white/50">{relative(payloadResult[k])}</div>
+              <div className="text-ft-ink/50">{relative(payloadResult[k])}</div>
             </div>
           ))}
         </div>
@@ -300,7 +300,7 @@ export default function JWTVerifier({ theme, textTheme }) {
             style={{
               "--theme": textTheme,
               border: `1px solid ${textTheme}50`,
-              color: textTheme,
+              color: "var(--ft-ink)",
               background: theme,
             }}
             className={`p-2 rounded overflow-auto text-xs md:text-sm whitespace-pre-wrap break-all h-40 ${styles.scrollContainer}`}
@@ -314,7 +314,7 @@ export default function JWTVerifier({ theme, textTheme }) {
             style={{
               "--theme": textTheme,
               border: `1px solid ${textTheme}50`,
-              color: textTheme,
+              color: "var(--ft-ink)",
               background: theme,
             }}
             className={`p-2 rounded overflow-auto text-xs md:text-sm whitespace-pre-wrap break-all h-40 ${styles.scrollContainer}`}

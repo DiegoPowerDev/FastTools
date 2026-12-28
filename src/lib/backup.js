@@ -180,6 +180,9 @@ export function parseBackup(text, { mode, current }) {
   if (HEX.test(src.theme) && HEX.test(src.textTheme)) {
     data.theme = src.theme;
     data.textTheme = src.textTheme;
+    // Opcionales (copias antiguas no los traen): vacío = automático
+    data.accent2Theme = HEX.test(src.accent2Theme) ? src.accent2Theme : "";
+    data.inkTheme = HEX.test(src.inkTheme) ? src.inkTheme : "";
     summary.push("tema");
   }
 

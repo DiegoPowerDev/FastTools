@@ -14,6 +14,17 @@ export default {
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       colors: {
+        // Paleta del tema del usuario (src/lib/palette.js · ThemeVars)
+        ft: {
+          bg: "rgb(var(--ft-theme-rgb) / <alpha-value>)",
+          accent: "rgb(var(--ft-accent-rgb) / <alpha-value>)",
+          accent2: "rgb(var(--ft-accent-2-rgb) / <alpha-value>)",
+          ink: "rgb(var(--ft-ink-rgb) / <alpha-value>)",
+          muted: "rgb(var(--ft-muted-rgb) / <alpha-value>)",
+          ok: "rgb(var(--ft-ok-rgb) / <alpha-value>)",
+          warn: "rgb(var(--ft-warn-rgb) / <alpha-value>)",
+          danger: "rgb(var(--ft-danger-rgb) / <alpha-value>)",
+        },
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         card: {

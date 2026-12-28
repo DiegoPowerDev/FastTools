@@ -232,13 +232,13 @@ function Trend({ from, to, textTheme, big = false }) {
           <polygon points={`0,${H} ${line} ${W},${H}`} fill={textTheme} fillOpacity="0.1" />
           <polyline points={line} fill="none" stroke={textTheme} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           {cur && (
-            <line x1={x(hover)} x2={x(hover)} y1="0" y2={H} stroke="white" strokeOpacity="0.35" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+            <line x1={x(hover)} x2={x(hover)} y1="0" y2={H} stroke="var(--ft-accent-2)" strokeOpacity="0.6" strokeWidth="1" vectorEffect="non-scaling-stroke" />
           )}
         </svg>
         {cur && (
           <span
             className="pointer-events-none absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-black"
-            style={{ left: `${(x(hover) / W) * 100}%`, top: `${(y(cur.r) / H) * 100}%`, backgroundColor: textTheme }}
+            style={{ left: `${(x(hover) / W) * 100}%`, top: `${(y(cur.r) / H) * 100}%`, backgroundColor: "var(--ft-accent-2)" }}
           />
         )}
       </div>
@@ -307,7 +307,7 @@ function RatesTable({ from, list, to, amount, rates, codes, convert, onPick, onR
     v == null ? (
       <span className="opacity-30">—</span>
     ) : (
-      <span className={v >= 0 ? "text-emerald-400" : "text-red-400"}>
+      <span className={v >= 0 ? "text-ft-ok" : "text-ft-danger"}>
         {v >= 0 ? "▲" : "▼"} {Math.abs(v).toLocaleString("es", { maximumFractionDigits: 2 })}%
       </span>
     );
@@ -595,7 +595,7 @@ export default function CurrencyConverter({ theme, textTheme, expanded: expanded
                     type="button"
                     onClick={() => updatePrefs({ favs: favs.filter((x) => x !== c) })}
                     aria-label={`Quitar ${c} de favoritas`}
-                    className="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full bg-black text-white/80 group-hover:flex"
+                    className="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full bg-black text-ft-ink/80 group-hover:flex"
                   >
                     <XIcon size={10} weight="bold" />
                   </button>

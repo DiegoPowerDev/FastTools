@@ -188,7 +188,7 @@ export default function VideoOptimizer({ file, onCancel, onDone, theme, textThem
         )}
 
         {!mime && (
-          <p className="rounded-[4px] border border-amber-400/60 bg-amber-950/40 p-2 font-mono text-xs text-amber-200">
+          <p className="rounded-[4px] border border-ft-warn/60 bg-ft-warn/10 p-2 font-mono text-xs text-ft-warn">
             Este navegador no puede recodificar video. Prueba con Chrome, Edge o Firefox.
           </p>
         )}
@@ -258,7 +258,7 @@ export default function VideoOptimizer({ file, onCancel, onDone, theme, textThem
             {out && (
               <p className="opacity-80">
                 Salida: {out.w}×{out.h} · {fmtT(out.dur)} · sin audio · ≈ {mb(out.est)}
-                {out.est > MAX_UPLOAD && <span className="text-amber-300"> (supera 50 MB: baja la calidad o acorta)</span>}
+                {out.est > MAX_UPLOAD && <span className="text-ft-warn"> (supera 50 MB: baja la calidad o acorta)</span>}
               </p>
             )}
             <p className="opacity-50">Tarda lo mismo que dura el tramo (se reproduce en tiempo real).</p>
@@ -277,7 +277,7 @@ export default function VideoOptimizer({ file, onCancel, onDone, theme, textThem
         {result && (
           <p className="text-center font-mono text-xs">
             Listo: {mb(file.size)} → <b>{mb(result.size)}</b>
-            {result.size > MAX_UPLOAD && <span className="text-red-300"> · aún supera 50 MB</span>}
+            {result.size > MAX_UPLOAD && <span className="text-ft-danger"> · aún supera 50 MB</span>}
           </p>
         )}
 

@@ -8,6 +8,25 @@ html {
   /* Valores por defecto; ThemeVars los reemplaza con el tema del usuario */
   --ft-theme: #000000;
   --ft-text: #b91c1c;
+  /* Paleta ampliada (src/lib/palette.js): acento secundario, texto de lectura,
+     tonos derivados y estados */
+  --ft-accent: var(--ft-text);
+  --ft-accent-2: var(--ft-text);
+  --ft-ink: #fafafa;
+  --ft-muted: #a1a1aa;
+  --ft-tint: #0b0b0c;
+  --ft-line: #3f3f46;
+  --ft-ok: #22c55e;
+  --ft-warn: #f59e0b;
+  --ft-danger: #ef4444;
+  --ft-theme-rgb: 0 0 0;
+  --ft-accent-rgb: 185 28 28;
+  --ft-accent-2-rgb: 185 28 28;
+  --ft-ink-rgb: 250 250 250;
+  --ft-muted-rgb: 161 161 170;
+  --ft-ok-rgb: 34 197 94;
+  --ft-warn-rgb: 245 158 11;
+  --ft-danger-rgb: 239 68 68;
   --ft-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 @layer utilities {
@@ -147,7 +166,7 @@ html {
 
 @layer base {
   ::selection {
-    background: var(--ft-text);
+    background: var(--ft-accent-2);
     color: var(--ft-theme);
   }
   * {
@@ -193,7 +212,7 @@ html {
   .ft-card {
     --ft-surface: color-mix(in srgb, var(--ft-theme) 88%, #050507);
     background:
-      radial-gradient(120% 55% at 100% 0%, color-mix(in srgb, var(--ft-text) 10%, transparent), transparent 62%),
+      radial-gradient(120% 55% at 100% 0%, color-mix(in srgb, var(--ft-accent-2) 10%, transparent), transparent 62%),
       linear-gradient(180deg, color-mix(in srgb, var(--ft-text) 5%, var(--ft-surface)), var(--ft-surface) 28%);
   }
 
@@ -248,8 +267,8 @@ html {
     border-radius: inherit;
     --c: calc(var(--ft-corner) * 3.4);
     background:
-      linear-gradient(var(--ft-text) 0 0) top left / var(--c) 3px,
-      linear-gradient(var(--ft-text) 0 0) bottom right / calc(var(--c) * 0.45) 3px,
+      linear-gradient(90deg, var(--ft-text), var(--ft-accent-2)) top left / var(--c) 3px,
+      linear-gradient(var(--ft-accent-2) 0 0) bottom right / calc(var(--c) * 0.45) 3px,
       linear-gradient(var(--ft-text) 0 0) top left / 3px 14px;
     background-repeat: no-repeat;
     transition: --ft-corner 0.35s var(--ft-ease);
@@ -265,7 +284,7 @@ html {
     height: 5px;
     pointer-events: none;
     opacity: 0.55;
-    background: repeating-linear-gradient(-60deg, var(--ft-text) 0 2px, transparent 2px 6px);
+    background: repeating-linear-gradient(-60deg, var(--ft-accent-2) 0 2px, transparent 2px 6px);
     transition: opacity 0.3s var(--ft-ease);
   }
   .ft-card:hover::after {
@@ -295,9 +314,10 @@ html {
     height: 0.95em;
     margin-right: 0.7em;
     vertical-align: -0.08em;
-    background: currentColor;
+    /* Acento secundario solo si el usuario lo eligió (--ft-slash); si no, el color del título */
+    background: var(--ft-slash, currentColor);
     transform: skewX(-18deg);
-    box-shadow: 0 0 10px -1px currentColor;
+    box-shadow: 0 0 10px -1px var(--ft-slash, currentColor);
   }
 
   /* ---------- Botones de herramientas (arrastrables) ---------- */
@@ -668,7 +688,13 @@ html {
     content: "";
     flex: 1;
     height: 1px;
-    background: color-mix(in srgb, var(--ft-text) 35%, transparent);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--ft-text) 40%, transparent), color-mix(in srgb, var(--ft-accent-2) 35%, transparent));
+  }
+
+  /* Botón principal: degradado acento → acento 2 (con el acento 2 automático
+     es un color liso, como antes). Es una imagen de fondo estática: sin coste. */
+  .ft-grad {
+    background-image: linear-gradient(100deg, var(--ft-text) 20%, var(--ft-accent-2));
   }
 
   /* Panel de bienvenida */

@@ -527,12 +527,12 @@ export default function CameraStudio({ theme, textTheme, expanded = false, onTog
           <span key={countdown} className="ft-rise font-mono text-7xl font-bold tabular-nums">
             {countdown}
           </span>
-          <span className="font-mono text-xs uppercase tracking-widest text-white/60">Prepárate…</span>
+          <span className="font-mono text-xs uppercase tracking-widest text-ft-ink/60">Prepárate…</span>
         </div>
       )}
       {(rec.status === "recording" || rec.status === "paused") && (
         <span className="absolute left-2 top-2 flex items-center gap-2 rounded-[3px] bg-black/70 px-2 py-1 font-mono text-xs">
-          <span className={`h-2 w-2 rounded-full bg-red-500 ${rec.status === "recording" ? "shadow-[0_0_8px_#ef4444]" : "opacity-40"}`} />
+          <span className={`h-2 w-2 rounded-full bg-ft-danger ${rec.status === "recording" ? "shadow-[0_0_8px_rgb(var(--ft-danger-rgb))]" : "opacity-40"}`} />
           {rec.kind === "screen" ? "Grabando pantalla" : "Grabando cámara"}
         </span>
       )}

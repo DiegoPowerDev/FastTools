@@ -575,7 +575,7 @@ export default function ColorsBoard({ colors = [], setColors, moveColor, theme, 
                 <IconEraser size={18} />
               </Button>
             )}
-            <Button onClick={save} disabled={!draftOk} className="h-10 flex-1 font-bold" style={{ color: theme, backgroundColor: textTheme }}>
+            <Button onClick={save} disabled={!draftOk} className="ft-grad h-10 flex-1 font-bold" style={{ color: theme, backgroundColor: textTheme }}>
               <IconDeviceFloppy size={18} /> Guardar
             </Button>
           </div>
@@ -613,7 +613,7 @@ export default function ColorsBoard({ colors = [], setColors, moveColor, theme, 
                   COPIAR
                 </button>
               </div>
-              <pre style={{ "--theme": textTheme }} className={`max-h-32 overflow-auto rounded-[4px] bg-black/50 p-2 font-mono text-[11px] text-white/80 ${styles.scrollContainer}`}>
+              <pre style={{ "--theme": textTheme }} className={`max-h-32 overflow-auto rounded-[4px] bg-black/50 p-2 font-mono text-[11px] text-ft-ink/80 ${styles.scrollContainer}`}>
                 {code}
               </pre>
             </div>

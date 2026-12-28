@@ -168,7 +168,7 @@ export default function JWTGenerator({ theme, textTheme }) {
       <div className="">
         <textarea
           style={{
-            color: textTheme,
+            color: "var(--ft-ink)",
             outline: `1px solid ${textTheme}50`,
             "--theme": textTheme,
             backgroundColor: theme,
@@ -300,7 +300,7 @@ export default function JWTGenerator({ theme, textTheme }) {
           backgroundColor: textTheme,
           outline: `1px solid ${textTheme}50`,
         }}
-        className="rounded p-2 h-10 font-bold hover:opacity-90"
+        className="ft-grad rounded p-2 h-10 font-bold hover:opacity-90"
       >
         GENERAR TOKEN
       </button>
@@ -313,7 +313,7 @@ export default function JWTGenerator({ theme, textTheme }) {
             style={{
               "--theme": textTheme,
               outline: `1px solid ${textTheme}50`,
-              color: textTheme,
+              color: "var(--ft-ink)",
               backgroundColor: theme,
             }}
             className={`font-bold p-2 w-full h-10 items-center rounded overflow-auto text-xs break-all ${styles.scrollContainer}`}
@@ -351,7 +351,7 @@ export default function JWTGenerator({ theme, textTheme }) {
               <button
                 onClick={generateRSAKeys}
                 style={{ color: theme, backgroundColor: textTheme }}
-                className="p-2 rounded h-10 font-semibold hover:opacity-80"
+                className="ft-grad p-2 rounded h-10 font-semibold hover:opacity-80"
               >
                 GENERAR CLAVES RSA
               </button>
@@ -373,7 +373,7 @@ export default function JWTGenerator({ theme, textTheme }) {
                   style={{
                     "--theme": textTheme,
                     outline: `1px solid ${textTheme}`,
-                    color: textTheme,
+                    color: "var(--ft-ink)",
                     backgroundColor: theme,
                   }}
                   value={publicKey}
@@ -399,7 +399,7 @@ export default function JWTGenerator({ theme, textTheme }) {
                   style={{
                     "--theme": textTheme,
                     outline: `1px solid ${textTheme}`,
-                    color: textTheme,
+                    color: "var(--ft-ink)",
                     backgroundColor: theme,
                   }}
                   placeholder="Clave privada (PKCS8)"

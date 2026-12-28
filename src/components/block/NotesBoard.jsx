@@ -161,7 +161,7 @@ function ExplorerTile({ kind, name, meta, note, favorite, textTheme, index, onOp
           style={{ color: textTheme }}
           className={`absolute right-1 top-1 rounded-[3px] p-1 transition-opacity hover:bg-white/10 ${favorite ? "opacity-100" : "opacity-0 focus-visible:opacity-100 group-hover:opacity-70"}`}
         >
-          {favorite ? <IconStarFilled size={14} /> : <IconStar size={14} />}
+          {favorite ? <IconStarFilled size={14} className="text-ft-accent2" /> : <IconStar size={14} />}
         </button>
       )}
     </div>
@@ -465,7 +465,7 @@ export default function NotesBoard({
         className={`flex shrink-0 items-center gap-1.5 overflow-x-auto border-b px-3 py-2 ${styles.scrollContainer}`}
         aria-label="Carpetas favoritas"
       >
-        <IconStarFilled size={14} className="shrink-0 opacity-70" aria-hidden />
+        <IconStarFilled size={14} className="shrink-0 text-ft-accent2" aria-hidden />
         {favorites.length ? (
           favorites.map((f) => {
             const active = folder === f;
@@ -522,7 +522,7 @@ export default function NotesBoard({
               title={favorites.includes(folder) ? "Quitar de favoritas" : "Marcar como favorita"}
               className={smallBtn}
             >
-              {favorites.includes(folder) ? <IconStarFilled size={16} /> : <IconStar size={16} />}
+              {favorites.includes(folder) ? <IconStarFilled size={16} className="text-ft-accent2" /> : <IconStar size={16} />}
             </button>
           </>
         )}
@@ -834,7 +834,7 @@ export default function NotesBoard({
                   value={draft.content}
                   {...hist.bind}
                   placeholder={"Escribe lo que quieras… admite Markdown:\n# Título  **negrita**  `código`\n```js\nconsole.log(\"hola\")\n```"}
-                  style={{ "--theme": textTheme, color: textTheme, border: `1px solid ${textTheme}60` }}
+                  style={{ "--theme": textTheme, color: "var(--ft-ink)", border: `1px solid ${textTheme}60` }}
                   className={`resize-y min-h-[160px] text-sm leading-relaxed ${styles.scrollContainer}`}
                 />
                 <span className="pointer-events-none absolute bottom-2 right-3 font-mono text-[10px] opacity-50">{draft.content.length}</span>
@@ -876,7 +876,7 @@ export default function NotesBoard({
                   </Button>
                 )}
                 <span className="hidden md:inline flex-1 text-right font-mono text-[10px] opacity-50">⌘/Ctrl + S para guardar</span>
-                <Button onClick={save} className="h-10 flex-1 md:flex-none md:w-40 font-bold" style={{ color: theme, backgroundColor: textTheme }}>
+                <Button onClick={save} className="ft-grad h-10 flex-1 md:flex-none md:w-40 font-bold" style={{ color: theme, backgroundColor: textTheme }}>
                   <IconDeviceFloppy size={18} /> Guardar
                 </Button>
               </div>

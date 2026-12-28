@@ -14,6 +14,7 @@ Estas reglas no se rompen al hacer cambios.
 - Tipografías: Geist (`font-display`, interfaz) y Geist Mono (`font-mono`, inputs y datos). Modernas, no retro.
 - Sistema de diseño en `src/app/globals.css` (clases `ft-card`, `ft-panel`, `ft-title`, `ft-tool`, `ft-drop`, `ft-logo`).
 - Todo componente nuevo debe respetar el tema activo: usar `var(--ft-theme)` / `var(--ft-text)` (los publica `ThemeVars`), no colores fijos.
+- Paleta ampliada (`src/lib/palette.js`, la publica `ThemeVars`): `--ft-accent-2` (acento secundario), `--ft-ink` (texto de lectura), `--ft-muted`, `--ft-tint`, `--ft-line` y estados `--ft-ok` / `--ft-warn` / `--ft-danger`. Se guardan `accent2Theme` e `inkTheme`; vacíos = automático (acento 2 = acento, lectura = legible derivado), así los temas antiguos se ven igual. En Tailwind: `text-ft-ink`, `text-ft-muted`, `text-ft-accent2`, `bg-ft-danger/15`, `border-ft-warn/60`… (admiten `/opacidad`). Texto largo (textareas, salidas, Markdown) en `ink`; títulos, botones y bordes en el acento; estados con `ft-ok`/`ft-warn`/`ft-danger` (no `text-red-400` fijos); detalles secundarios (favoritos, segunda serie, badges) en `accent2`. Botones principales con la clase `ft-grad` (degradado acento → acento 2; liso si el acento 2 es automático). «Tema desde el fondo» (`ThemePresets`) lee el fondo visible marcado con `data-ft-bg` (`src/lib/imagePalette.js`) y crea temas con `themesFromClusters`.
 
 ## 2b. Rendimiento (fondos de video)
 - Nada de `filter`, `backdrop-filter` ni animaciones infinitas sobre o junto al video de fondo.

@@ -203,7 +203,7 @@ export default function NotesWriter({ notes, setNotes, folders, favorites, addFo
                   {isOpen ? <IconChevronDown size={13} className="shrink-0 opacity-60" /> : <IconChevronRight size={13} className="shrink-0 opacity-60" />}
                   {f === NO_FOLDER ? <IconFileText size={14} className="shrink-0 opacity-70" /> : <IconFolderFilled size={14} className="shrink-0" />}
                   <span className="truncate">{label}</span>
-                  {favorites.includes(f) && <IconStarFilled size={10} className="shrink-0 opacity-70" aria-label="Favorita" />}
+                  {favorites.includes(f) && <IconStarFilled size={10} className="shrink-0 text-ft-accent2" aria-label="Favorita" />}
                   <span className="ml-auto pl-1 opacity-50">{items.length}</span>
                 </button>
                 {f !== NO_FOLDER && (
@@ -291,7 +291,7 @@ export default function NotesWriter({ notes, setNotes, folders, favorites, addFo
         aria-label="Contenido"
         spellCheck
         placeholder={"Escribe aquí… admite Markdown:\n# Título\n**negrita**  *cursiva*  `código`\n- [ ] tarea"}
-        style={{ "--theme": textTheme, color: textTheme }}
+        style={{ "--theme": textTheme, color: "var(--ft-ink)" }}
         className={`min-h-0 flex-1 resize-none rounded-[4px] bg-black/40 p-3 font-mono text-sm leading-relaxed outline-none placeholder:opacity-30 focus:shadow-[0_0_0_1px_var(--ft-text)] ${focusMode ? "text-base leading-loose" : ""} ${styles.scrollContainer}`}
       />
       <div className="flex items-center gap-3 font-mono text-[10px] opacity-80">
@@ -381,7 +381,7 @@ export default function NotesWriter({ notes, setNotes, folders, favorites, addFo
               Descartar
             </Button>
             <Button
-              className="h-10 font-bold"
+              className="ft-grad h-10 font-bold"
               style={{ backgroundColor: textTheme, color: theme }}
               onClick={() => {
                 const a = pending;

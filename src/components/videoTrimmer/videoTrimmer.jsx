@@ -549,13 +549,13 @@ export default function VideoTrimmer({ theme, textTheme, expanded: expandedProp 
           <span className="font-mono text-[11px] opacity-80" title="Peso aproximado del archivo final">
             {FORMATS.find((f) => f.id === prefs.format)?.label} · ≈ {estimate ? fmtBytes(estimate.est) : "—"}
           </span>
-          <Button style={{ backgroundColor: textTheme, color: theme }} onClick={exportVideo} disabled={!canRun} className="ml-auto h-10 px-4 font-bold transition-transform active:scale-95">
+          <Button style={{ backgroundColor: textTheme, color: theme }} onClick={exportVideo} disabled={!canRun} className="ft-grad ml-auto h-10 px-4 font-bold transition-transform active:scale-95">
             <IconDownload size={18} />
             {segments.length > 1 ? `Exportar ${segments.length} tramos` : "Exportar"}
           </Button>
         </div>
       )}
-      {!supported && <p className="font-mono text-[10px] text-yellow-400">Este navegador no permite exportar video. Usa Chrome, Edge, Opera o Safari 16.4 o posterior.</p>}
+      {!supported && <p className="font-mono text-[10px] text-ft-warn">Este navegador no permite exportar video. Usa Chrome, Edge, Opera o Safari 16.4 o posterior.</p>}
     </div>
   );
 
@@ -807,7 +807,7 @@ export default function VideoTrimmer({ theme, textTheme, expanded: expandedProp 
                   {segments.length ? "Selección" : "Duración del recorte"}: <b className="tabular-nums">{formatTime(clipLength)}</b>
                   <span className="opacity-50"> / {formatTime(duration)}</span>
                 </span>
-                {prefs.format === "gif" && (segments.length ? segTotal : clipLength) > 15 && <span className="text-yellow-400">⚠ GIF largo: pesará mucho</span>}
+                {prefs.format === "gif" && (segments.length ? segTotal : clipLength) > 15 && <span className="text-ft-warn">⚠ GIF largo: pesará mucho</span>}
               </div>
 
               {!expanded && showSettings && <div className="rounded-[6px] border border-white/10 p-2.5">{settingsPanel}</div>}

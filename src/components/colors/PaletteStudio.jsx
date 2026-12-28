@@ -245,7 +245,7 @@ export default function PaletteStudio({ base, saved, onCopy, onSaveColors, theme
             </span>
           ))}
         </div>
-        <pre className={`max-h-48 overflow-auto rounded-[4px] bg-black/60 p-2 font-mono text-[11px] text-white/80 ${styles.scrollContainer}`}>{code}</pre>
+        <pre className={`max-h-48 overflow-auto rounded-[4px] bg-black/60 p-2 font-mono text-[11px] text-ft-ink/80 ${styles.scrollContainer}`}>{code}</pre>
       </section>
     </div>
   );

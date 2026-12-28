@@ -181,8 +181,8 @@ const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
       <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 grid-rows-[auto_1fr] md:grid-rows-1">
         {/* Pantalla + historial */}
         <div className="bg-black h-full min-h-0 flex flex-col">
-          <div className="flex justify-between gap-2 px-4 pt-2 md:pt-3 font-mono text-[11px] uppercase tracking-widest text-white/40">
-            {error ? <span className="text-red-400">⚠ {error}</span> : <span className="hidden md:inline">resultado</span>}
+          <div className="flex justify-between gap-2 px-4 pt-2 md:pt-3 font-mono text-[11px] uppercase tracking-widest text-ft-ink/40">
+            {error ? <span className="text-ft-danger">⚠ {error}</span> : <span className="hidden md:inline">resultado</span>}
             {/* En móvil la expresión va aquí para ahorrar altura */}
             <span
               style={{ color: error ? "#f87171" : textTheme }}
@@ -209,14 +209,14 @@ const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
 
           <div className="hidden md:flex flex-col gap-0.5 px-2 pb-2 mt-auto min-h-0 overflow-y-auto">
             {history.length > 0 && (
-              <div className="flex items-center justify-between px-2 pb-1 font-mono text-[10px] uppercase tracking-widest text-white/30">
+              <div className="flex items-center justify-between px-2 pb-1 font-mono text-[10px] uppercase tracking-widest text-ft-ink/30">
                 <span>historial · {history.length}</span>
                 <button
                   type="button"
                   onClick={() => saveHistory([])}
                   aria-label="Borrar historial"
                   title="Borrar historial"
-                  className="rounded-[3px] p-1 hover:bg-white/10 hover:text-white"
+                  className="rounded-[3px] p-1 hover:bg-white/10 hover:text-ft-ink"
                 >
                   <IconTrash size={13} />
                 </button>
@@ -232,7 +232,7 @@ const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
                   setInput(String(h.value));
                 }}
                 title="Usar este resultado"
-                className="ft-rise flex shrink-0 justify-between gap-3 rounded-[3px] px-2 py-1 font-mono text-xs text-white/50 hover:bg-white/5 hover:text-white"
+                className="ft-rise flex shrink-0 justify-between gap-3 rounded-[3px] px-2 py-1 font-mono text-xs text-ft-ink/50 hover:bg-white/5 hover:text-ft-ink"
               >
                 <span className="truncate">{pretty(h.expr)}</span>
                 <span style={{ color: textTheme }} className="shrink-0">
@@ -253,7 +253,7 @@ const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
               style={{ color: error ? "#f87171" : textTheme }}
               className="font-mono text-xl md:text-2xl whitespace-nowrap"
             >
-              {input ? pretty(input) : <span className="text-white/30">0</span>}
+              {input ? pretty(input) : <span className="text-ft-ink/30">0</span>}
             </span>
           </div>
 
@@ -312,7 +312,7 @@ const Calculator = ({ theme = "#3b82f6", textTheme = "#ffffff" }) => {
               aria-label="borrar"
               style={{ ...cell, color: "white" }}
               onClick={backspace}
-              className={`${keyClass} bg-red-600 flex items-center justify-center`}
+              className={`${keyClass} bg-ft-danger flex items-center justify-center`}
             >
               <IconBackspace size={26} />
             </button>

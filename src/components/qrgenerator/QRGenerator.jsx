@@ -556,7 +556,7 @@ export default function QRGenerator({ theme, textTheme, expanded: expandedProp =
               style={{ visibility: payload ? "visible" : "hidden" }}
             />
             {!payload && (
-              <div className="absolute inset-0 flex items-center justify-center text-center font-mono text-xs text-white/50">
+              <div className="absolute inset-0 flex items-center justify-center text-center font-mono text-xs text-ft-ink/50">
                 Completa los campos
                 <br />
                 para generar un QR
@@ -564,7 +564,7 @@ export default function QRGenerator({ theme, textTheme, expanded: expandedProp =
             )}
           </div>
           {colorWarning && payload && (
-            <p className="max-w-full text-center font-mono text-[10px] text-amber-300">⚠ {colorWarning}</p>
+            <p className="max-w-full text-center font-mono text-[10px] text-ft-warn">⚠ {colorWarning}</p>
           )}
           <div className="flex shrink-0 flex-wrap items-center justify-center gap-1.5">
             <Button

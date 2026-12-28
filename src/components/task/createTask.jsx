@@ -208,7 +208,7 @@ export default function CreateTask({ open, setOpen, initialName = "", initialFre
                 <Textarea
                   placeholder="Detalles, enlaces, pasos… (opcional)"
                   rows={5}
-                  style={{ ...field, "--theme": textTheme }}
+                  style={{ ...field, "--theme": textTheme, color: "var(--ft-ink)" }}
                   className={cn(styles.scrollContainer, "resize-none font-normal")}
                   value={descrition}
                   onChange={(e) => setDescrition(e.target.value)}
@@ -296,7 +296,7 @@ export default function CreateTask({ open, setOpen, initialName = "", initialFre
             type="submit"
             disabled={busy}
             style={{ color: theme, backgroundColor: textTheme }}
-            className="ft-tool mx-auto flex h-12 w-full items-center justify-center gap-2 font-bold uppercase tracking-wider transition-transform duration-150 active:scale-[0.98] disabled:opacity-60 md:w-2/3"
+            className="ft-grad ft-tool mx-auto flex h-12 w-full items-center justify-center gap-2 font-bold uppercase tracking-wider transition-transform duration-150 active:scale-[0.98] disabled:opacity-60 md:w-2/3"
           >
             {busy && <IconLoader2 size={18} className="animate-spin" />}
             {busy ? "Creando…" : "Crear tarea"}

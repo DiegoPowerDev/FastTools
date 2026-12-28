@@ -249,7 +249,7 @@ export default function Websocket({ theme, textTheme, socketApi, setsocketApi })
           />
           <span>{open ? "Conectado" : status === "connecting" ? "Conectando…" : "Desconectado"}</span>
           {logs.length > 0 && (
-            <span className="text-white/40">
+            <span className="text-ft-ink/40">
               · {counts.in || 0} recibidos · {counts.out || 0} enviados
             </span>
           )}
@@ -270,19 +270,19 @@ export default function Websocket({ theme, textTheme, socketApi, setsocketApi })
         className={`min-h-[200px] flex-1 overflow-y-auto rounded-[4px] bg-black/60 p-2 font-mono text-xs ${styles.scrollContainer}`}
       >
         {logs.length === 0 ? (
-          <p className="p-1 text-white/40">
-            Prueba <span className="text-white/70">wss://echo.websocket.org</span> : todo lo que envíes vuelve.
+          <p className="p-1 text-ft-ink/40">
+            Prueba <span className="text-ft-ink/70">wss://echo.websocket.org</span> : todo lo que envíes vuelve.
           </p>
         ) : (
           logs.map((l) => (
             <div key={l.id} className="flex gap-2 border-b border-white/5 py-1">
-              <span className="shrink-0 text-white/30">{l.t}</span>
+              <span className="shrink-0 text-ft-ink/30">{l.t}</span>
               <span className="w-8 shrink-0 font-bold" style={{ color: KIND[l.kind].color }}>
                 {KIND[l.kind].tag}
               </span>
               <div className="min-w-0 flex-1">
-                {l.label && <span className="mr-2 rounded-[2px] bg-white/10 px-1 text-white/70">{l.label}</span>}
-                <span className="whitespace-pre-wrap break-words text-white/85">{l.text}</span>
+                {l.label && <span className="mr-2 rounded-[2px] bg-white/10 px-1 text-ft-ink/70">{l.label}</span>}
+                <span className="whitespace-pre-wrap break-words text-ft-ink/85">{l.text}</span>
               </div>
             </div>
           ))
