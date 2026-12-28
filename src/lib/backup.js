@@ -2,6 +2,7 @@
 // El archivo se valida campo por campo antes de aplicarse: un archivo dañado
 // o de otra versión nunca deja el store en un estado inválido.
 import { PERSISTED_KEYS, migrateUserData } from "@/store/defaults";
+import { normalizeAdaptive, persistedValue } from "@/store/liveTheme";
 
 export const BACKUP_APP = "fasttools";
 export const BACKUP_VERSION = 1;
@@ -30,7 +31,8 @@ export function buildBackup(state, mode) {
   const data = {};
   for (const key of PERSISTED_KEYS) {
     if (key in state && typeof state[key] !== "function") {
-      data[key] = toSerializable(state[key]);
+      // Con el tema adaptativo activo se exporta el tema elegido, no el del fondo
+      data[key] = toSerializable(persistedValue(state, key));
     }
   }
   return {
@@ -183,6 +185,7 @@ export function parseBackup(text, { mode, current }) {
     // Opcionales (copias antiguas no los traen): vacío = automático
     data.accent2Theme = HEX.test(src.accent2Theme) ? src.accent2Theme : "";
     data.inkTheme = HEX.test(src.inkTheme) ? src.inkTheme : "";
+    if (src.adaptiveTheme) data.adaptiveTheme = normalizeAdaptive(src.adaptiveTheme);
     summary.push("tema");
   }
 

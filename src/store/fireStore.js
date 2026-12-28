@@ -3,6 +3,7 @@ import { useStore } from "zustand";
 import { doc, onSnapshot, setDoc, updateDoc } from "firebase/firestore";
 import { db, auth } from "@/firebase/config";
 import { authFetch } from "@/lib/authFetch";
+import { THEME_KEYS, applyLiveTheme, manualTheme, normalizeAdaptive, persistedValue } from "@/store/liveTheme";
 import {
   PERSISTED_KEYS,
   createDefaultUserData,
@@ -75,13 +76,22 @@ export const fireStore = createStore((set, get) => {
     moveNotes: (from, to) =>
       setAndSave({ notes: arrayMove(get().notes, from, to) }),
 
-    setTheme: (color) => setAndSave({ theme: `#${color}` }),
-    setTextTheme: (color) => setAndSave({ textTheme: `#${color}` }),
+    // Cambios de tema a mano (si el tema adaptativo estaba activo, se desactiva)
+    setTheme: (color) => setAndSave(manualTheme(get(), { theme: `#${color}` })),
+    setTextTheme: (color) => setAndSave(manualTheme(get(), { textTheme: `#${color}` })),
     // Acento secundario y texto de lectura: "" = automático
-    setAccent2Theme: (color) => setAndSave({ accent2Theme: color ? `#${color.replace("#", "")}` : "" }),
-    setInkTheme: (color) => setAndSave({ inkTheme: color ? `#${color.replace("#", "")}` : "" }),
+    setAccent2Theme: (color) => setAndSave(manualTheme(get(), { accent2Theme: color ? `#${color.replace("#", "")}` : "" })),
+    setInkTheme: (color) => setAndSave(manualTheme(get(), { inkTheme: color ? `#${color.replace("#", "")}` : "" })),
     // Un tema completo de una vez (una sola escritura)
-    setPalette: ({ theme, textTheme, accent2Theme = "", inkTheme = "" }) => setAndSave({ theme, textTheme, accent2Theme, inkTheme }),
+    setPalette: ({ theme, textTheme, accent2Theme = "", inkTheme = "" }) => setAndSave(manualTheme(get(), { theme, textTheme, accent2Theme, inkTheme })),
+    // Tema adaptativo al fondo: la preferencia se guarda; los colores no
+    _themeBase: null,
+    setAdaptiveTheme: (value) => {
+      const adaptiveTheme = normalizeAdaptive({ ...get().adaptiveTheme, ...value });
+      setAndSave({ adaptiveTheme });
+      if (adaptiveTheme.mode === "off") applyLiveTheme(set, get, null);
+    },
+    applyLiveTheme: (palette) => applyLiveTheme(set, get, palette),
 
     loadUserData: () => {
       const uid = auth.currentUser?.uid;
@@ -114,7 +124,21 @@ export const fireStore = createStore((set, get) => {
           const updates = {};
           for (const key of PERSISTED_KEYS) {
             if (!(key in data) || isDirty(key)) continue;
-            if (!same(data[key], current[key])) updates[key] = data[key];
+            if (!same(data[key], persistedValue(current, key))) updates[key] = data[key];
+          }
+          // Con el tema adaptativo activo, un tema que llega de otro dispositivo
+          // reemplaza el tema guardado (no los colores que se ven ahora)
+          if (current._themeBase) {
+            const base = { ...current._themeBase };
+            let touched = false;
+            for (const k of THEME_KEYS) {
+              if (k in updates) {
+                base[k] = updates[k];
+                delete updates[k];
+                touched = true;
+              }
+            }
+            if (touched) updates._themeBase = base;
           }
 
           if (firstSnapshot) {
@@ -171,7 +195,8 @@ export const fireStore = createStore((set, get) => {
       }
 
       const state = get();
-      const data = Object.fromEntries(keys.map((k) => [k, state[k]]));
+      // El tema adaptado al fondo no se guarda: se guarda el elegido por el usuario
+      const data = Object.fromEntries(keys.map((k) => [k, persistedValue(state, k)]));
       keys.forEach((k) => inFlightKeys.add(k));
       try {
         await updateDoc(doc(db, "stores", uid), data);
@@ -195,6 +220,8 @@ export const fireStore = createStore((set, get) => {
 
     // Aplica un backup ya validado (lib/backup.js) y lo guarda de inmediato.
     importData: async (partial) => {
+      // Una copia con tema reemplaza el tema guardado (y deja de adaptar el actual)
+      if ("theme" in partial && get()._themeBase) set({ _themeBase: null });
       const saved = setAndSave(partial);
       await get().flushSave();
       await saved;

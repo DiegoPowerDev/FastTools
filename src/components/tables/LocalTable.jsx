@@ -2,6 +2,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import dynamic from "next/dynamic";
 import ThemeVars from "@/components/ThemeVars";
+import { useAdaptiveTheme } from "@/hooks/useAdaptiveTheme";
 import ToolErrorBoundary from "@/components/ToolErrorBoundary";
 import { TOOL_NAMES } from "@/lib/tools";
 import { toolAnchorId } from "@/components/toolbars/MobileShell";
@@ -107,6 +108,8 @@ export default function LocalTable() {
     textTheme,
     accent2Theme,
     inkTheme,
+    adaptiveTheme,
+    applyLiveTheme,
     displayColors,
     setDisplayColors,
     displayLinks,
@@ -128,6 +131,8 @@ export default function LocalTable() {
     apiEnv,
     setApiEnv,
   } = usePageStore();
+  // Tema adaptativo al fondo (si está activado)
+  useAdaptiveTheme(adaptiveTheme, applyLiveTheme);
   // La bienvenida depende de localStorage: se muestra solo tras montar
   // para no causar diferencias entre el HTML del servidor y el cliente.
   const [mounted, setMounted] = useState(false);

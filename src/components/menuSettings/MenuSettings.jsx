@@ -31,6 +31,8 @@ export default function MenuSettings() {
     setAccent2Theme,
     setInkTheme,
     setPalette,
+    adaptiveTheme,
+    setAdaptiveTheme,
     setBackground,
     setMobileBackground,
     mobileBackground,
@@ -94,6 +96,8 @@ export default function MenuSettings() {
             accent2Theme={accent2Theme}
             inkTheme={inkTheme}
             setPalette={setPalette}
+            adaptiveTheme={adaptiveTheme}
+            setAdaptiveTheme={setAdaptiveTheme}
           />
           <ThemeEditor
             colors={colors}

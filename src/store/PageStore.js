@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 
 import { useStore } from "zustand";
 import { DEFAULT_API_ENV, SLOT_MINIMUMS, extendSlots, retireRecorder } from "@/store/defaults";
+import { DEFAULT_ADAPTIVE, THEME_KEYS, applyLiveTheme, manualTheme, normalizeAdaptive } from "@/store/liveTheme";
 
 const arrayMove = (arr, from, to) => {
   const next = [...arr];
@@ -22,6 +23,9 @@ export const pageStore = createStore(
       // Opcionales: vacío = automático (src/lib/palette.js)
       accent2Theme: "",
       inkTheme: "",
+      // Tema adaptativo al fondo (src/store/liveTheme.js); _themeBase no se guarda
+      adaptiveTheme: DEFAULT_ADAPTIVE,
+      _themeBase: null,
       backgroundType: "image",
       lastTaskId: 0,
       displayColors: true,
@@ -337,7 +341,7 @@ export const pageStore = createStore(
       onboarded: false,
       setOnboarded: () => set({ onboarded: true }),
       // Aplica un backup ya validado (lib/backup.js)
-      importData: (partial) => set(partial),
+      importData: (partial) => set("theme" in partial ? { ...partial, _themeBase: null } : partial),
       setHeaderArea: (updater) => {
         set((state) => ({
           headerArea:
@@ -401,21 +405,28 @@ export const pageStore = createStore(
       setMobileBackground: (mobileBackground) => {
         set({ mobileBackground });
       },
+      // Cambios a mano: si el tema adaptativo estaba activo, se desactiva
       setTheme: (color) => {
-        set({ theme: `#${color}` });
+        set(manualTheme(get(), { theme: `#${color}` }));
       },
       setTextTheme: (color) => {
-        set({ textTheme: `#${color}` });
+        set(manualTheme(get(), { textTheme: `#${color}` }));
       },
       setAccent2Theme: (color) => {
-        set({ accent2Theme: color ? `#${color.replace("#", "")}` : "" });
+        set(manualTheme(get(), { accent2Theme: color ? `#${color.replace("#", "")}` : "" }));
       },
       setInkTheme: (color) => {
-        set({ inkTheme: color ? `#${color.replace("#", "")}` : "" });
+        set(manualTheme(get(), { inkTheme: color ? `#${color.replace("#", "")}` : "" }));
       },
       setPalette: ({ theme, textTheme, accent2Theme = "", inkTheme = "" }) => {
-        set({ theme, textTheme, accent2Theme, inkTheme });
+        set(manualTheme(get(), { theme, textTheme, accent2Theme, inkTheme }));
       },
+      setAdaptiveTheme: (value) => {
+        const adaptiveTheme = normalizeAdaptive({ ...get().adaptiveTheme, ...value });
+        set({ adaptiveTheme });
+        if (adaptiveTheme.mode === "off") applyLiveTheme(set, get, null);
+      },
+      applyLiveTheme: (palette) => applyLiveTheme(set, get, palette),
       setTabs: (tab) => {
         const tabList = get().tabs;
         const updatedTabList = { ...tabList, [tab]: !tabList[tab] };
@@ -472,7 +483,13 @@ export const pageStore = createStore(
     {
       name: "pagestorage",
       // El estado del modal de login no se guarda: nunca debe reabrirse solo
-      partialize: ({ authenticate, ...rest }) => rest,
+      // El tema adaptado al fondo no se guarda: se guarda el elegido (_themeBase)
+      partialize: ({ authenticate, _themeBase, ...rest }) => {
+        if (!_themeBase) return rest;
+        const saved = { ...rest };
+        for (const k of THEME_KEYS) saved[k] = _themeBase[k];
+        return saved;
+      },
       merge: (persisted, current) => {
         const next = { ...current, ...persisted, authenticate: false };
         // Herramientas nuevas: se agregan (desactivadas) al header de

@@ -27,6 +27,8 @@ export default function MenuSettingsBasic({
   const setAccent2Theme = usePageStore((s) => s.setAccent2Theme);
   const setInkTheme = usePageStore((s) => s.setInkTheme);
   const setPalette = usePageStore((s) => s.setPalette);
+  const adaptiveTheme = usePageStore((s) => s.adaptiveTheme);
+  const setAdaptiveTheme = usePageStore((s) => s.setAdaptiveTheme);
   const restMinutes = usePageStore((s) => s.restMinutes);
   const setRestMinutes = usePageStore((s) => s.setRestMinutes);
   const [isDesktop, setIsDesktop] = useState(false);
@@ -52,6 +54,8 @@ export default function MenuSettingsBasic({
             accent2Theme={accent2Theme}
             inkTheme={inkTheme}
             setPalette={setPalette}
+            adaptiveTheme={adaptiveTheme}
+            setAdaptiveTheme={setAdaptiveTheme}
           />
           <ThemeEditor
             colors={colors}

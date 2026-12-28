@@ -4,15 +4,21 @@
 export const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
 export const rgbHex = ([r, g, b]) => [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
 
+// Aleatorio con semilla: el mismo fondo da siempre el mismo tema
+export function seededRandom(seed = 1) {
+  let s = seed >>> 0 || 1;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+
 // k-means++ sobre una muestra de píxeles; devuelve [{ rgb, share }] de mayor a menor
-export function kmeans(pixels, k) {
+export function kmeans(pixels, k, random = Math.random) {
   if (!pixels.length) return [];
-  const centers = [pixels[Math.floor(Math.random() * pixels.length)]];
+  const centers = [pixels[Math.floor(random() * pixels.length)]];
   while (centers.length < k) {
     const d = pixels.map((p) => Math.min(...centers.map((c) => dist2(p, c))));
     const total = d.reduce((s, v) => s + v, 0);
     if (!total) break;
-    let r = Math.random() * total;
+    let r = random() * total;
     let idx = 0;
     while ((r -= d[idx]) > 0 && idx < d.length - 1) idx++;
     centers.push(pixels[idx]);
@@ -83,6 +89,54 @@ export async function samplePixels(src) {
     img.src = src;
   });
   return pixelsOf(img, img.naturalWidth, img.naturalHeight);
+}
+
+// Varios fotogramas del mismo video (un solo elemento que va saltando).
+// onFrame(pixels, time) por cada uno; se puede cancelar con signal.
+export async function sampleVideoFrames(src, count, onFrame, signal) {
+  const video = document.createElement("video");
+  video.crossOrigin = "anonymous";
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "auto";
+  const once = (ev) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("No se pudo leer el video de fondo")), 20000);
+      const ok = () => (clearTimeout(timer), video.removeEventListener("error", bad), resolve());
+      const bad = () => (clearTimeout(timer), video.removeEventListener(ev, ok), reject(new Error("No se pudo leer el video de fondo")));
+      video.addEventListener(ev, ok, { once: true });
+      video.addEventListener("error", bad, { once: true });
+    });
+  try {
+    const meta = once("loadedmetadata");
+    video.src = src;
+    await meta;
+    let duration = video.duration;
+    // Algunos videos (p. ej. WebM grabados) no traen la duración: se averigua
+    // saltando al final
+    if (!Number.isFinite(duration)) {
+      const seeked = once("seeked");
+      video.currentTime = 1e7;
+      await seeked;
+      duration = Number.isFinite(video.duration) ? video.duration : video.currentTime;
+    }
+    duration = Number.isFinite(duration) ? duration : 0;
+    const n = Math.max(1, Math.min(count, Math.floor(duration / 2) || 1));
+    for (let i = 0; i < n; i++) {
+      if (signal?.aborted) return duration;
+      const t = n === 1 ? Math.min(1, duration / 2) : ((i + 0.5) * duration) / n;
+      const seeked = once("seeked");
+      video.currentTime = t;
+      await seeked;
+      onFrame(pixelsOf(video, video.videoWidth, video.videoHeight), t);
+      // Respiro entre fotogramas para no trabar la interfaz
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    return duration;
+  } finally {
+    video.removeAttribute("src");
+    video.load();
+  }
 }
 
 // Un fotograma del video (en el segundo indicado). Solo descarga lo necesario.

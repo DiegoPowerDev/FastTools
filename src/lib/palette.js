@@ -140,6 +140,54 @@ export function themesFromClusters(clusters) {
   }).slice(0, 3);
 }
 
+// Estilos del tema adaptativo → nombre de la variante de themesFromClusters
+export const ADAPTIVE_STYLES = { fondo: "Del fondo", intenso: "Intenso", invertido: "Invertido" };
+export function pickThemeStyle(themes, style) {
+  return themes.find((t) => t.name === ADAPTIVE_STYLES[style]) || themes[0] || null;
+}
+
+// Cuánto cambia una paleta respecto a otra (0 = igual; ~0,1 = cambio visible)
+const labOf = (hex) => {
+  const [L, C, H] = rgbToOklch(hex);
+  return [L, C * Math.cos((H * Math.PI) / 180), C * Math.sin((H * Math.PI) / 180)];
+};
+// Mezcla perceptual (OKLab) de dos colores: t = 0 → a, t = 1 → b
+export function mixOklab(a, b, t) {
+  // Un color inválido (vacío, #fff, rgb()…) daría #NaNNaNNaN: los estilos en
+  // línea lo ignoran y el elemento queda blanco. Se usa el otro tal cual.
+  a = normHex(a);
+  b = normHex(b);
+  if (!a || !b) return b || a || "#000000";
+  const [x, y] = [labOf(a), labOf(b)];
+  const L = x[0] + (y[0] - x[0]) * t;
+  const A = x[1] + (y[1] - x[1]) * t;
+  const B = x[2] + (y[2] - x[2]) * t;
+  return oklchToHex(L, Math.hypot(A, B), ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360);
+}
+/** Paleta intermedia entre dos temas (para transiciones graduales) */
+/** ¿Paleta completa y válida? (lo que se puede aplicar sin riesgo) */
+export const isPalette = (p) => !!p && isHex(p.theme) && isHex(p.text) && isHex(p.accent2) && (!p.ink || isHex(p.ink));
+
+export function mixPalette(a, b, t) {
+  if (!isPalette(a)) return b;
+  return {
+    theme: mixOklab(a.theme, b.theme, t),
+    text: mixOklab(a.text, b.text, t),
+    accent2: mixOklab(a.accent2, b.accent2, t),
+    ink: t < 0.5 ? a.ink || "" : b.ink || "",
+  };
+}
+
+export function paletteDistance(a, b) {
+  if (!a || !b) return Infinity;
+  return Math.max(
+    ...["theme", "text", "accent2"].map((k) => {
+      const [x, y] = [labOf(a[k]), labOf(b[k])];
+      return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+    }),
+  );
+}
+
 /** Texto de lectura automático: neutro teñido con el acento y muy legible */
 export function autoInk(bg, accent) {
   const dark = luminance(bg) < 0.18;

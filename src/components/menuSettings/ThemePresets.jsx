@@ -29,7 +29,20 @@ const same = (a, b) => (a || "").toLowerCase() === (b || "").toLowerCase();
 export const isPresetActive = (p, { theme, textTheme, accent2Theme, inkTheme }) =>
   same(theme, p.theme) && same(textTheme, p.text) && ((same(accent2Theme, p.accent2) && same(inkTheme, p.ink)) || (!accent2Theme && !inkTheme));
 
-export default function ThemePresets({ theme, textTheme, accent2Theme, inkTheme, setPalette }) {
+const MODES = [
+  ["off", "No", "El tema solo cambia cuando lo eliges tú"],
+  ["change", "Al cambiar el fondo", "Al poner otra imagen o video (o al rotar el fondo) el tema toma sus colores"],
+  ["live", "En vivo (video)", "Con un video de fondo, los colores cambian con las escenas; con imagen, como «al cambiar el fondo»"],
+];
+const STYLES = [
+  ["fondo", "Del fondo", "El tono dominante y sus colores más vivos"],
+  ["intenso", "Intenso", "Fondo de las tarjetas teñido con el color del fondo"],
+  ["invertido", "Invertido", "Los dos acentos intercambiados"],
+];
+
+export default function ThemePresets({ theme, textTheme, accent2Theme, inkTheme, setPalette, adaptiveTheme, setAdaptiveTheme }) {
+  const adaptive = adaptiveTheme || { mode: "off", style: "fondo" };
+  const chip = (on) => (on ? { backgroundColor: textTheme, color: theme } : { color: textTheme, outline: `1px solid ${textTheme}40` });
   const current = { theme, textTheme, accent2Theme, inkTheme };
   const [fromBg, setFromBg] = useState(null); // null | "busy" | [temas]
 
@@ -70,6 +83,34 @@ export default function ThemePresets({ theme, textTheme, accent2Theme, inkTheme,
         {Array.isArray(fromBg) &&
           fromBg.map((p) => <PresetButton key={p.name + p.text} p={p} active={isPresetActive(p, current)} setPalette={setPalette} compact />)}
       </div>
+
+      {setAdaptiveTheme && (
+        <div className="mt-3 flex flex-col gap-2 rounded-[4px] p-2 font-mono text-[11px]" style={{ color: textTheme, outline: `1px solid ${textTheme}30` }} role="group" aria-label="Tema adaptativo al fondo">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="w-28 shrink-0 opacity-70">Adaptar al fondo</span>
+            {MODES.map(([v, l, h]) => (
+              <button key={v} type="button" title={h} aria-pressed={adaptive.mode === v} onClick={() => setAdaptiveTheme({ mode: v })} style={chip(adaptive.mode === v)} className="rounded-[3px] px-2 py-1">
+                {l}
+              </button>
+            ))}
+          </div>
+          {adaptive.mode !== "off" && (
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="w-28 shrink-0 opacity-70">Estilo</span>
+              {STYLES.map(([v, l, h]) => (
+                <button key={v} type="button" title={h} aria-pressed={adaptive.style === v} onClick={() => setAdaptiveTheme({ style: v })} style={chip(adaptive.style === v)} className="rounded-[3px] px-2 py-1">
+                  {l}
+                </button>
+              ))}
+            </div>
+          )}
+          <p className="text-[10px] leading-relaxed opacity-60">
+            {adaptive.mode === "off"
+              ? "Haz que los colores del tema sigan a tu fondo de pantalla automáticamente."
+              : "Tu tema guardado no cambia: si eliges un tema o un color a mano, el modo adaptativo se desactiva."}
+          </p>
+        </div>
+      )}
     </section>
   );
 }

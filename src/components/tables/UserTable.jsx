@@ -2,6 +2,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import dynamic from "next/dynamic";
 import ThemeVars from "@/components/ThemeVars";
+import { useAdaptiveTheme } from "@/hooks/useAdaptiveTheme";
 import ToolErrorBoundary from "@/components/ToolErrorBoundary";
 import { TOOL_NAMES } from "@/lib/tools";
 import { toolAnchorId } from "@/components/toolbars/MobileShell";
@@ -117,6 +118,8 @@ export default function UserTable() {
     textTheme,
     accent2Theme,
     inkTheme,
+    adaptiveTheme,
+    applyLiveTheme,
     moveColor,
     moveLink,
     moveNotes,
@@ -153,6 +156,8 @@ export default function UserTable() {
       textTheme: s.textTheme,
       accent2Theme: s.accent2Theme,
       inkTheme: s.inkTheme,
+      adaptiveTheme: s.adaptiveTheme,
+      applyLiveTheme: s.applyLiveTheme,
       moveColor: s.moveColor,
       moveLink: s.moveLink,
       moveNotes: s.moveNotes,
@@ -172,6 +177,8 @@ export default function UserTable() {
       setApiEnv: s.setApiEnv,
     }))
   );
+  // Tema adaptativo al fondo (si está activado)
+  useAdaptiveTheme(adaptiveTheme, applyLiveTheme);
 
   // Modo foco: solo si la herramienta ampliada está activa (al cerrarla se olvida)
   const [focus, toggleExpanded] = useExpandedTools(toolbarArea);

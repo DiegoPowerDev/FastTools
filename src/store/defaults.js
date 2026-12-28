@@ -12,6 +12,7 @@ export const PERSISTED_KEYS = [
   "textTheme",
   "accent2Theme",
   "inkTheme",
+  "adaptiveTheme",
   "displayColors",
   "displayLinks",
   "task",
@@ -106,6 +107,8 @@ export function createDefaultUserData(uid) {
     // Opcionales: vacío = automático (src/lib/palette.js)
     accent2Theme: "",
     inkTheme: "",
+    // Tema adaptativo al fondo (src/store/liveTheme.js)
+    adaptiveTheme: { mode: "off", style: "fondo" },
     displayColors: true,
     displayLinks: true,
     period: "all",
