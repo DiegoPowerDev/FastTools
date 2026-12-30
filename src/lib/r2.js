@@ -61,3 +61,19 @@ export async function deletePrefix(Prefix) {
     ContinuationToken = list.IsTruncated ? list.NextContinuationToken : undefined;
   } while (ContinuationToken);
 }
+
+// Archivos de un prefijo en orden alfabético (hasta 1000): [{ key, size }]
+export async function listKeys(Prefix) {
+  const list = await r2.send(new ListObjectsV2Command({ Bucket: Bucket(), Prefix }));
+  return (list.Contents || []).map((o) => ({ key: o.Key, size: o.Size || 0 }));
+}
+
+// Contenido de un archivo o null si no existe
+export async function getOrNull(Key) {
+  try {
+    return await getBuffer(Key);
+  } catch (e) {
+    if (e?.name === "NoSuchKey" || e?.$metadata?.httpStatusCode === 404) return null;
+    throw e;
+  }
+}

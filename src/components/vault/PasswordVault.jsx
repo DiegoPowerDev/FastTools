@@ -34,7 +34,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "../ui/button";
 import { useFireStore } from "@/store/fireStore";
-import { decryptVault, deriveKey, encryptVault, generatePassword, isVaultBlob, newSalt, strength } from "@/lib/vaultCrypto";
+import { decryptVault, deriveKey, encryptVault, isVaultBlob, newSalt, strength } from "@/lib/vaultCrypto";
+import PasswordGenerator from "./PasswordGenerator";
 import styles from "../style.module.css";
 
 const AUTO_LOCK_MS = 5 * 60 * 1000;
@@ -166,6 +167,7 @@ export default function PasswordVault({ theme, textTheme }) {
   const [editing, setEditing] = useState(null); // { kind, item }
   const [toDelete, setToDelete] = useState(null); // { kind, item }
   const [changeOpen, setChangeOpen] = useState(false);
+  const [genOpen, setGenOpen] = useState(false); // generador suelto
   const [noteOf, setNoteOf] = useState(null); // contraseña cuya nota se muestra
   const rootRef = useRef(null);
 
@@ -175,6 +177,7 @@ export default function PasswordVault({ theme, textTheme }) {
     setRevealed(new Set());
     setEditing(null);
     setNoteOf(null);
+    setGenOpen(false);
     if (msg) toast(msg, { icon: "🔒", id: "vault-lock" });
   }, []);
   const expire = useCallback(() => lock("Baúl bloqueado por inactividad"), [lock]);
@@ -344,6 +347,16 @@ export default function PasswordVault({ theme, textTheme }) {
                 className="h-7 w-32 rounded-[3px] bg-black/40 pl-7 pr-2 font-mono text-xs placeholder:opacity-40"
               />
             </label>
+            <button
+              type="button"
+              onClick={() => setGenOpen(true)}
+              aria-label="Abrir el generador de contraseñas"
+              title="Generador de contraseñas"
+              style={{ color: textTheme, outline: `1px solid ${textTheme}40` }}
+              className="flex h-7 w-7 items-center justify-center rounded-[3px] hover:bg-white/10 active:scale-90"
+            >
+              <DiceFiveIcon size={17} weight="duotone" />
+            </button>
             <button
               type="button"
               onClick={() => setEditing({ kind: tab, item: null })}
@@ -529,6 +542,8 @@ export default function PasswordVault({ theme, textTheme }) {
         <ItemEditor
           kind={editing.kind}
           item={editing.item}
+          initialPassword={editing.password}
+          onCopy={(v) => copySecret(v, "Contraseña")}
           theme={theme}
           textTheme={textTheme}
           onClose={() => setEditing(null)}
@@ -543,6 +558,23 @@ export default function PasswordVault({ theme, textTheme }) {
           }}
         />
       )}
+
+      <Dialog open={genOpen} onOpenChange={setGenOpen}>
+        <DialogContent style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }} className="w-[95vw] max-w-md gap-3">
+          <DialogTitle className="ft-title uppercase">Generador</DialogTitle>
+          <DialogDescription className="sr-only">Genera contraseñas, UUID y tokens</DialogDescription>
+          <PasswordGenerator
+            theme={theme}
+            textTheme={textTheme}
+            onCopy={(v) => copySecret(v, "Clave")}
+            useLabel="Guardar en el baúl"
+            onUse={(password) => {
+              setGenOpen(false);
+              setEditing({ kind: "passwords", item: null, password });
+            }}
+          />
+        </DialogContent>
+      </Dialog>
 
       <ChangeMaster open={changeOpen} onOpenChange={setChangeOpen} onSubmit={changeMaster} theme={theme} textTheme={textTheme} />
 
@@ -676,14 +708,15 @@ function MasterForm({ mode, onSubmit, theme, textTheme }) {
 }
 
 /* ---------- editor de elementos ---------- */
-function ItemEditor({ kind, item, onSave, onDelete, onClose, theme, textTheme }) {
+function ItemEditor({ kind, item, initialPassword = "", onCopy, onSave, onDelete, onClose, theme, textTheme }) {
   const isPw = kind === "passwords";
   const [draft, setDraft] = useState(() =>
     isPw
-      ? { id: item?.id ?? uid8(), name: item?.name ?? "", url: item?.url ?? "", user: item?.user ?? "", password: item?.password ?? "", note: item?.note ?? "" }
+      ? { id: item?.id ?? uid8(), name: item?.name ?? "", url: item?.url ?? "", user: item?.user ?? "", password: item?.password ?? initialPassword, note: item?.note ?? "" }
       : { id: item?.id ?? uid8(), service: item?.service ?? "", note: item?.note ?? "", codesText: (item?.codes ?? []).map((c) => c.code).join("\n") }
   );
   const [show, setShow] = useState(!item);
+  const [genOpen, setGenOpen] = useState(false);
   const set = (k, v) => setDraft((d) => ({ ...d, [k]: v }));
   const st = strength(draft.password);
   const field = { color: textTheme, outline: `1px solid ${textTheme}60`, backgroundColor: theme };
@@ -707,7 +740,7 @@ function ItemEditor({ kind, item, onSave, onDelete, onClose, theme, textTheme })
 
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }} className="w-[95vw] max-w-md gap-3">
+      <DialogContent style={{ color: textTheme, backgroundColor: theme, border: `1px solid ${textTheme}` }} className="max-h-[92dvh] w-[95vw] max-w-md gap-3 overflow-y-auto">
         <DialogTitle className="text-center font-bold" style={{ color: textTheme }}>
           {item ? "Editar" : "Nuevo"} {isPw ? "acceso" : "juego de códigos"}
         </DialogTitle>
@@ -735,19 +768,32 @@ function ItemEditor({ kind, item, onSave, onDelete, onClose, theme, textTheme })
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    set("password", generatePassword(20));
-                    setShow(true);
-                  }}
+                  onClick={() => setGenOpen((v) => !v)}
+                  aria-expanded={genOpen}
                   aria-label="Generar contraseña segura"
                   title="Generar contraseña segura"
-                  style={field}
+                  style={genOpen ? { backgroundColor: textTheme, color: theme } : field}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded"
                 >
                   <DiceFiveIcon size={18} weight="duotone" />
                 </button>
               </div>
-              {draft.password && (
+              {genOpen && (
+                <div className="ft-rise rounded-[4px] p-3" style={{ outline: `1px solid ${textTheme}40` }}>
+                  <PasswordGenerator
+                    theme={theme}
+                    textTheme={textTheme}
+                    onCopy={onCopy}
+                    useLabel="Usar esta"
+                    onUse={(v) => {
+                      set("password", v);
+                      setShow(true);
+                      setGenOpen(false);
+                    }}
+                  />
+                </div>
+              )}
+              {draft.password && !genOpen && (
                 <div className="flex items-center gap-2">
                   <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
                     <div className="h-full origin-left" style={{ backgroundColor: st.color, transform: `scaleX(${st.pct})` }} />

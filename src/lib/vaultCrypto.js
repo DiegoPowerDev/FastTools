@@ -46,19 +46,45 @@ export async function decryptVault(key, blob) {
 export const isVaultBlob = (v) =>
   !!v && typeof v === "object" && [v.salt, v.iv, v.data].every((x) => typeof x === "string" && x.length > 0);
 
-// Generador de contraseñas sin sesgo (rechazo de valores fuera de rango)
-export function generatePassword(length = 20, { symbols = true } = {}) {
-  const chars =
-    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789" + (symbols ? "!@#$%^&*-_=+?" : "");
-  const out = [];
-  const limit = 256 - (256 % chars.length);
-  while (out.length < length) {
-    for (const b of crypto.getRandomValues(new Uint8Array(length * 2))) {
-      if (b < limit && out.length < length) out.push(chars[b % chars.length]);
-    }
+// Grupos de caracteres del generador, sin los que se confunden (l, I, O, 0, 1)
+export const CHAR_SETS = {
+  lower: "abcdefghijkmnopqrstuvwxyz",
+  upper: "ABCDEFGHJKLMNPQRSTUVWXYZ",
+  digits: "23456789",
+  symbols: "!@#$%^&*()-_=+[]{};:,.?",
+};
+
+// Entero aleatorio en [0, n) sin sesgo (rechaza los valores fuera de rango)
+function randomInt(n) {
+  const a = new Uint32Array(1);
+  const limit = Math.floor(0x100000000 / n) * n;
+  do crypto.getRandomValues(a);
+  while (a[0] >= limit);
+  return a[0] % n;
+}
+
+// Contraseña con al menos un carácter de cada grupo elegido
+export function generatePassword(length = 20, { lower = true, upper = true, digits = true, symbols = true } = {}) {
+  const on = { lower, upper, digits, symbols };
+  const sets = Object.keys(CHAR_SETS).filter((k) => on[k]).map((k) => CHAR_SETS[k]);
+  if (!sets.length) return "";
+  const all = sets.join("");
+  const out = sets.map((s) => s[randomInt(s.length)]);
+  while (out.length < length) out.push(all[randomInt(all.length)]);
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
   }
   return out.join("");
 }
+
+// Token hexadecimal de `length` caracteres
+export const generateToken = (length = 32) =>
+  Array.from(crypto.getRandomValues(new Uint8Array(Math.ceil(length / 2))), (b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, length);
+
+export const passwordBits = (length, pool) => length * Math.log2(Math.max(1, pool));
 
 export function strength(pw = "") {
   let score = 0;
