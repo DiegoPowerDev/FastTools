@@ -336,6 +336,10 @@ export const pageStore = createStore(
         { id: 19, label: "studio" },
         { id: 20, label: "videoTrimmer" },
         { id: 21, label: "voice" },
+        { id: 22, label: "datos" },
+        { id: 23, label: "contacts" },
+        { id: 25, label: "timer" },
+        { id: 26, label: "speed" },
       ],
       // Bienvenida de la primera visita
       onboarded: false,

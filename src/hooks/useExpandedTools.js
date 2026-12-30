@@ -7,13 +7,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 const KEY = "ft-expanded";
 // Herramientas que tienen vista ampliada
-export const EXPANDABLE = new Set(["studio", "videoTrimmer", "apiTester", "notes", "colors", "gradients", "pdf", "conversor", "bgremove", "editor", "currency", "webanalyzer", "qr", "voice"]);
+export const EXPANDABLE = new Set(["studio", "videoTrimmer", "apiTester", "notes", "colors", "gradients", "pdf", "conversor", "bgremove", "editor", "currency", "webanalyzer", "qr", "voice", "datos", "contacts", "webhooks"]);
 
 const store = (v) => {
   try {
     localStorage.setItem(KEY, JSON.stringify(v));
   } catch {}
 };
+
+// Salir de la vista ampliada desde fuera (p. ej. al abrir otra herramienta)
+const COLLAPSE = "ft-collapse";
+export const collapseTools = () => window.dispatchEvent(new Event(COLLAPSE));
 
 /**
  * Herramienta ampliada, solo si está activa. Si se desactiva estando
@@ -29,6 +33,14 @@ export function useExpandedTools(toolbarArea = []) {
       const list = Array.isArray(v) ? v : [v];
       setExpanded(list.find((x) => typeof x === "string" && EXPANDABLE.has(x)) ?? null);
     } catch {}
+  }, []);
+  useEffect(() => {
+    const collapse = () => {
+      setExpanded(null);
+      store(null);
+    };
+    window.addEventListener(COLLAPSE, collapse);
+    return () => window.removeEventListener(COLLAPSE, collapse);
   }, []);
   const toggle = useCallback((label) => {
     setExpanded((prev) => {

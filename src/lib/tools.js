@@ -19,4 +19,9 @@ export const TOOL_NAMES = {
   bgremove: "Quitar fondo",
   studio: "Estudio de cámara",
   voice: "Voz a texto",
+  datos: "Datos y JSON",
+  contacts: "Limpiador de contactos",
+  webhooks: "Webhooks",
+  timer: "Temporizador",
+  speed: "Velocidad de internet",
 };

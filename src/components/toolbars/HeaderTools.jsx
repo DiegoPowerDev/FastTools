@@ -20,7 +20,7 @@ export const TOOL_GROUPS = [
   {
     key: "left",
     title: "Productividad",
-    labels: ["notes", "voice", "links", "calculator", "currency", "vault", "pdf"],
+    labels: ["notes", "voice", "links", "calculator", "currency", "vault", "pdf", "contacts", "timer"],
   },
   {
     key: "right",
@@ -30,7 +30,7 @@ export const TOOL_GROUPS = [
   {
     key: "bottom",
     title: "Desarrollo y medios",
-    labels: ["apiTester", "jwt", "webanalyzer", "qr", "studio", "videoTrimmer"],
+    labels: ["apiTester", "webhooks", "datos", "jwt", "webanalyzer", "qr", "studio", "videoTrimmer", "speed"],
   },
 ];
 const GROUPED = new Set(TOOL_GROUPS.flatMap((g) => g.labels));
@@ -117,7 +117,8 @@ export default function HeaderTools({
     return <div className="flex w-full items-center justify-center py-3">{logo}</div>;
   }
   const [left, right, bottom] = groupTools(headerArea, toolbarArea);
-  const side = "grid grid-cols-2 gap-1.5 lg:grid-cols-3 lg:gap-2";
+  // Con muchas herramientas, más columnas en pantallas anchas: el header no crece
+  const side = (g) => `grid grid-cols-[repeat(2,auto)] gap-1.5 lg:grid-cols-[repeat(3,auto)] xl:gap-2 ${g.tools.length > 8 ? "xl:grid-cols-[repeat(5,auto)]" : g.tools.length > 6 ? "xl:grid-cols-[repeat(4,auto)]" : ""}`;
   return (
     <TooltipProvider delayDuration={150}>
       <div
@@ -126,7 +127,7 @@ export default function HeaderTools({
           hint && "ft-hint-pulse",
         )}
       >
-        <Group group={left} onToggle={onToggle} align="end" gridClass={side} />
+        <Group group={left} onToggle={onToggle} align="end" gridClass={side(left)} />
         <div className="flex flex-col items-center gap-3">
           {logo}
           <Group
@@ -135,7 +136,7 @@ export default function HeaderTools({
             gridClass="flex flex-wrap justify-center gap-1.5 lg:gap-2"
           />
         </div>
-        <Group group={right} onToggle={onToggle} align="start" gridClass={side} />
+        <Group group={right} onToggle={onToggle} align="start" gridClass={side(right)} />
       </div>
     </TooltipProvider>
   );

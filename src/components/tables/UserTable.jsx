@@ -90,6 +90,26 @@ const componentMap = {
     ssr: false,
     loading: () => <ComponentSkeleton height="350px" />,
   }),
+  datos: dynamic(() => import("@/components/escritorio/DatosTool"), {
+    ssr: false,
+    loading: () => <ComponentSkeleton height="350px" />,
+  }),
+  contacts: dynamic(() => import("@/components/escritorio/ContactosTool"), {
+    ssr: false,
+    loading: () => <ComponentSkeleton height="350px" />,
+  }),
+  webhooks: dynamic(() => import("@/components/escritorio/WebhooksTool"), {
+    ssr: false,
+    loading: () => <ComponentSkeleton height="350px" />,
+  }),
+  timer: dynamic(() => import("@/components/escritorio/TemporizadorTool"), {
+    ssr: false,
+    loading: () => <ComponentSkeleton height="350px" />,
+  }),
+  speed: dynamic(() => import("@/components/escritorio/VelocidadTool"), {
+    ssr: false,
+    loading: () => <ComponentSkeleton height="350px" />,
+  }),
   voice: dynamic(() => import("@/components/voice/VoiceTool"), {
     ssr: false,
     loading: () => <ComponentSkeleton height="350px" />,

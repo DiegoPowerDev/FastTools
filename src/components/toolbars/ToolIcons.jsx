@@ -23,6 +23,11 @@ import {
   SelectionBackgroundIcon,
   WebcamIcon,
   MicrophoneIcon,
+  BracketsCurlyIcon,
+  AddressBookIcon,
+  WebhooksLogoIcon,
+  TimerIcon,
+  GaugeIcon,
 } from "@phosphor-icons/react";
 
 const ICONS = {
@@ -46,6 +51,11 @@ const ICONS = {
   bgremove: SelectionBackgroundIcon,
   studio: WebcamIcon,
   voice: MicrophoneIcon,
+  datos: BracketsCurlyIcon,
+  contacts: AddressBookIcon,
+  webhooks: WebhooksLogoIcon,
+  timer: TimerIcon,
+  speed: GaugeIcon,
 };
 
 // Etiqueta corta bajo el icono (el nombre completo sigue en el tooltip)
@@ -69,6 +79,11 @@ export const TOOL_SHORT = {
   bgremove: "Sin fondo",
   studio: "Estudio",
   voice: "Voz",
+  datos: "JSON",
+  contacts: "Contactos",
+  webhooks: "Webhooks",
+  timer: "Tiempo",
+  speed: "Velocidad",
 };
 
 export function ToolIcon({ label, size = 28 }) {

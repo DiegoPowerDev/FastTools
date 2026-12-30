@@ -94,6 +94,11 @@ export const DEFAULT_HEADER_AREA = [
   { id: 17, label: "gradients" },
   { id: 18, label: "bgremove" },
   { id: 21, label: "voice" },
+  { id: 22, label: "datos" },
+  { id: 23, label: "contacts" },
+  { id: 24, label: "webhooks" },
+  { id: 25, label: "timer" },
+  { id: 26, label: "speed" },
 ];
 
 export function createDefaultUserData(uid) {
