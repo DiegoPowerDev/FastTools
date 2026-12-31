@@ -23,11 +23,11 @@ const PRESETS = [
 ];
 
 
-export default function CreateTask({ open, setOpen, initialName = "", initialFrequency = "special" }) {
+export default function CreateTask({ open, setOpen }) {
   const { newTask, lastTaskId, theme, textTheme } = useFireStore();
   const [name, setName] = useState("");
   const [descrition, setDescrition] = useState("");
-  const [frequency, setFrequency] = useState(initialFrequency);
+  const [frequency, setFrequency] = useState("special");
   const [weekday, setWeekday] = useState(String(new Date().getDay()));
   const [customEnd, setCustomEnd] = useState(null);
   const [pickerKey, setPickerKey] = useState(0);
@@ -42,14 +42,13 @@ export default function CreateTask({ open, setOpen, initialName = "", initialFre
   const end = endFor(frequency, { weekday, custom: customEnd });
   const endOk = end && end > new Date();
 
-  // Al abrir: datos que vienen del campo rápido y formulario limpio
+  // Al abrir: foco en el nombre. Al cerrar: formulario limpio
   useEffect(() => {
     if (open) {
-      setFrequency(FREQS.includes(initialFrequency) ? initialFrequency : "special");
-      setName(initialName);
       setTimeout(() => nameRef.current?.focus(), 50);
     } else {
       setName("");
+      setFrequency("special");
       setDescrition("");
       setCustomEnd(null);
       setPickerInitial(null);
@@ -58,7 +57,7 @@ export default function CreateTask({ open, setOpen, initialName = "", initialFre
         return null;
       });
     }
-  }, [open, initialName, initialFrequency]);
+  }, [open]);
 
   const takeImage = (file) => {
     if (!file || !file.type.startsWith("image/")) return toast.error("Selecciona un archivo de imagen válido");
@@ -145,7 +144,7 @@ export default function CreateTask({ open, setOpen, initialName = "", initialFre
         className={cn(styles.scrollContainer, "max-w-2xl max-h-[92dvh] overflow-y-auto flex flex-col gap-4")}
       >
         <DialogHeader>
-          <DialogTitle className="ft-title text-center uppercase">Nueva tarea</DialogTitle>
+          <DialogTitle className="ft-title text-center uppercase">{frequency === "special" ? "Nueva tarea" : "Nueva rutina"}</DialogTitle>
           <DialogDescription className="text-center font-mono text-[11px]" style={{ color: `${textTheme}90` }}>
             Pega una imagen con ⌘/Ctrl + V en cualquier momento
           </DialogDescription>
@@ -299,7 +298,7 @@ export default function CreateTask({ open, setOpen, initialName = "", initialFre
             className="ft-grad ft-tool mx-auto flex h-12 w-full items-center justify-center gap-2 font-bold uppercase tracking-wider transition-transform duration-150 active:scale-[0.98] disabled:opacity-60 md:w-2/3"
           >
             {busy && <IconLoader2 size={18} className="animate-spin" />}
-            {busy ? "Creando…" : "Crear tarea"}
+            {busy ? "Creando…" : frequency === "special" ? "Crear tarea" : "Crear rutina"}
           </button>
         </form>
       </DialogContent>

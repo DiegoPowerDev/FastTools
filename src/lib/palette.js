@@ -250,5 +250,4 @@ export const paletteVars = (p) => ({
   "--ft-warn": p.warn,
   "--ft-danger": p.danger,
   // Solo con un acento secundario elegido (null = se quita la variable)
-  "--ft-slash": p.accent2Set ? p.accent2 : null,
 });

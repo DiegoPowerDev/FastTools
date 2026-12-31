@@ -160,7 +160,6 @@ function Preview({ p }) {
       <span aria-hidden className="absolute bottom-0 right-0 h-[3px] w-8" style={{ backgroundColor: p.accent2 }} />
       <span aria-hidden className="absolute right-2 top-1.5 h-[5px] w-7 opacity-80" style={{ background: `repeating-linear-gradient(-60deg, ${p.accent2} 0 2px, transparent 2px 6px)` }} />
       <div className="flex items-center gap-2 px-3 pt-3 font-display text-sm font-extrabold uppercase tracking-[0.12em]" style={{ color: p.accent }}>
-        <span aria-hidden className="inline-block h-[0.95em] w-[0.32em] -skew-x-[18deg]" style={{ backgroundColor: p.accent2Set ? p.accent2 : p.accent }} />
         Vista previa
       </div>
       <div className="flex flex-col gap-2 p-3" style={{ backgroundColor: p.surface }}>

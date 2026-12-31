@@ -10,7 +10,7 @@ Estas reglas no se rompen al hacer cambios.
 - Al probar con la cuenta real: se pueden **activar/desactivar herramientas** (moverlas entre áreas), pero no editar ni borrar datos.
 
 ## 2. Diseño: gamer moderno (estilo esports)
-- Estética oscura con acentos neón: títulos en mayúsculas fuertes con una barra inclinada delante (sin `//` ni otros adornos de terminal), tarjetas con barra de acento arriba/abajo y franjas diagonales en la esquina.
+- Estética oscura con acentos neón: títulos en mayúsculas fuertes **sin nada delante** (ni barra inclinada, ni `/`, ni `//`), tarjetas con barra de acento arriba/abajo y franjas diagonales en la esquina.
 - Tipografías: Geist (`font-display`, interfaz) y Geist Mono (`font-mono`, inputs y datos). Modernas, no retro.
 - Sistema de diseño en `src/app/globals.css` (clases `ft-card`, `ft-panel`, `ft-title`, `ft-tool`, `ft-drop`, `ft-logo`).
 - Todo componente nuevo debe respetar el tema activo: usar `var(--ft-theme)` / `var(--ft-text)` (los publica `ThemeVars`), no colores fijos.

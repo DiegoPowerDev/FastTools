@@ -323,7 +323,7 @@ html {
     opacity: 1;
   }
 
-  /* Título de cada herramienta: barra inclinada de neón + texto fuerte */
+  /* Título de cada herramienta: texto fuerte en mayúsculas, sin adornos delante */
   .ft-title {
     font-family: var(--font-display), sans-serif;
     font-weight: 800;
@@ -334,19 +334,6 @@ html {
     .ft-title {
       letter-spacing: 0.12em;
     }
-  }
-  .ft-title::before {
-    content: "";
-    display: inline-block;
-    flex: none;
-    width: 0.32em;
-    height: 0.95em;
-    margin-right: 0.7em;
-    vertical-align: -0.08em;
-    /* Acento secundario solo si el usuario lo eligió (--ft-slash); si no, el color del título */
-    background: var(--ft-slash, currentColor);
-    transform: skewX(-18deg);
-    box-shadow: 0 0 10px -1px var(--ft-slash, currentColor);
   }
 
   /* ---------- Botones de herramientas (arrastrables) ---------- */
@@ -600,7 +587,7 @@ html {
       opacity: 0.8;
     }
   }
-  /* Etiqueta de grupo: barra inclinada + texto */
+  /* Etiqueta de grupo */
   .ft-group-label {
     display: inline-flex;
     align-items: center;
@@ -612,13 +599,6 @@ html {
     text-transform: uppercase;
     opacity: 0.6;
     white-space: nowrap;
-  }
-  .ft-group-label::before {
-    content: "";
-    width: 3px;
-    height: 0.75rem;
-    background: currentColor;
-    transform: skewX(-20deg);
   }
 }
 

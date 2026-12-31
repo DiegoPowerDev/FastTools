@@ -1,38 +1,29 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import toast from "react-hot-toast";
-import { IconCalendarEvent, IconCheck, IconCornerDownLeft, IconListCheck, IconPlus, IconRepeat, IconSearch, IconX } from "@tabler/icons-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { IconCheck, IconListCheck, IconPlus, IconRepeat, IconSearch, IconX } from "@tabler/icons-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFireStore } from "@/store/fireStore";
 import { useClock } from "@/hooks/useClock";
 import TaskDialog from "../task/task";
 import CreateTask from "../task/createTask";
 import PixelIcon, { iconFor } from "../task/PixelIcon";
-import { TimePicker } from "../ui/timePicker";
-import { DAYS, FREQ, dueLabel, endFor, isDone, isRoutine, isUrgent, presetEnd, relative, streakInfo, taskStatus, toDate } from "../task/taskUtils";
+import { FREQ, dueLabel, isDone, isRoutine, isUrgent, relative, streakInfo, taskStatus, toDate } from "../task/taskUtils";
 import { NotifyButton } from "../task/TaskNotifier";
 import { cn } from "@/lib/utils";
 
 const ROUTINE_FREQS = ["daily", "weekly", "monthly"];
-const ONCE_PRESETS = [
-  { id: "hoy", label: "Hoy" },
-  { id: "manana", label: "Mañana" },
-  { id: "semana", label: "Esta semana" },
-];
 const byEnd = (a, b) => (toDate(a.endDate) ?? 0) - (toDate(b.endDate) ?? 0);
 const SHADOW = { textShadow: "0 1px 2px #000, 0 0 8px #000, 0 0 2px #000" };
 
 // La renovación de rutinas vive en app/welcome/page.jsx (funciona aunque esta vista no esté montada).
 export default function ScheduleTable() {
-  const { task, theme, textTheme, newTask, lastTaskId, completeTask, restoreTask } = useFireStore(
+  const { task, theme, textTheme, completeTask, restoreTask } = useFireStore(
     useShallow((s) => ({
       task: s.task,
       theme: s.theme,
       textTheme: s.textTheme,
-      newTask: s.newTask,
-      lastTaskId: s.lastTaskId,
       completeTask: s.completeTask,
       restoreTask: s.restoreTask,
     }))
@@ -41,11 +32,10 @@ export default function ScheduleTable() {
   const [showTasks, setShowTasks] = useState(false);
   const [showRoutines, setShowRoutines] = useState(false);
   const [showDone, setShowDone] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState(null);
-  const [details, setDetails] = useState(null);
 
   const q = query.trim().toLowerCase();
   const all = task ?? [];
@@ -99,16 +89,6 @@ export default function ScheduleTable() {
     );
   };
 
-  const create = ({ name, frequency, end }) => {
-    if (!end || end <= new Date()) {
-      toast.error("La fecha de fin debe ser posterior a la hora actual");
-      return false;
-    }
-    newTask({ id: lastTaskId + 1, name, descrition: "", startDate: new Date(), endDate: end, frequency, state: "active", notes: [], image: "" });
-    toast.success(frequency === "special" ? "Tarea agregada" : "Rutina agregada", { id: "nueva-tarea" });
-    return true;
-  };
-
   const openTask = all.find((t) => t.id === openId);
   const slot = (t, i) => <Slot key={t.id} t={t} index={i} now={now} textTheme={textTheme} theme={theme} onOpen={setOpenId} onToggle={toggle} />;
 
@@ -117,7 +97,7 @@ export default function ScheduleTable() {
       <div className="flex w-full flex-1 flex-col gap-6 px-3 pb-10 md:px-10" style={{ color: textTheme }}>
         {/* Barra flotante */}
         <div className="flex flex-wrap items-center gap-2">
-          <BarButton active={adding} onClick={() => setAdding((v) => !v)} textTheme={textTheme} theme={theme} label="Nueva tarea o rutina">
+          <BarButton onClick={() => setCreating(true)} textTheme={textTheme} theme={theme} label="Nueva tarea o rutina">
             <IconPlus size={16} /> Nueva
           </BarButton>
           <BarButton active={showTasks} onClick={() => setShowTasks((v) => !v)} textTheme={textTheme} theme={theme} label={showTasks ? "Ocultar tareas" : "Mostrar todas las tareas"}>
@@ -128,6 +108,9 @@ export default function ScheduleTable() {
             <span className="opacity-60">
               {view.routineDone ?? 0}/{view.routineTotal ?? 0}
             </span>
+          </BarButton>
+          <BarButton active={showDone} onClick={() => setShowDone((v) => !v)} textTheme={textTheme} theme={theme} label={showDone ? "Ocultar completadas" : "Mostrar completadas"}>
+            <IconCheck size={16} /> <span className="opacity-60">{view.done?.length ?? 0}</span>
           </BarButton>
           <NotifyButton textTheme={textTheme} theme={theme} />
           {searching ? (
@@ -155,14 +138,6 @@ export default function ScheduleTable() {
           )}
         </div>
 
-        <AnimatePresence>
-          {adding && (
-            <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }} className="w-full max-w-xl">
-              <QuickAdd textTheme={textTheme} theme={theme} onCreate={create} onClose={() => setAdding(false)} onDetails={(d) => (setDetails(d), setAdding(false))} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         {q ? (
           <Row label={`Resultados · ${view.found.length}`} color={textTheme}>
             {view.found.map(slot)}
@@ -182,20 +157,6 @@ export default function ScheduleTable() {
             {showTasks && (
               <Row label={`Tareas · ${view.tasks.length}`} color={textTheme}>
                 {view.tasks.map(slot)}
-                {view.done.length > 0 && (
-                  <button
-                    key="ver-completadas"
-                    type="button"
-                    onClick={() => setShowDone((v) => !v)}
-                    style={{ ...SHADOW, border: `1px dashed ${textTheme}60` }}
-                    className="flex h-[196px] w-[72px] flex-col items-center justify-center gap-1 rounded-[6px] bg-black/60 font-mono text-[11px] uppercase leading-tight transition-transform duration-150 hover:-translate-y-0.5"
-                    title={showDone ? "Ocultar completadas" : "Ver completadas"}
-                  >
-                    <IconCheck size={16} />
-                    {view.done.length}
-                  </button>
-                )}
-                {showDone && view.done.map(slot)}
               </Row>
             )}
             {showRoutines && (
@@ -203,12 +164,22 @@ export default function ScheduleTable() {
                 {view.routines.map(slot)}
               </Row>
             )}
+            {showDone && (
+              <Row label={`Completadas · ${view.done.length}`} color={textTheme}>
+                {view.done.map(slot)}
+                {view.done.length === 0 && (
+                  <p key="sin-completadas" className="font-mono text-xs opacity-70" style={SHADOW}>
+                    Aún no hay tareas completadas
+                  </p>
+                )}
+              </Row>
+            )}
           </>
         )}
       </div>
 
       {openTask && <TaskDialog key={openTask.id} task={openTask} open setOpen={(v) => !v && setOpenId(null)} />}
-      <CreateTask open={!!details} setOpen={(v) => !v && setDetails(null)} initialName={details?.name ?? ""} initialFrequency={details?.frequency ?? "special"} />
+      <CreateTask open={creating} setOpen={setCreating} />
     </TooltipProvider>
   );
 }
@@ -233,7 +204,6 @@ function Row({ label, color, children }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em]" style={{ color, ...SHADOW }}>
-        <span className="inline-block h-3.5 w-1.5 -skew-x-[18deg]" style={{ backgroundColor: color, boxShadow: `0 0 10px -1px ${color}` }} />
         {label}
       </div>
       <div className="flex flex-wrap gap-4">
@@ -355,129 +325,5 @@ function Slot({ t, index, now, textTheme, theme, onOpen, onToggle }) {
         <IconCheck size={15} stroke={3} /> {done ? "Deshacer" : "Hecho"}
       </button>
     </motion.div>
-  );
-}
-
-/* ---------- agregar rápido ---------- */
-function QuickAdd({ textTheme, theme, onCreate, onClose, onDetails }) {
-  const [kind, setKind] = useState("once"); // once | routine
-  const [name, setName] = useState("");
-  const [preset, setPreset] = useState("hoy");
-  const [custom, setCustom] = useState(null);
-  const [freq, setFreq] = useState("daily");
-  const [weekday, setWeekday] = useState(String(new Date().getDay()));
-  const [pickOpen, setPickOpen] = useState(false);
-  const inputRef = useRef(null);
-  const routine = kind === "routine";
-
-  useEffect(() => inputRef.current?.focus(), [kind]);
-
-  const end = routine ? endFor(freq, { weekday }) : preset === "fecha" ? custom : presetEnd(preset);
-  const submit = () => {
-    const n = name.trim();
-    if (!n) return inputRef.current?.focus();
-    if (onCreate({ name: n, frequency: routine ? freq : "special", end })) setName("");
-  };
-
-  const chip = (active) => ({
-    color: active ? theme : textTheme,
-    backgroundColor: active ? textTheme : "transparent",
-    border: `1px solid ${active ? textTheme : `${textTheme}40`}`,
-  });
-  const chipCls = "rounded-[4px] px-2 py-1 font-mono text-[11px] transition-transform duration-150 active:scale-95";
-
-  return (
-    <div className="flex flex-col gap-2 rounded-[6px] bg-black/85 p-3" style={{ border: `1px solid ${textTheme}60` }}>
-      <div className="flex items-center gap-2">
-        {[
-          ["once", "Tarea"],
-          ["routine", "Rutina"],
-        ].map(([id, label]) => (
-          <button key={id} type="button" onClick={() => setKind(id)} aria-pressed={kind === id} style={chip(kind === id)} className={cn(chipCls, "font-bold uppercase")}>
-            {label}
-          </button>
-        ))}
-        <button type="button" aria-label="Cerrar" onClick={onClose} className="ml-auto opacity-60 hover:opacity-100">
-          <IconX size={16} />
-        </button>
-      </div>
-      <div className="flex items-center gap-2 rounded-[4px] bg-black/60 px-2" style={{ border: `1px solid ${textTheme}50` }}>
-        {routine ? <IconRepeat size={18} className="shrink-0 opacity-60" /> : <IconPlus size={18} className="shrink-0 opacity-60" />}
-        <input
-          ref={inputRef}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") submit();
-            if (e.key === "Escape") onClose();
-          }}
-          maxLength={120}
-          placeholder={routine ? "Nueva rutina (p. ej. Revisar correos)…" : "¿Qué hay que hacer?"}
-          aria-label={routine ? "Nueva rutina" : "Nueva tarea"}
-          style={{ color: textTheme }}
-          className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:opacity-40"
-        />
-        {name.trim() && (
-          <PixelIcon id={iconFor(name, routine)} size={22} />
-        )}
-        <button type="button" onClick={submit} title="Agregar (Enter)" aria-label="Agregar" className="rounded-[3px] p-1 opacity-70 hover:opacity-100">
-          <IconCornerDownLeft size={16} />
-        </button>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {routine ? (
-          <>
-            {ROUTINE_FREQS.map((f) => (
-              <button key={f} type="button" onClick={() => setFreq(f)} aria-pressed={freq === f} style={chip(freq === f)} className={chipCls}>
-                {FREQ[f].label}
-              </button>
-            ))}
-            {freq === "weekly" && (
-              <span className="ml-1 flex gap-1">
-                {DAYS.map((d, i) => (
-                  <button key={d} type="button" title={d} onClick={() => setWeekday(String(i))} aria-pressed={weekday === String(i)} style={chip(weekday === String(i))} className="h-6 w-6 rounded-full font-mono text-[10px] transition-transform active:scale-90">
-                    {d[0]}
-                  </button>
-                ))}
-              </span>
-            )}
-          </>
-        ) : (
-          <>
-            {ONCE_PRESETS.map((p) => (
-              <button key={p.id} type="button" onClick={() => setPreset(p.id)} aria-pressed={preset === p.id} style={chip(preset === p.id)} className={chipCls}>
-                {p.label}
-              </button>
-            ))}
-            <Popover open={pickOpen} onOpenChange={setPickOpen}>
-              <PopoverTrigger asChild>
-                <button type="button" aria-pressed={preset === "fecha"} style={chip(preset === "fecha")} className={cn(chipCls, "flex items-center gap-1")}>
-                  <IconCalendarEvent size={13} />
-                  {preset === "fecha" && custom ? dueLabel(custom) : "Fecha…"}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-3" style={{ backgroundColor: theme, color: textTheme, border: `1px solid ${textTheme}` }}>
-                <TimePicker
-                  initial={custom}
-                  setNewDate={(d) => {
-                    setCustom(d);
-                    setPreset("fecha");
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
-          </>
-        )}
-        <button
-          type="button"
-          onClick={() => onDetails({ name: name.trim(), frequency: routine ? freq : "special" })}
-          title="Agregar con descripción, imagen y más opciones"
-          className="ml-auto font-mono text-[11px] underline-offset-2 opacity-60 transition-opacity hover:underline hover:opacity-100"
-        >
-          + detalles
-        </button>
-      </div>
-      <p className="font-mono text-[10px] opacity-50">Solo verás en pantalla lo urgente; el resto queda en los botones Tareas y Rutinas.</p>
-    </div>
   );
 }
